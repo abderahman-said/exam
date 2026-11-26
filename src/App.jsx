@@ -10,6 +10,7 @@ import StudentExamPage from './pages/StudentExamPage';
 import AdminLoginPage from './pages/AdminLoginPage';
 import AdminDashboardPage from './pages/AdminDashboardPage';
 import ParentReportPage from './pages/ParentReportPage';
+import GroupRegisterPage from './pages/GroupRegisterPage';
 
 export default function App() {
   return (
@@ -17,6 +18,9 @@ export default function App() {
       <Routes>
         {/* 1. البوابة العامة (للمعلمين والطلاب فقط) */}
         <Route path="/" element={<LandingPage />} />
+
+        {/* 1.1 رابط انضمام الطلاب المباشر للمجموعة عبر الرابط أو QR كود */}
+        <Route path="/join/group/:groupId" element={<GroupRegisterPage />} />
 
         {/* 2. بوابة المعلم والسنتر المستقلة */}
         <Route path="/teacher/login" element={<TeacherLoginPage />} />

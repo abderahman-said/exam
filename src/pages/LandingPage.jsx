@@ -35,11 +35,12 @@ export default function LandingPage() {
           1. الهيدر العلوي الاحترافي (Navbar)
       ======================================================== */}
       <header className="sticky top-0 z-50 bg-white/90 backdrop-blur-md border-b border-slate-200/80 shadow-xs">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 sm:h-20 flex items-center justify-between gap-2">
           
           {/* الشعار الرسمي */}
-          <div className="flex items-center gap-3 cursor-pointer" onClick={() => navigate('/')}>
-            <Logo size="md" />
+          <div className="flex items-center gap-2 sm:gap-3 cursor-pointer shrink-0" onClick={() => navigate('/')}>
+            <Logo size="xs" className="sm:hidden" />
+            <Logo size="md" className="hidden sm:inline-flex" />
           </div>
 
           {/* روابط سريعة للمنصة */}
@@ -54,18 +55,22 @@ export default function LandingPage() {
           </div>
 
           {/* أزرار الدخول */}
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
             <button
               onClick={() => navigate('/student/login')}
-              className="px-4 py-2.5 rounded-xl text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 transition flex items-center gap-1.5"
+              className="px-2.5 sm:px-4 py-2 sm:py-2.5 rounded-xl text-[11px] sm:text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 transition flex items-center gap-1 sm:gap-1.5"
             >
-              <span>🎓 دخول الطلاب</span>
+              <span>🎓</span>
+              <span className="sm:hidden">الطلاب</span>
+              <span className="hidden sm:inline">دخول الطلاب</span>
             </button>
             <button
               onClick={() => navigate('/teacher/login')}
-              className="px-5 py-2.5 rounded-xl text-xs font-bold text-white bg-[#02936C] hover:bg-[#027d5c] shadow-md shadow-[#02936C]/25 transition hover:scale-[1.02] flex items-center gap-1.5"
+              className="px-3 sm:px-5 py-2 sm:py-2.5 rounded-xl text-[11px] sm:text-xs font-bold text-white bg-[#02936C] hover:bg-[#027d5c] shadow-md shadow-[#02936C]/25 transition hover:scale-[1.02] flex items-center gap-1 sm:gap-1.5"
             >
-              <span>👨‍🏫 دخول المعلم</span>
+              <span>👨‍🏫</span>
+              <span className="sm:hidden">المعلم</span>
+              <span className="hidden sm:inline">دخول المعلم</span>
               <ArrowLeft className="w-3.5 h-3.5" />
             </button>
           </div>
@@ -297,25 +302,25 @@ export default function LandingPage() {
           <div className="bg-[#03243F] text-white rounded-3xl p-8 sm:p-10 shadow-xl border border-slate-800 grid grid-cols-2 md:grid-cols-4 gap-8 text-center divide-y md:divide-y-0 md:divide-x md:divide-x-reverse divide-slate-800">
             
             <div className="space-y-1">
-              <p className="text-3xl sm:text-4xl font-black text-[#02936C]">1 دقيقة</p>
+              <p className="text-xl sm:text-4xl font-black text-[#02936C]">1 دقيقة</p>
               <p className="text-xs text-slate-300 font-bold">لإنشاء ونشر أي امتحان</p>
               <span className="text-[10px] text-slate-400 block">بسطر المفتاح السريع أو الـ PDF</span>
             </div>
 
             <div className="space-y-1 pt-4 md:pt-0">
-              <p className="text-3xl sm:text-4xl font-black text-emerald-400">0.5 ثانية</p>
+              <p className="text-xl sm:text-4xl font-black text-emerald-400">0.5 ثانية</p>
               <p className="text-xs text-slate-300 font-bold">لتصحيح ورقة البابل شيت</p>
               <span className="text-[10px] text-slate-400 block">بكاميرا موبايلك العادي</span>
             </div>
 
             <div className="space-y-1 pt-4 md:pt-0">
-              <p className="text-3xl sm:text-4xl font-black text-teal-300">4 نماذج</p>
+              <p className="text-xl sm:text-4xl font-black text-teal-300">4 نماذج</p>
               <p className="text-xs text-slate-300 font-bold">توليد تلقائي للنماذج</p>
               <span className="text-[10px] text-slate-400 block">للقضاء على الغش داخل القاعة</span>
             </div>
 
             <div className="space-y-1 pt-4 md:pt-0">
-              <p className="text-3xl sm:text-4xl font-black text-amber-400">Gemini AI</p>
+              <p className="text-xl sm:text-4xl font-black text-amber-400">Gemini AI</p>
               <p className="text-xs text-slate-300 font-bold">معلم ذكي يشرح الأخطاء</p>
               <span className="text-[10px] text-slate-400 block">مخصص لنظام الثانوية العامة</span>
             </div>

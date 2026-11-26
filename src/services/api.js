@@ -48,6 +48,18 @@ export const groupsAPI = {
   getById: (id) => api.get(`/groups/${id}`),
   addStudent: (groupId, data) => api.post(`/groups/${groupId}/students`, data),
   addStudentsBatch: (groupId, students) => api.post(`/groups/${groupId}/students/batch`, { students }),
+  getPublicInfo: (groupId) => api.get(`/groups/${groupId}/public-info`),
+  selfRegister: (groupId, data) => api.post(`/groups/${groupId}/self-register`, data),
+  getPendingStudents: (groupId) => api.get(`/groups/${groupId}/pending-students`),
+  approveStudent: (groupId, studentId) => api.post(`/groups/${groupId}/students/${studentId}/approve`),
+  approveAllPending: (groupId) => api.post(`/groups/${groupId}/approve-all`),
+  rejectStudent: (groupId, studentId) => api.delete(`/groups/${groupId}/students/${studentId}/reject`),
+  importExcel: (groupId, formData) => api.post(`/groups/${groupId}/import-excel`, formData, {
+    headers: { 'Content-Type': 'multipart/form-data' }
+  }),
+  aiExtractStudents: (groupId, formData) => api.post(`/groups/${groupId}/ai-extract-students`, formData, {
+    headers: { 'Content-Type': 'multipart/form-data' }
+  }),
   delete: (id) => api.delete(`/groups/${id}`),
 };
 
@@ -57,27 +69,37 @@ export const examsAPI = {
   create: (formData) => api.post('/exams', formData, {
     headers: { 'Content-Type': 'multipart/form-data' }
   }),
+  duplicate: (id, data) => api.post(`/exams/${id}/duplicate`, data),
   exportExcelUrl: (id) => `${API_BASE}/exams/${id}/export-excel?token=${localStorage.getItem('teacher_token') || localStorage.getItem('auth_token') || ''}`,
   omrScanSubmit: (id, data) => api.post(`/exams/${id}/omr-scan`, data),
   aiGradeEssay: (data) => api.post('/exams/ai-grade-essay', data),
+  aiExtractQuestions: (data) => api.post('/exams/ai-extract-questions', data),
   // Student Portal
   studentJoin: (data) => api.post('/exams/student/join', data),
+  uploadAnswerImage: (formData) => api.post('/exams/upload-answer-image', formData, { headers: { 'Content-Type': 'multipart/form-data' } }),
   logCheatEvent: (attemptId, reason) => api.post(`/exams/attempts/${attemptId}/cheat-event`, { reason }),
   submitAttempt: (attemptId, answers) => api.post(`/exams/attempts/${attemptId}/submit`, { answers }),
   getParentReport: (attemptId) => api.get(`/exams/reports/parent/${attemptId}`),
+  updateAnswerGrade: (attemptId, answerId, data) => api.patch(`/exams/attempts/${attemptId}/answers/${answerId}`, data),
+  distributeBonusDegree: (examId, questionId) => api.post(`/exams/${examId}/questions/${questionId}/bonus-full-degree`),
 };
 
 export const adminAPI = {
   getStats: () => api.get('/admin/stats'),
   getTeachers: () => api.get('/admin/teachers'),
   getPayments: () => api.get('/admin/payments'),
-  updatePaymentStatus: (id, status) => api.patch(`/admin/payments/${id}/status`, { status }),
+  updatePaymentStatus: (id, status, adminNotes) => api.patch(`/admin/payments/${id}/status`, { status, adminNotes }),
+  getSettings: () => api.get('/admin/settings'),
+  updateSettings: (data) => api.put('/admin/settings', data),
+  getAIStatus: () => api.get('/admin/ai-status'),
+  saveAIConfig: (data) => api.post('/admin/ai-config', data),
 };
 
 export const subscriptionAPI = {
   get: () => api.get('/subscription'),
   pay: (data) => api.post('/subscription/pay', data),
   updatePricing: (data) => api.put('/subscription/pricing', data),
+  updateCollection: (data) => api.put('/subscription/collection-settings', data),
 };
 
 export const studentAPI = {
@@ -85,6 +107,7 @@ export const studentAPI = {
   getDashboard: () => api.get('/student/dashboard'),
   aiExplain: (data) => api.post('/student/ai-explain', data),
   aiChat: (data) => api.post('/student/ai-chat', data),
+  submitAppeal: (answerId, appealNote) => api.post(`/student/answers/${answerId}/appeal`, { appealNote }),
   getAIStatus: () => api.get('/student/ai-status'),
   saveAIConfig: (data) => api.post('/student/ai-config', data),
 };

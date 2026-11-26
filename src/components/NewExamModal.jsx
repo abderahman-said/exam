@@ -1,21 +1,21 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   X, Upload, FileText, CheckCircle2, Share2, Plus, Minus, 
-  HelpCircle, Calendar, Clock, AlertCircle, Sparkles, BookOpen, Trash2, Check, Edit3
+  HelpCircle, Calendar, Clock, AlertCircle, Sparkles, BookOpen, Trash2, Check, Edit3,
+  Camera, RefreshCw, AlignLeft
 } from 'lucide-react';
 import { examsAPI } from '../services/api';
 import { createExamShareWhatsAppLink } from '../utils/whatsapp';
 
 export default function NewExamModal({ isOpen, onClose, groups = [], onExamCreated }) {
-  // Step 1: الإعدادات والملف | Step 2: مفتاح الإجابة أو كتابة الأسئلة
+  // Step 1: الإعدادات والورقة | Step 2: محرر الأسئلة ومفتاح الحل
   const [step, setStep] = useState(1);
-  const [examNature, setExamNature] = useState('exam'); // 'exam' | 'homework'
-  const [answerMethod, setAnswerMethod] = useState('ANSWER_SHEET'); // 'ANSWER_SHEET' | 'MCQ' | 'ESSAY'
+  const [examType, setExamType] = useState('CUSTOM_QUESTIONS'); // 'CUSTOM_QUESTIONS' | 'ANSWER_SHEET'
+  const [paperSource, setPaperSource] = useState('UPLOAD'); // 'UPLOAD' | 'CAMERA' | 'NONE'
   
   // Step 1 Fields
   const [selectedGroup, setSelectedGroup] = useState(groups[0]?.id || '');
 
-  // مزامنة اختيار المجموعة فور وصول بيانات المجموعات من السيرفر
   useEffect(() => {
     if (groups && groups.length > 0 && !selectedGroup) {
       setSelectedGroup(groups[0].id);
@@ -24,47 +24,222 @@ export default function NewExamModal({ isOpen, onClose, groups = [], onExamCreat
   
   const [title, setTitle] = useState('');
   const [file, setFile] = useState(null);
+  const [filePreviewUrl, setFilePreviewUrl] = useState(null);
   const [durationMins, setDurationMins] = useState(30);
   const [deadlineDate, setDeadlineDate] = useState(new Date().toISOString().split('T')[0]);
-  const [deadlineTime, setDeadlineTime] = useState('end_of_day');
   const [showAnswersSetting, setShowAnswersSetting] = useState('AFTER_DEADLINE');
-  
-  // Step 2 Fields - نمط ورقة الإجابة (بابل شيت سريع)
-  const [questionCount, setQuestionCount] = useState(5);
-  const [optionsRange, setOptionsRange] = useState('أ-د');
-  const [rawKeyInput, setRawKeyInput] = useState('ب أ ب ج د');
-  const [answersKey, setAnswersKey] = useState({
-    1: 'ب',
-    2: 'أ',
-    3: 'ب',
-    4: 'ج',
-    5: 'د',
-  });
-  const [degrees, setDegrees] = useState({
-    1: 1, 2: 1, 3: 1, 4: 1, 5: 1
-  });
 
-  // Step 2 Fields - نمط إدخال الأسئلة والخيارات يدوياً (بدون PDF)
-  const [manualQuestions, setManualQuestions] = useState([
+  // الكاميرا الحية
+  const [isCameraActive, setIsCameraActive] = useState(false);
+  const [cameraFacing, setCameraFacing] = useState('environment');
+  const [cameraError, setCameraError] = useState('');
+  const videoRef = useRef(null);
+  const streamRef = useRef(null);
+  const fileInputRef = useRef(null);
+  const mobileCameraInputRef = useRef(null);
+  
+  // Step 2 Fields - نمط كتابة وتخصيص الأسئلة (اختياري + أكمل + مسائل خطوات)
+  const [questions, setQuestions] = useState([
     {
+      type: 'MCQ', // 'MCQ' | 'FILL_BLANK' | 'ESSAY'
       text: '',
       options: { 'أ': '', 'ب': '', 'ج': '', 'د': '' },
       correctAnswer: 'أ',
+      steps: '',
       degree: 1,
       explanation: ''
     }
   ]);
 
+  // Step 2 Fields - نمط ورقة الإجابة (بابل شيت سريع)
+  const [questionCount, setQuestionCount] = useState(5);
+  const [rawKeyInput, setRawKeyInput] = useState('');
+  const [answersKey, setAnswersKey] = useState({
+    1: 'أ', 2: 'ب', 3: 'ج', 4: 'د', 5: 'أ'
+  });
+  const [degrees, setDegrees] = useState({
+    1: 1, 2: 1, 3: 1, 4: 1, 5: 1
+  });
+
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [createdExamResult, setCreatedExamResult] = useState(null);
+
+  // حروف الاختيارات
+  const letters = ['أ', 'ب', 'ج', 'د'];
+
+  useEffect(() => {
+    return () => {
+      stopCamera();
+    };
+  }, []);
 
   if (!isOpen) return null;
 
-  // الحروف المتاحة
-  const letters = ['أ', 'ب', 'ج', 'د'];
+  // ==========================================
+  // دوال الكاميرا
+  // ==========================================
+  const startCamera = async (facing = cameraFacing) => {
+    setCameraError('');
+    stopCamera();
 
-  // دالة ذكية لتعبئة المفتاح من النص السريع
+    try {
+      setIsCameraActive(true);
+      const constraints = {
+        video: {
+          facingMode: { ideal: facing },
+          width: { ideal: 1920 },
+          height: { ideal: 1080 }
+        }
+      };
+
+      const stream = await navigator.mediaDevices.getUserMedia(constraints);
+      streamRef.current = stream;
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        videoRef.current.play();
+      }
+    } catch (err) {
+      console.warn('Camera error:', err);
+      setIsCameraActive(false);
+      setCameraError('تعذر فتح الكاميرا الحية. يمكنك استخدام زر "كاميرا الموبايل بدقة عالية".');
+    }
+  };
+
+  const stopCamera = () => {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach(track => track.stop());
+      streamRef.current = null;
+    }
+    setIsCameraActive(false);
+  };
+
+  const toggleCameraFacing = () => {
+    const newFacing = cameraFacing === 'environment' ? 'user' : 'environment';
+    setCameraFacing(newFacing);
+    if (isCameraActive) {
+      startCamera(newFacing);
+    }
+  };
+
+  const capturePhoto = () => {
+    if (!videoRef.current) return;
+    const video = videoRef.current;
+    const canvas = document.createElement('canvas');
+    canvas.width = video.videoWidth || 1280;
+    canvas.height = video.videoHeight || 720;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+    canvas.toBlob((blob) => {
+      if (blob) {
+        const photoFile = new File([blob], `exam-camera-${Date.now()}.jpg`, { type: 'image/jpeg' });
+        setFile(photoFile);
+        if (filePreviewUrl) URL.revokeObjectURL(filePreviewUrl);
+        setFilePreviewUrl(URL.createObjectURL(blob));
+        stopCamera();
+      }
+    }, 'image/jpeg', 0.92);
+  };
+
+  const handleDeviceFileChange = (e) => {
+    const selected = e.target.files?.[0];
+    if (selected) {
+      setFile(selected);
+      if (filePreviewUrl) URL.revokeObjectURL(filePreviewUrl);
+      if (selected.type.startsWith('image/')) {
+        setFilePreviewUrl(URL.createObjectURL(selected));
+      } else {
+        setFilePreviewUrl(null);
+      }
+    }
+  };
+
+  const handleClearFile = () => {
+    if (filePreviewUrl) URL.revokeObjectURL(filePreviewUrl);
+    setFile(null);
+    setFilePreviewUrl(null);
+    stopCamera();
+  };
+
+  // ==========================================
+  // دوال إدارة الأسئلة المرنة
+  // ==========================================
+  const handleAddQuestion = (defaultType = 'MCQ') => {
+    setQuestions(prev => [
+      ...prev,
+      {
+        type: defaultType,
+        text: '',
+        options: { 'أ': '', 'ب': '', 'ج': '', 'د': '' },
+        correctAnswer: defaultType === 'MCQ' ? 'أ' : '',
+        steps: '',
+        degree: defaultType === 'ESSAY' ? 2 : 1,
+        explanation: ''
+      }
+    ]);
+  };
+
+  const handleRemoveQuestion = (index) => {
+    if (questions.length <= 1) return;
+    setQuestions(prev => prev.filter((_, idx) => idx !== index));
+  };
+
+  const handleUpdateQuestion = (index, field, value) => {
+    setQuestions(prev => {
+      const updated = [...prev];
+      updated[index] = { ...updated[index], [field]: value };
+      return updated;
+    });
+  };
+
+  const handleQuestionTypeChange = (index, newType) => {
+    setQuestions(prev => {
+      const updated = [...prev];
+      const current = updated[index];
+      updated[index] = {
+        ...current,
+        type: newType,
+        correctAnswer: newType === 'MCQ' ? (current.correctAnswer && ['أ', 'ب', 'ج', 'د'].includes(current.correctAnswer) ? current.correctAnswer : 'أ') : '',
+        degree: newType === 'ESSAY' ? Math.max(2, current.degree) : current.degree
+      };
+      return updated;
+    });
+  };
+
+  const handleUpdateOption = (qIndex, letter, val) => {
+    setQuestions(prev => {
+      const updated = [...prev];
+      updated[qIndex] = {
+        ...updated[qIndex],
+        options: {
+          ...updated[qIndex].options,
+          [letter]: val
+        }
+      };
+      return updated;
+    });
+  };
+
+  // ==========================================
+  // دوال البابل شيت السريع
+  // ==========================================
+  const changeQuestionCount = (delta) => {
+    const newCount = Math.max(1, questionCount + delta);
+    setQuestionCount(newCount);
+    const newKey = { ...answersKey };
+    const newDegrees = { ...degrees };
+    for (let i = 1; i <= newCount; i++) {
+      if (!newKey[i]) newKey[i] = 'أ';
+      if (!newDegrees[i]) newDegrees[i] = 1;
+    }
+    setAnswersKey(newKey);
+    setDegrees(newDegrees);
+  };
+
+  const handleSelectOption = (qNum, letter) => {
+    setAnswersKey(prev => ({ ...prev, [qNum]: letter }));
+  };
+
   const handleAutoFillKey = () => {
     if (!rawKeyInput.trim()) return;
     const normalized = rawKeyInput
@@ -76,7 +251,7 @@ export default function NewExamModal({ isOpen, onClose, groups = [], onExamCreat
 
     const matches = normalized.match(/[أبجد]/g);
     if (!matches || matches.length === 0) {
-      alert('لم نتمكن من العثور على حروف صالحة. اكتب مثلاً: ب أ ب ج د');
+      alert('لم نتمكن من العثور على حروف صالحة. اكتب مثلاً: أ ب ج د أ');
       return;
     }
 
@@ -92,75 +267,17 @@ export default function NewExamModal({ isOpen, onClose, groups = [], onExamCreat
     setDegrees(newDegrees);
   };
 
-  // تغيير عدد الأسئلة (بابل شيت)
-  const changeQuestionCount = (delta) => {
-    const newCount = Math.max(1, questionCount + delta);
-    setQuestionCount(newCount);
-    const newKey = { ...answersKey };
-    const newDegrees = { ...degrees };
-    for (let i = 1; i <= newCount; i++) {
-      if (!newKey[i]) newKey[i] = 'أ';
-      if (!newDegrees[i]) newDegrees[i] = 1;
-    }
-    setAnswersKey(newKey);
-    setDegrees(newDegrees);
-  };
-
-  // اختيار حرف لسؤال معين (بابل شيت)
-  const handleSelectOption = (qNum, letter) => {
-    setAnswersKey(prev => ({ ...prev, [qNum]: letter }));
-  };
-
-  // دوال الأسئلة اليدوية (بدون PDF)
-  const handleAddManualQuestion = () => {
-    setManualQuestions(prev => [
-      ...prev,
-      {
-        text: '',
-        options: { 'أ': '', 'ب': '', 'ج': '', 'د': '' },
-        correctAnswer: 'أ',
-        degree: 1,
-        explanation: ''
-      }
-    ]);
-  };
-
-  const handleRemoveManualQuestion = (index) => {
-    if (manualQuestions.length <= 1) return;
-    setManualQuestions(prev => prev.filter((_, idx) => idx !== index));
-  };
-
-  const handleUpdateManualQuestion = (index, field, value) => {
-    setManualQuestions(prev => {
-      const updated = [...prev];
-      updated[index] = { ...updated[index], [field]: value };
-      return updated;
-    });
-  };
-
-  const handleUpdateManualOption = (qIndex, letter, val) => {
-    setManualQuestions(prev => {
-      const updated = [...prev];
-      updated[qIndex] = {
-        ...updated[qIndex],
-        options: {
-          ...updated[qIndex].options,
-          [letter]: val
-        }
-      };
-      return updated;
-    });
-  };
-
+  // ==========================================
   // إرسال البيانات للباك إند
+  // ==========================================
   const handlePublish = async (andShareWhatsApp = false) => {
     setLoading(true);
     setError('');
 
     try {
       const formData = new FormData();
-      formData.append('title', title);
-      formData.append('type', answerMethod);
+      formData.append('title', title.trim());
+      formData.append('type', examType);
       formData.append('durationMins', durationMins);
       formData.append('showAnswers', showAnswersSetting);
       const groupToAssign = selectedGroup || groups[0]?.id;
@@ -171,23 +288,32 @@ export default function NewExamModal({ isOpen, onClose, groups = [], onExamCreat
         formData.append('pdfFile', file);
       }
 
-      let activeQCount = questionCount;
+      let activeQCount = 0;
 
-      if (answerMethod === 'MCQ') {
-        // التحقق من تعبئة الأسئلة
-        const emptyIndex = manualQuestions.findIndex(q => !q.text.trim());
+      if (examType === 'CUSTOM_QUESTIONS') {
+        const emptyIndex = questions.findIndex(q => !q.text.trim());
         if (emptyIndex !== -1) {
           setError(`يرجى كتابة نص السؤال رقم (${emptyIndex + 1})`);
           setLoading(false);
           return;
         }
 
-        formData.append('questionsData', JSON.stringify(manualQuestions));
-        const keyString = manualQuestions.map(q => q.correctAnswer || 'أ').join(' ');
+        const questionsPayload = questions.map(q => ({
+          type: q.type,
+          text: q.text.trim(),
+          options: q.type === 'MCQ' ? q.options : null,
+          correctAnswer: q.type === 'MCQ' ? (q.correctAnswer || 'أ') : (q.correctAnswer || q.steps || ''),
+          steps: q.steps || '',
+          modelAnswer: q.steps || q.correctAnswer || '',
+          degree: parseFloat(q.degree) || 1.0,
+          explanation: q.explanation || q.steps || ''
+        }));
+
+        formData.append('questionsData', JSON.stringify(questionsPayload));
+        const keyString = questions.map(q => q.correctAnswer || 'أ').join(' ');
         formData.append('quickKey', keyString);
-        activeQCount = manualQuestions.length;
+        activeQCount = questions.length;
       } else {
-        // بناء نص مفتاح الحل السريع للبابل شيت
         const keyString = Array.from({ length: questionCount }, (_, i) => answersKey[i + 1] || 'أ').join(' ');
         formData.append('quickKey', keyString);
         activeQCount = questionCount;
@@ -208,6 +334,7 @@ export default function NewExamModal({ isOpen, onClose, groups = [], onExamCreat
         window.open(waLink, '_blank');
       }
 
+      stopCamera();
       onClose();
     } catch (err) {
       console.error(err);
@@ -217,8 +344,8 @@ export default function NewExamModal({ isOpen, onClose, groups = [], onExamCreat
     }
   };
 
-  const totalDegreesCalculated = answerMethod === 'MCQ'
-    ? manualQuestions.reduce((sum, q) => sum + (parseFloat(q.degree) || 1), 0)
+  const totalDegreesCalculated = examType === 'CUSTOM_QUESTIONS'
+    ? questions.reduce((sum, q) => sum + (parseFloat(q.degree) || 1), 0)
     : Array.from({ length: questionCount }).reduce((sum, _, i) => sum + (degrees[i + 1] || 1), 0);
 
   return (
@@ -234,22 +361,25 @@ export default function NewExamModal({ isOpen, onClose, groups = [], onExamCreat
             <div>
               <h2 className="text-base font-black text-[#03243F]">
                 {step === 1 
-                  ? 'إنشاء اختبار أو واجب جديد' 
-                  : answerMethod === 'MCQ' 
-                    ? `${title || 'الاختبار'} | إدخال الأسئلة النصية`
+                  ? 'إنشاء اختبار جديد' 
+                  : examType === 'CUSTOM_QUESTIONS' 
+                    ? `${title || 'الاختبار'} | إعداد الأسئلة وتخصيصها`
                     : `${title || 'الاختبار'} | ورقة الإجابة ومفتاح الحل`}
               </h2>
               <p className="text-[11px] text-slate-400 font-bold">
                 {step === 1 
-                  ? 'الخطوة 1 من 2: الإعدادات وطريقة الإدخال' 
-                  : answerMethod === 'MCQ'
-                    ? 'الخطوة 2 من 2: كتابة نصوص الأسئلة والخيارات وتحديد الإجابة الصحيحة'
+                  ? 'الخطوة 1 من 2: الإعدادات وورقة الامتحان' 
+                  : examType === 'CUSTOM_QUESTIONS'
+                    ? 'الخطوة 2 من 2: كتابة نصوص الأسئلة والخيارات والمسائل والخطوات'
                     : 'الخطوة 2 من 2: مفتاح الحل وتوزيع الدرجات'}
               </p>
             </div>
           </div>
           <button
-            onClick={onClose}
+            onClick={() => {
+              stopCamera();
+              onClose();
+            }}
             className="text-slate-400 hover:text-slate-700 p-1.5 rounded-xl hover:bg-slate-200/60 transition"
           >
             <X className="w-5 h-5" />
@@ -267,103 +397,293 @@ export default function NewExamModal({ isOpen, onClose, groups = [], onExamCreat
           )}
 
           {step === 1 ? (
-            /* ==================== STEP 1: إعدادات الامتحان ==================== */
+            /* ==================== STEP 1: إعدادات الامتحان والورقة ==================== */
             <>
-              {/* تبويب: امتحان / واجب */}
-              <div className="flex items-center justify-center p-1 bg-slate-100 rounded-2xl max-w-xs mx-auto border border-slate-200/80">
-                <button
-                  type="button"
-                  onClick={() => setExamNature('exam')}
-                  className={`flex-1 py-2 text-xs font-black rounded-xl transition ${
-                    examNature === 'exam'
-                      ? 'bg-white text-[#03243F] shadow-xs'
-                      : 'text-slate-500 hover:text-slate-800'
-                  }`}
-                >
-                  📖 امتحان
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setExamNature('homework')}
-                  className={`flex-1 py-2 text-xs font-black rounded-xl transition ${
-                    examNature === 'homework'
-                      ? 'bg-white text-[#03243F] shadow-xs'
-                      : 'text-slate-500 hover:text-slate-800'
-                  }`}
-                >
-                  📝 واجب منزلي
-                </button>
+              {/* عنوان الامتحان */}
+              <div>
+                <label className="block text-xs font-black text-slate-700 mb-1.5">عنوان الاختبار *</label>
+                <input
+                  type="text"
+                  placeholder="مثال: اختبار فيزياء - الباب الأول: قانون أوم وتوصيل المقاومات"
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  className="w-full border-2 border-slate-200 rounded-2xl p-3 text-xs font-bold focus:border-[#02936C] focus:ring-2 focus:ring-[#02936C]/20 focus:outline-none"
+                  required
+                />
               </div>
 
-              {/* طريقة الإجابة والإدخال */}
+              {/* طريقة إدخال الأسئلة */}
               <div>
-                <label className="block text-xs font-black text-slate-700 mb-2">طريقة إدخال الأسئلة ونظام التصحيح</label>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <label className="block text-xs font-black text-slate-700 mb-2">طريقة إعداد وتصحيح الأسئلة *</label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   
-                  {/* إدخال الأسئلة يدوياً بدون PDF (MCQ) */}
+                  {/* كتابة وتخصيص الأسئلة */}
                   <div
-                    onClick={() => setAnswerMethod('MCQ')}
-                    className={`cursor-pointer rounded-2xl p-4 border-2 text-center transition relative ${
-                      answerMethod === 'MCQ'
+                    onClick={() => setExamType('CUSTOM_QUESTIONS')}
+                    className={`cursor-pointer rounded-2xl p-4 border-2 text-right transition relative ${
+                      examType === 'CUSTOM_QUESTIONS'
                         ? 'border-[#02936C] bg-emerald-50/40 text-[#03243F] shadow-xs ring-2 ring-[#02936C]/20'
                         : 'border-slate-200 hover:border-slate-300 text-slate-600'
                     }`}
                   >
-                    <span className="absolute -top-2.5 right-3 bg-[#02936C] text-white text-[10px] font-black px-2 py-0.5 rounded-full">
-                      جديد ومرن
+                    <span className="absolute -top-2.5 left-3 bg-[#02936C] text-white text-[10px] font-black px-2 py-0.5 rounded-full">
+                      مرن وشامل 🌟
                     </span>
-                    <div className="w-8 h-8 mx-auto mb-2 text-[#02936C] flex items-center justify-center bg-white rounded-xl border border-emerald-200 shadow-2xs text-base">
-                      ✍️
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-8 h-8 text-[#02936C] flex items-center justify-center bg-white rounded-xl border border-emerald-200 shadow-2xs text-base shrink-0">
+                        ✍️
+                      </div>
+                      <div>
+                        <p className="text-xs font-black">كتابة وتخصيص الأسئلة</p>
+                        <p className="text-[10px] text-slate-400 mt-0.5">اختياري • أكمل • مسائل خطوات</p>
+                      </div>
                     </div>
-                    <p className="text-xs font-black">كتابة الأسئلة يدوياً</p>
-                    <p className="text-[10px] text-slate-400 mt-0.5">بدون الحاجة لرفع PDF</p>
                   </div>
 
                   {/* ورقة إجابة (بابل شيت سريع) */}
                   <div
-                    onClick={() => setAnswerMethod('ANSWER_SHEET')}
-                    className={`cursor-pointer rounded-2xl p-4 border-2 text-center transition relative ${
-                      answerMethod === 'ANSWER_SHEET'
+                    onClick={() => setExamType('ANSWER_SHEET')}
+                    className={`cursor-pointer rounded-2xl p-4 border-2 text-right transition relative ${
+                      examType === 'ANSWER_SHEET'
                         ? 'border-[#02936C] bg-emerald-50/40 text-[#03243F] shadow-xs ring-2 ring-[#02936C]/20'
                         : 'border-slate-200 hover:border-slate-300 text-slate-600'
                     }`}
                   >
-                    <span className="absolute -top-2.5 right-3 bg-[#03243F] text-white text-[10px] font-black px-2 py-0.5 rounded-full">
+                    <span className="absolute -top-2.5 left-3 bg-[#03243F] text-white text-[10px] font-black px-2 py-0.5 rounded-full">
                       الأسرع
                     </span>
-                    <div className="w-8 h-8 mx-auto mb-2 text-[#03243F] flex items-center justify-center bg-white rounded-xl border border-slate-200 shadow-2xs text-base">
-                      📋
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-8 h-8 text-[#03243F] flex items-center justify-center bg-white rounded-xl border border-slate-200 shadow-2xs text-base shrink-0">
+                        📋
+                      </div>
+                      <div>
+                        <p className="text-xs font-black">بابل شيت ومفتاح الحل</p>
+                        <p className="text-[10px] text-slate-400 mt-0.5">سطر مفتاح سريع (أ ب ج د)</p>
+                      </div>
                     </div>
-                    <p className="text-xs font-black">بابل شيت ومفتاح الحل</p>
-                    <p className="text-[10px] text-slate-400 mt-0.5">برفع PDF أو كود سريع</p>
                   </div>
 
-                  {/* مقالي */}
-                  <div
-                    onClick={() => setAnswerMethod('ESSAY')}
-                    className={`cursor-pointer rounded-2xl p-4 border-2 text-center transition ${
-                      answerMethod === 'ESSAY'
-                        ? 'border-[#02936C] bg-emerald-50/40 text-[#03243F] ring-2 ring-[#02936C]/20'
-                        : 'border-slate-200 hover:border-slate-300 text-slate-600'
-                    }`}
-                  >
-                    <div className="w-8 h-8 mx-auto mb-2 text-slate-600 flex items-center justify-center bg-white rounded-xl border border-slate-200 text-base">
-                      🤖
-                    </div>
-                    <p className="text-xs font-black">تصحيح مقالي بالـ AI</p>
-                    <p className="text-[10px] text-slate-400 mt-0.5">تقييم إجابات الطلاب</p>
-                  </div>
+                </div>
+              </div>
+
+              {/* ========================================================
+                  قسم ورقة الامتحان (رفع الامتحان أو تصويره بالكاميرا)
+              ======================================================== */}
+              <div className="space-y-3 pt-2 border-t border-slate-100">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-black text-slate-700">
+                    ورقة الامتحان (المذكرة أو الأسئلة)
+                  </label>
+                  <span className="text-[10px] font-bold text-slate-400 bg-slate-100 px-2 py-0.5 rounded-md">
+                    رفع ملف أو تصوير بالكاميرا
+                  </span>
                 </div>
 
-                {answerMethod === 'MCQ' ? (
-                  <p className="text-[11px] text-emerald-800 font-bold mt-2.5 bg-emerald-50/80 p-3 rounded-2xl border border-emerald-200 leading-relaxed">
-                    ✨ <strong>مميزات الإدخال اليدوي:</strong> تقدر تكتب الأسئلة والخيارات الأربعة (أ، ب، ج، د) بنفسك مباشرة من اللوحة وتحدد الإجابة الصحيحة بدون ما ترفع أي ملف أو صورة! وتظهر الأسئلة للطلاب على الشاشة منسقة ومرتبة.
-                  </p>
-                ) : (
-                  <p className="text-[11px] text-slate-500 font-bold mt-2.5 bg-slate-50 p-3 rounded-2xl border border-slate-200 leading-relaxed">
-                    ✨ <strong>فكرة البابل شيت:</strong> ارفع ورقة الأسئلة PDF، وأدخل مفتاح الإجابة بسطر سريع (أ ب ج د). ممتاز للامتحانات الورقية الموزعة بالسنتر أو المصححة بالكاميرا.
-                  </p>
+                {/* أزرار التبديل: رفع ملف | تصوير بالكاميرا | بدون ورقة */}
+                <div className="grid grid-cols-3 gap-2 p-1 bg-slate-100 rounded-2xl border border-slate-200/80">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      stopCamera();
+                      setPaperSource('UPLOAD');
+                    }}
+                    className={`py-2 px-2 text-xs font-black rounded-xl transition flex items-center justify-center gap-1 ${
+                      paperSource === 'UPLOAD'
+                        ? 'bg-white text-[#03243F] shadow-xs'
+                        : 'text-slate-500 hover:text-slate-800'
+                    }`}
+                  >
+                    <Upload className="w-3.5 h-3.5 text-[#02936C]" />
+                    <span>📁 رفع ملف</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPaperSource('CAMERA');
+                      startCamera();
+                    }}
+                    className={`py-2 px-2 text-xs font-black rounded-xl transition flex items-center justify-center gap-1 ${
+                      paperSource === 'CAMERA'
+                        ? 'bg-white text-[#03243F] shadow-xs'
+                        : 'text-slate-500 hover:text-slate-800'
+                    }`}
+                  >
+                    <Camera className="w-3.5 h-3.5 text-[#02936C]" />
+                    <span>📷 تصوير بالكاميرا</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      stopCamera();
+                      handleClearFile();
+                      setPaperSource('NONE');
+                    }}
+                    className={`py-2 px-2 text-xs font-black rounded-xl transition flex items-center justify-center gap-1 ${
+                      paperSource === 'NONE'
+                        ? 'bg-white text-[#03243F] shadow-xs'
+                        : 'text-slate-500 hover:text-slate-800'
+                    }`}
+                  >
+                    <AlignLeft className="w-3.5 h-3.5 text-slate-400" />
+                    <span>نصي فقط</span>
+                  </button>
+                </div>
+
+                {/* 1. رفع ملف */}
+                {paperSource === 'UPLOAD' && (
+                  <div>
+                    {!file ? (
+                      <label className="border-2 border-dashed border-slate-200 hover:border-[#02936C] rounded-2xl p-6 flex flex-col items-center justify-center cursor-pointer transition bg-slate-50/60 hover:bg-emerald-50/30">
+                        <Upload className="w-7 h-7 text-[#02936C] mb-2" />
+                        <span className="text-xs font-black text-[#03243F]">اضغط لاختيار ملف ورقة الامتحان (PDF أو صورة)</span>
+                        <span className="text-[10px] text-slate-400 font-bold mt-1">بحد أقصى 15 ميجابايت للملف</span>
+                        <input
+                          ref={fileInputRef}
+                          type="file"
+                          accept=".pdf,image/*"
+                          className="hidden"
+                          onChange={handleDeviceFileChange}
+                        />
+                      </label>
+                    ) : (
+                      <div className="flex items-center justify-between p-3.5 bg-emerald-50/60 border border-emerald-200 rounded-2xl">
+                        <div className="flex items-center gap-3">
+                          {filePreviewUrl ? (
+                            <img src={filePreviewUrl} alt="Preview" className="w-12 h-12 object-cover rounded-xl border border-emerald-300" />
+                          ) : (
+                            <FileText className="w-6 h-6 text-[#02936C]" />
+                          )}
+                          <div>
+                            <p className="text-xs font-black text-[#03243F]">{file.name}</p>
+                            <p className="text-[10px] text-slate-500 font-bold">{(file.size / (1024 * 1024)).toFixed(2)} MB</p>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={handleClearFile}
+                          className="text-slate-400 hover:text-red-500 p-1 rounded-lg transition"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 )}
+
+                {/* 2. تصوير بالكاميرا */}
+                {paperSource === 'CAMERA' && (
+                  <div>
+                    {!file ? (
+                      <div className="border border-slate-300 rounded-2xl p-4 bg-slate-900 text-white space-y-3">
+                        <div className="relative w-full h-52 bg-black rounded-xl overflow-hidden flex items-center justify-center">
+                          {isCameraActive ? (
+                            <>
+                              <video
+                                ref={videoRef}
+                                autoPlay
+                                playsInline
+                                muted
+                                className="w-full h-full object-cover"
+                              />
+                              <div className="absolute inset-3 border-2 border-dashed border-emerald-400/70 rounded-xl pointer-events-none flex flex-col justify-between p-2">
+                                <span className="text-[10px] font-bold text-emerald-300 bg-black/60 px-2 py-0.5 rounded self-start">
+                                  توجيه الكاميرا
+                                </span>
+                                <span className="text-[10px] font-bold text-white bg-black/60 py-0.5 px-2 rounded-full self-center">
+                                  اضغط لالتقاط الصورة 📸
+                                </span>
+                              </div>
+                            </>
+                          ) : (
+                            <div className="text-center space-y-2 p-4">
+                              <Camera className="w-10 h-10 text-slate-400 mx-auto" />
+                              <button
+                                type="button"
+                                onClick={() => startCamera()}
+                                className="bg-[#02936C] text-white px-4 py-1.5 rounded-xl text-xs font-bold"
+                              >
+                                تشغيل الكاميرا
+                              </button>
+                            </div>
+                          )}
+                        </div>
+
+                        {cameraError && (
+                          <p className="text-xs text-amber-300">{cameraError}</p>
+                        )}
+
+                        <div className="flex items-center justify-between gap-2">
+                          <label className="bg-white/10 hover:bg-white/20 text-white px-3 py-1.5 rounded-xl text-[11px] font-bold cursor-pointer">
+                            <span>كاميرا الموبايل بدقة عالية 📱</span>
+                            <input
+                              ref={mobileCameraInputRef}
+                              type="file"
+                              accept="image/*"
+                              capture="environment"
+                              className="hidden"
+                              onChange={handleDeviceFileChange}
+                            />
+                          </label>
+
+                          {isCameraActive && (
+                            <button
+                              type="button"
+                              onClick={capturePhoto}
+                              className="bg-[#02936C] hover:bg-[#027d5c] text-white px-5 py-2 rounded-xl text-xs font-black shadow-md flex items-center gap-1.5"
+                            >
+                              <Camera className="w-3.5 h-3.5" />
+                              <span>التقاط الورقة 📸</span>
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="p-3.5 bg-emerald-50/70 border border-emerald-300 rounded-2xl flex items-center justify-between">
+                        <div className="flex items-center gap-3">
+                          {filePreviewUrl ? (
+                            <img src={filePreviewUrl} alt="Captured" className="w-12 h-12 object-cover rounded-xl border border-emerald-300" />
+                          ) : (
+                            <Camera className="w-6 h-6 text-[#02936C]" />
+                          )}
+                          <div>
+                            <p className="text-xs font-black text-[#03243F]">تم تصوير ورقة الامتحان بالكاميرا ✓</p>
+                            <p className="text-[10px] text-slate-500 font-bold">جاهزة للعرض للطلاب في شاشة الامتحان</p>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              handleClearFile();
+                              startCamera();
+                            }}
+                            className="px-3 py-1 text-xs font-black text-[#02936C] bg-white border border-emerald-200 rounded-lg hover:bg-emerald-50 transition"
+                          >
+                            إعادة التصوير
+                          </button>
+                          <button
+                            type="button"
+                            onClick={handleClearFile}
+                            className="text-slate-400 hover:text-red-500 p-1"
+                          >
+                            <X className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* 3. بدون ورقة */}
+                {paperSource === 'NONE' && (
+                  <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-600 font-bold">
+                    ✍️ ستكتب الأسئلة والخيارات والمسائل نصياً، وستظهر للطلاب على الشاشة مباشرة.
+                  </div>
+                )}
+
               </div>
 
               {/* اختيار المجموعة */}
@@ -382,82 +702,6 @@ export default function NewExamModal({ isOpen, onClose, groups = [], onExamCreat
                   ))}
                 </select>
               </div>
-
-              {/* عنوان الامتحان */}
-              <div>
-                <label className="block text-xs font-black text-slate-700 mb-1.5">عنوان الاختبار *</label>
-                <input
-                  type="text"
-                  placeholder="مثال: اختبار فيزياء - قانون أوم وتوصيل المقاومات"
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  className="w-full border border-slate-200 rounded-xl p-3 text-xs font-bold focus:border-[#02936C] focus:ring-2 focus:ring-[#02936C]/20 focus:outline-none"
-                  required
-                />
-              </div>
-
-              {/* رفع ملف ورقة الأسئلة PDF (اختياري تماماً في حالة MCQ) */}
-              {answerMethod === 'MCQ' ? (
-                <div className="p-4 bg-slate-50 border border-slate-200 rounded-2xl flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-emerald-100 text-[#02936C] flex items-center justify-center font-bold text-lg shrink-0">
-                      📝
-                    </div>
-                    <div>
-                      <p className="text-xs font-black text-[#03243F]">ملف PDF غير مطلوب لهذا النمط</p>
-                      <p className="text-[10px] text-slate-500 font-bold">
-                        ستكتب الأسئلة والخيارات والإجابات الصحيحة مباشرة في الخطوة القادمة.
-                      </p>
-                    </div>
-                  </div>
-                  <span className="text-[11px] font-black text-[#02936C] bg-white border border-emerald-200 px-3 py-1.5 rounded-xl shadow-2xs">
-                    إدخال مباشر ✍️
-                  </span>
-                </div>
-              ) : (
-                <div>
-                  <div className="flex items-center justify-between mb-1.5">
-                    <label className="text-xs font-black text-slate-700">
-                      ورقة الأسئلة (PDF أو صورة المذكرة)
-                    </label>
-                    <span className="text-[10px] font-bold text-slate-400 bg-slate-100 px-2 py-0.5 rounded-md">
-                      اختياري إذا تم توزيع الامتحان ورقياً
-                    </span>
-                  </div>
-                  {!file ? (
-                    <label className="border-2 border-dashed border-slate-200 hover:border-[#02936C] rounded-2xl p-6 flex flex-col items-center justify-center cursor-pointer transition bg-slate-50/60 hover:bg-emerald-50/30">
-                      <Upload className="w-8 h-8 text-[#02936C] mb-2" />
-                      <span className="text-xs font-black text-[#03243F]">اضغط لاختيار ملف PDF أو صور</span>
-                      <span className="text-[10px] text-slate-400 font-bold mt-1">بحد أقصى 10 ميجابايت للملف (اختياري)</span>
-                      <input
-                        type="file"
-                        accept=".pdf,image/*"
-                        className="hidden"
-                        onChange={(e) => {
-                          if (e.target.files?.[0]) setFile(e.target.files[0]);
-                        }}
-                      />
-                    </label>
-                  ) : (
-                    <div className="flex items-center justify-between p-3.5 bg-emerald-50/60 border border-emerald-200 rounded-2xl">
-                      <div className="flex items-center gap-3">
-                        <FileText className="w-6 h-6 text-[#02936C]" />
-                        <div>
-                          <p className="text-xs font-black text-[#03243F]">{file.name}</p>
-                          <p className="text-[10px] text-slate-500 font-bold">{(file.size / (1024 * 1024)).toFixed(2)} MB</p>
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setFile(null)}
-                        className="text-slate-400 hover:text-red-500 p-1 rounded-lg transition"
-                      >
-                        <X className="w-4 h-4" />
-                      </button>
-                    </div>
-                  )}
-                </div>
-              )}
 
               {/* موعد التسليم ومدة الامتحان */}
               <div className="grid grid-cols-2 gap-3">
@@ -492,76 +736,121 @@ export default function NewExamModal({ isOpen, onClose, groups = [], onExamCreat
                   className="w-full border border-slate-200 rounded-xl p-3 text-xs font-bold focus:border-[#02936C] focus:ring-2 focus:ring-[#02936C]/20 focus:outline-none bg-white"
                 >
                   <option value="AFTER_DEADLINE">عند انتهاء موعد الاختبار (تظهر النتيجة فوراً والإجابات لاحقاً لمنع الغش)</option>
-                  <option value="INSTANT">فورياً بعد التسليم مباشرة مع شرح الذكاء الاصطناعي</option>
+                  <option value="INSTANT">فورياً بعد التسليم مباشرة مع خطوات الحل</option>
                   <option value="MANUAL">يدوياً بقرار من المعلم فقط</option>
                 </select>
               </div>
             </>
           ) : (
             /* ==================== STEP 2: محرر الأسئلة ومفتاح الإجابة ==================== */
-            answerMethod === 'MCQ' ? (
-              /* نمط كتابة الأسئلة يدوياً (بدون PDF) */
+            examType === 'CUSTOM_QUESTIONS' ? (
+              /* نمط كتابة وتخصيص الأسئلة (اختياري + أكمل + مقالي وخطوات) */
               <div className="space-y-4">
                 
-                {/* شريط الإحصائيات وزر إضافة سؤال */}
-                <div className="flex items-center justify-between p-4 bg-emerald-50/70 border border-emerald-200 rounded-2xl">
+                {/* شريط الإضافة السريعة */}
+                <div className="flex flex-wrap items-center justify-between gap-2 p-3 bg-slate-50 border border-slate-200 rounded-2xl">
                   <div>
-                    <h3 className="text-xs font-black text-[#03243F] flex items-center gap-1.5">
-                      <span>إدخال الأسئلة النصية والخيارات يدوياً</span>
-                      <span className="text-[#02936C] bg-white border border-emerald-200 px-2 py-0.5 rounded-lg text-[10px]">
-                        {manualQuestions.length} سؤال
-                      </span>
+                    <h3 className="text-xs font-black text-[#03243F]">
+                      أسئلة الاختبار ({questions.length} سؤال • إجمالي: {totalDegreesCalculated} درجة)
                     </h3>
-                    <p className="text-[10px] text-emerald-800 font-bold mt-0.5">
-                      أدخل نص السؤال والخيارات، واضغط على حرف الإجابة الصحيحة لتظليله بالأخضر ✅
-                    </p>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={handleAddManualQuestion}
-                    className="bg-[#02936C] hover:bg-[#027d5c] text-white px-3.5 py-2 rounded-xl text-xs font-black shadow-xs transition flex items-center gap-1.5 hover:scale-105 active:scale-95 shrink-0"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>إضافة سؤال جديد</span>
-                  </button>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => handleAddQuestion('MCQ')}
+                      className="bg-emerald-50 hover:bg-emerald-100 text-[#02936C] border border-emerald-200 px-2.5 py-1.5 rounded-xl text-[11px] font-black transition flex items-center gap-1"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>+ اختياري</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => handleAddQuestion('FILL_BLANK')}
+                      className="bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 px-2.5 py-1.5 rounded-xl text-[11px] font-black transition flex items-center gap-1"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>+ أكمل</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => handleAddQuestion('ESSAY')}
+                      className="bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 px-2.5 py-1.5 rounded-xl text-[11px] font-black transition flex items-center gap-1"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>+ مسألة خطوات</span>
+                    </button>
+                  </div>
                 </div>
 
                 {/* قائمة كروت الأسئلة */}
                 <div className="space-y-4 max-h-[55vh] overflow-y-auto pr-1">
-                  {manualQuestions.map((q, qIndex) => (
+                  {questions.map((q, qIndex) => (
                     <div 
                       key={qIndex}
                       className="p-4 bg-white border-2 border-slate-200 hover:border-slate-300 rounded-2xl space-y-3 transition shadow-xs"
                     >
                       {/* رأس كارت السؤال */}
-                      <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+                      <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
                         <div className="flex items-center gap-2">
                           <span className="w-7 h-7 rounded-xl bg-[#03243F] text-white text-xs font-black inline-flex items-center justify-center">
                             #{qIndex + 1}
                           </span>
                           <span className="text-xs font-black text-slate-800">
-                            السؤال رقم ({qIndex + 1})
+                            السؤال ({qIndex + 1})
                           </span>
+
+                          {/* تبديل نوع السؤال */}
+                          <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-lg text-[10px] font-black">
+                            <button
+                              type="button"
+                              onClick={() => handleQuestionTypeChange(qIndex, 'MCQ')}
+                              className={`px-2 py-0.5 rounded-md transition ${
+                                q.type === 'MCQ' ? 'bg-[#02936C] text-white' : 'text-slate-600'
+                              }`}
+                            >
+                              اختياري
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleQuestionTypeChange(qIndex, 'FILL_BLANK')}
+                              className={`px-2 py-0.5 rounded-md transition ${
+                                q.type === 'FILL_BLANK' ? 'bg-blue-600 text-white' : 'text-slate-600'
+                              }`}
+                            >
+                              أكمل
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleQuestionTypeChange(qIndex, 'ESSAY')}
+                              className={`px-2 py-0.5 rounded-md transition ${
+                                q.type === 'ESSAY' ? 'bg-purple-600 text-white' : 'text-slate-600'
+                              }`}
+                            >
+                              مسألة بخطوات
+                            </button>
+                          </div>
                         </div>
 
-                        <div className="flex items-center gap-3">
-                          <div className="flex items-center gap-1.5 text-xs font-bold text-slate-500">
+                        <div className="flex items-center gap-2">
+                          <div className="flex items-center gap-1 text-xs font-bold text-slate-500">
                             <span>الدرجة:</span>
                             <input
                               type="number"
                               min="0.5"
                               step="0.5"
                               value={q.degree}
-                              onChange={(e) => handleUpdateManualQuestion(qIndex, 'degree', parseFloat(e.target.value) || 1)}
-                              className="w-12 border border-slate-200 rounded-lg text-center py-1 text-[#03243F] text-xs font-black focus:ring-1 focus:ring-[#02936C] focus:border-[#02936C]"
+                              onChange={(e) => handleUpdateQuestion(qIndex, 'degree', parseFloat(e.target.value) || 1)}
+                              className="w-12 border border-slate-200 rounded-lg text-center py-0.5 text-[#03243F] text-xs font-black"
                             />
                           </div>
 
-                          {manualQuestions.length > 1 && (
+                          {questions.length > 1 && (
                             <button
                               type="button"
-                              onClick={() => handleRemoveManualQuestion(qIndex)}
+                              onClick={() => handleRemoveQuestion(qIndex)}
                               className="text-slate-400 hover:text-red-600 p-1 rounded-lg transition"
                               title="حذف هذا السؤال"
                             >
@@ -573,74 +862,113 @@ export default function NewExamModal({ isOpen, onClose, groups = [], onExamCreat
 
                       {/* حقل نص السؤال */}
                       <div>
-                        <label className="block text-[11px] font-black text-slate-700 mb-1">
-                          نص السؤال *
-                        </label>
                         <textarea
                           rows={2}
                           value={q.text}
-                          onChange={(e) => handleUpdateManualQuestion(qIndex, 'text', e.target.value)}
-                          placeholder={`اكتب نص السؤال رقم (${qIndex + 1}) هنا... (مثال: ما هي وحدة قياس شدة التيار الكهربائي؟)`}
+                          onChange={(e) => handleUpdateQuestion(qIndex, 'text', e.target.value)}
+                          placeholder={
+                            q.type === 'MCQ'
+                              ? `اكتب نص السؤال رقم (${qIndex + 1}) هنا...`
+                              : q.type === 'FILL_BLANK'
+                              ? `اكتب نص سؤال أكمل رقم (${qIndex + 1}) هنا... (مثال: وحدة قياس المقاومة هي ......)`
+                              : `اكتب نص المسألة الرياضية رقم (${qIndex + 1}) موضحاً المطلوب وخطوات الحل والقوانين...`
+                          }
                           className="w-full border border-slate-200 rounded-xl p-2.5 text-xs font-bold text-slate-800 placeholder:text-slate-400 focus:border-[#02936C] focus:ring-2 focus:ring-[#02936C]/20 focus:outline-none"
                           required
                         />
                       </div>
 
-                      {/* الخيارات الأربعة مع تحديد الإجابة الصحيحة */}
-                      <div>
-                        <div className="flex items-center justify-between mb-1.5">
-                          <label className="text-[11px] font-black text-slate-700">
-                            الخيارات الأربعة (اضغط على الحرف لتحديده كإجابة صحيحة ✅):
-                          </label>
-                          <span className="text-[10px] font-black text-[#02936C] bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
-                            الإجابة الصحيحة المحددة: ({q.correctAnswer})
-                          </span>
-                        </div>
+                      {/* محتوى السؤال حسب نوعه */}
+                      {q.type === 'MCQ' && (
+                        <div>
+                          <div className="flex items-center justify-between mb-1.5">
+                            <label className="text-[11px] font-black text-slate-700">
+                              الخيارات الأربعة (اضغط على الحرف لتحديده كإجابة صحيحة ✅):
+                            </label>
+                            <span className="text-[10px] font-black text-[#02936C] bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+                              الإجابة الصحيحة: ({q.correctAnswer})
+                            </span>
+                          </div>
 
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                          {letters.map((letter) => {
-                            const isCorrect = q.correctAnswer === letter;
-                            return (
-                              <div
-                                key={letter}
-                                className={`flex items-center gap-2 p-1.5 rounded-xl border transition ${
-                                  isCorrect 
-                                    ? 'border-[#02936C] bg-emerald-50/50 ring-1 ring-[#02936C]' 
-                                    : 'border-slate-200 bg-slate-50/60'
-                                }`}
-                              >
-                                <button
-                                  type="button"
-                                  onClick={() => handleUpdateManualQuestion(qIndex, 'correctAnswer', letter)}
-                                  className={`w-7 h-7 rounded-lg text-xs font-black transition flex items-center justify-center shrink-0 ${
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            {letters.map((letter) => {
+                              const isCorrect = q.correctAnswer === letter;
+                              return (
+                                <div
+                                  key={letter}
+                                  className={`flex items-center gap-2 p-1.5 rounded-xl border transition ${
                                     isCorrect 
-                                      ? 'bg-[#02936C] text-white shadow-xs' 
-                                      : 'bg-white border border-slate-300 text-slate-600 hover:bg-slate-200'
+                                      ? 'border-[#02936C] bg-emerald-50/50 ring-1 ring-[#02936C]' 
+                                      : 'border-slate-200 bg-slate-50/60'
                                   }`}
-                                  title={`تعيين (${letter}) كإجابة صحيحة`}
                                 >
-                                  {isCorrect ? <Check className="w-3.5 h-3.5" /> : letter}
-                                </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleUpdateQuestion(qIndex, 'correctAnswer', letter)}
+                                    className={`w-7 h-7 rounded-lg text-xs font-black transition flex items-center justify-center shrink-0 ${
+                                      isCorrect 
+                                        ? 'bg-[#02936C] text-white shadow-xs' 
+                                        : 'bg-white border border-slate-300 text-slate-600 hover:bg-slate-200'
+                                    }`}
+                                  >
+                                    {isCorrect ? <Check className="w-3.5 h-3.5" /> : letter}
+                                  </button>
 
-                                <input
-                                  type="text"
-                                  value={q.options[letter] || ''}
-                                  onChange={(e) => handleUpdateManualOption(qIndex, letter, e.target.value)}
-                                  placeholder={`نص الخيار (${letter})...`}
-                                  className="flex-1 bg-white border border-slate-200 rounded-lg px-2.5 py-1 text-xs font-bold text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#02936C]"
-                                />
-                              </div>
-                            );
-                          })}
+                                  <input
+                                    type="text"
+                                    value={q.options[letter] || ''}
+                                    onChange={(e) => handleUpdateOption(qIndex, letter, e.target.value)}
+                                    placeholder={`نص الخيار (${letter})...`}
+                                    className="flex-1 bg-white border border-slate-200 rounded-lg px-2.5 py-1 text-xs font-bold text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#02936C]"
+                                  />
+                                </div>
+                              );
+                            })}
+                          </div>
                         </div>
-                      </div>
+                      )}
+
+                      {q.type === 'FILL_BLANK' && (
+                        <div className="p-3 bg-blue-50/60 border border-blue-200 rounded-xl space-y-1">
+                          <label className="block text-[11px] font-black text-blue-900">
+                            الإجابة النموذجية الصحيحة لسؤال أكمل:
+                          </label>
+                          <input
+                            type="text"
+                            value={q.correctAnswer}
+                            onChange={(e) => handleUpdateQuestion(qIndex, 'correctAnswer', e.target.value)}
+                            placeholder="مثال: الأوم أو 5 أوم (تستخدم للتصحيح التلقائي)..."
+                            className="w-full bg-white border border-blue-200 rounded-lg p-2 text-xs font-bold text-slate-800 focus:outline-none focus:border-blue-600"
+                            required
+                          />
+                        </div>
+                      )}
+
+                      {q.type === 'ESSAY' && (
+                        <div className="p-3 bg-purple-50/60 border border-purple-200 rounded-xl space-y-1">
+                          <label className="block text-[11px] font-black text-purple-900">
+                            خطوات الحل النموذجية والقوانين والناتج النهائي للمسألة:
+                          </label>
+                          <textarea
+                            rows={2}
+                            value={q.steps}
+                            onChange={(e) => {
+                              handleUpdateQuestion(qIndex, 'steps', e.target.value);
+                              handleUpdateQuestion(qIndex, 'correctAnswer', e.target.value);
+                            }}
+                            placeholder="اكتب خطوات حل المسألة الرياضية بالتفصيل لكي تُعرض كإجابة نموذجية..."
+                            className="w-full bg-white border border-purple-200 rounded-lg p-2 text-xs font-bold text-slate-800 focus:outline-none focus:border-purple-600 leading-relaxed"
+                            required
+                          />
+                        </div>
+                      )}
 
                       {/* توضيح الإجابة (اختياري) */}
                       <div>
                         <input
                           type="text"
                           value={q.explanation}
-                          onChange={(e) => handleUpdateManualQuestion(qIndex, 'explanation', e.target.value)}
+                          onChange={(e) => handleUpdateQuestion(qIndex, 'explanation', e.target.value)}
                           placeholder="توضيح أو قانون حل السؤال (اختياري - يظهر للطالب عند مراجعة النتيجة)..."
                           className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-[11px] font-bold text-slate-600 placeholder:text-slate-400 focus:outline-none focus:border-[#02936C]"
                         />
@@ -649,25 +977,15 @@ export default function NewExamModal({ isOpen, onClose, groups = [], onExamCreat
                   ))}
                 </div>
 
-                {/* زر إضافة سؤال إضافي بالأسفل */}
-                <button
-                  type="button"
-                  onClick={handleAddManualQuestion}
-                  className="w-full py-2.5 border-2 border-dashed border-slate-300 hover:border-[#02936C] text-slate-600 hover:text-[#02936C] rounded-2xl text-xs font-black transition flex items-center justify-center gap-1.5 bg-slate-50/50"
-                >
-                  <Plus className="w-4 h-4" />
-                  <span>+ أضف سؤالاً آخر للاختبار</span>
-                </button>
-
                 {/* كارت ملخص الدرجات */}
                 <div className="p-3.5 bg-slate-100 rounded-2xl flex items-center justify-between text-xs font-bold text-slate-700">
-                  <span>{manualQuestions.length} سؤال • إجمالي الدرجات: {totalDegreesCalculated} درجة</span>
-                  <span className="text-[#02936C] font-black">جاهز للنشر المباشر 🚀</span>
+                  <span>{questions.length} سؤال • إجمالي الدرجات: {totalDegreesCalculated} درجة</span>
+                  <span className="text-[#02936C] font-black">جاهز للنشر 🚀</span>
                 </div>
 
               </div>
             ) : (
-              /* نمط البابل شيت السريع (مع أو بدون PDF) */
+              /* نمط البابل شيت السريع */
               <>
                 <div className="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-4 text-xs text-emerald-900 flex items-start gap-2.5">
                   <CheckCircle2 className="w-5 h-5 text-[#02936C] shrink-0 mt-0.5" />
@@ -681,7 +999,7 @@ export default function NewExamModal({ isOpen, onClose, groups = [], onExamCreat
                 <div className="flex items-center justify-between p-4 bg-slate-50 rounded-2xl border border-slate-200">
                   <div>
                     <p className="text-xs font-black text-[#03243F]">إجمالي عدد الأسئلة</p>
-                    <p className="text-[11px] text-slate-400 font-bold">نطاق الاختيارات: {optionsRange}</p>
+                    <p className="text-[11px] text-slate-400 font-bold">نطاق الاختيارات: (أ - د)</p>
                   </div>
                   <div className="flex items-center gap-2.5">
                     <button
@@ -709,7 +1027,7 @@ export default function NewExamModal({ isOpen, onClose, groups = [], onExamCreat
                   </div>
                 </div>
 
-                {/* الميزة السحرية: اكتب المفتاح كاملاً */}
+                {/* التعبئة السريعة لمفتاح الحل */}
                 <div className="border border-emerald-200 bg-emerald-50/30 p-4 rounded-2xl space-y-2">
                   <label className="block text-xs font-black text-[#03243F]">التعبئة السريعة لمفتاح الحل</label>
                   <div className="flex items-center gap-2">
@@ -752,12 +1070,11 @@ export default function NewExamModal({ isOpen, onClose, groups = [], onExamCreat
                             step="0.5"
                             value={degrees[qNum] || 1}
                             onChange={(e) => setDegrees(prev => ({ ...prev, [qNum]: parseFloat(e.target.value) || 1 }))}
-                            className="w-12 border border-slate-200 rounded-lg text-center py-1 text-[#03243F] text-xs font-black focus:ring-1 focus:ring-[#02936C] focus:border-[#02936C]"
+                            className="w-12 border border-slate-200 rounded-lg text-center py-1 text-[#03243F] text-xs font-black"
                           />
                         </div>
 
                         <div className="flex items-center gap-3">
-                          {/* أزرار الحروف أ ب ج د */}
                           <div className="flex items-center gap-1.5">
                             {letters.map((letter) => {
                               const isSelected = currentAnswer === letter;
@@ -803,7 +1120,10 @@ export default function NewExamModal({ isOpen, onClose, groups = [], onExamCreat
             <>
               <button
                 type="button"
-                onClick={onClose}
+                onClick={() => {
+                  stopCamera();
+                  onClose();
+                }}
                 className="px-5 py-2.5 text-xs font-black text-slate-600 hover:text-slate-800 rounded-xl transition"
               >
                 إلغاء
@@ -816,11 +1136,12 @@ export default function NewExamModal({ isOpen, onClose, groups = [], onExamCreat
                     alert('يرجى إدخال عنوان الاختبار');
                     return;
                   }
+                  stopCamera();
                   setStep(2);
                 }}
                 className="bg-[#02936C] hover:bg-[#027d5c] disabled:opacity-50 text-white px-6 py-2.5 rounded-xl text-xs font-black shadow-md shadow-[#02936C]/20 transition flex items-center gap-1.5"
               >
-                <span>{answerMethod === 'MCQ' ? 'التالي: كتابة الأسئلة والخيارات' : 'التالي: مفتاح الإجابة'}</span>
+                <span>{examType === 'CUSTOM_QUESTIONS' ? 'التالي: إعداد وكتابة الأسئلة' : 'التالي: مفتاح الإجابة'}</span>
                 <span>←</span>
               </button>
             </>

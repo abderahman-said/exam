@@ -6,12 +6,12 @@ import {
 import { examsAPI } from '../services/api';
 import Logo from './Logo';
 
-export default function AIEssayGraderModal({ isOpen, onClose, defaultSubject = 'الفيزياء', defaultExamTitle = '' }) {
-  const [subject, setSubject] = useState(defaultSubject || 'الفيزياء');
-  const [studentName, setStudentName] = useState('أحمد محمد إبراهيم');
-  const [parentPhone, setParentPhone] = useState('010XXXXXXXX');
-  const [questionText, setQuestionText] = useState('علل: يفضل استخدام المحولات الرافعة للجهد عند محطات توليد الطاقة الكهربائية لنقلها لمسافات بعيدة؟');
-  const [modelAnswer, setModelAnswer] = useState('لأن رفع الجهد يخفض شدة التيار المنقول في الأسلاك (وفقاً للعلاقة P = V × I)، وبالتالي يقل الفقد في الطاقة الكهربائية على شكل حرارة في الأسلاك (P_lost = I^2 × R)، مما يرفع كفاءة نقل الطاقة.');
+export default function AIEssayGraderModal({ isOpen, onClose, defaultSubject = '', defaultExamTitle = '' }) {
+  const [subject, setSubject] = useState(defaultSubject || '');
+  const [studentName, setStudentName] = useState('');
+  const [parentPhone, setParentPhone] = useState('');
+  const [questionText, setQuestionText] = useState('');
+  const [modelAnswer, setModelAnswer] = useState('');
   const [maxDegree, setMaxDegree] = useState(5);
   
   // الصورة
@@ -320,7 +320,7 @@ ${result.constructiveFeedback || ''}
                   </p>
                 </div>
 
-                <div className="bg-white/10 backdrop-blur-md p-4 rounded-2xl border border-white/20 text-center shrink-0 min-w-[170px] space-y-1">
+                <div className="bg-white/10 backdrop-blur-md p-4 rounded-2xl border border-white/20 text-center w-full sm:w-auto shrink-0 min-w-0 sm:min-w-[170px] space-y-1">
                   <p className="text-xs text-emerald-200 font-bold">الدرجة المقدرة بالـ AI</p>
                   <div className="text-3xl font-black font-mono">
                     {adjustedScore !== null ? adjustedScore : result.score} <span className="text-lg font-normal text-slate-300">/ {result.maxDegree}</span>

@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { 
   CreditCard, CheckCircle2, ShieldCheck, Zap, 
-  Smartphone, Calendar, ArrowRight, DollarSign, Clock, AlertTriangle, TrendingUp, Sparkles, Copy, Check, Users, ShieldAlert, PlusCircle
+  Smartphone, Calendar, ArrowRight, DollarSign, Clock, AlertTriangle, TrendingUp, Sparkles, Copy, Check, Users, ShieldAlert, PlusCircle, Save
 } from 'lucide-react';
 import { subscriptionAPI } from '../services/api';
 
@@ -22,6 +22,14 @@ export default function TeacherSubscriptionView({ onBack }) {
   const [priceError, setPriceError] = useState('');
   const [priceSuccess, setPriceSuccess] = useState('');
 
+  // حسابات تحصيل المعلم من طلابه
+  const [teacherVodafone, setTeacherVodafone] = useState('');
+  const [teacherInstapay, setTeacherInstapay] = useState('');
+  const [teacherInstructions, setTeacherInstructions] = useState('');
+  const [savingCollection, setSavingCollection] = useState(false);
+  const [collectionSuccess, setCollectionSuccess] = useState('');
+  const [collectionError, setCollectionError] = useState('');
+
   useEffect(() => {
     loadSubscription();
   }, []);
@@ -33,6 +41,18 @@ export default function TeacherSubscriptionView({ onBack }) {
       const s = res.data.subscription;
       setSub(s);
       setCustomPriceInput(String(s.studentSubscriptionFee || 50));
+      
+      // تعبئة حسابات المعلم الخاصة بالتحصيل
+      if (s.teacherCollection) {
+        setTeacherVodafone(s.teacherCollection.vodafoneCash || '');
+        setTeacherInstapay(s.teacherCollection.instapayHandle || '');
+        setTeacherInstructions(s.teacherCollection.paymentInstructions || '');
+      }
+
+      // تحديد وسيلة الدفع الافتراضية لحسابات المنصة
+      if (s.paymentOptions && s.paymentOptions.length > 0) {
+        setPaymentMethod(s.paymentOptions[0].method);
+      }
     } catch (err) {
       console.error(err);
     } finally {
@@ -61,16 +81,37 @@ export default function TeacherSubscriptionView({ onBack }) {
     try {
       const res = await subscriptionAPI.pay({
         paymentMethod,
-        transactionRef,
+        transactionRef: transactionRef.trim(),
         studentCount: rechargeCount
       });
-      alert(res.data?.message || `تم شحن رصيد ${rechargeCount} طالب بنجاح! 🚀`);
+      alert(res.data?.message || `تم إرسال طلب شحن رصيد ${rechargeCount} طالب بنجاح! الطلب قيد المراجعة بواسطة إدارة المنصة وسيتم التفعيل فور التحقق.`);
       setTransactionRef('');
       await loadSubscription();
     } catch (err) {
       alert(err.response?.data?.error || 'فشل تسجيل عملية التحويل');
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  // حفظ بيانات استلام المعلم للمصروفات من طلابه
+  const handleSaveCollection = async (e) => {
+    if (e) e.preventDefault();
+    setCollectionError('');
+    setCollectionSuccess('');
+    setSavingCollection(true);
+    try {
+      const res = await subscriptionAPI.updateCollection({
+        vodafoneCash: teacherVodafone.trim(),
+        instapayHandle: teacherInstapay.trim(),
+        paymentInstructions: teacherInstructions.trim()
+      });
+      setCollectionSuccess(res.data?.message || 'تم حفظ بيانات استلام الاشتراكات من طلابك بنجاح ✅');
+      setTimeout(() => setCollectionSuccess(''), 3500);
+    } catch (err) {
+      setCollectionError(err.response?.data?.error || 'فشل حفظ بيانات التحصيل');
+    } finally {
+      setSavingCollection(false);
     }
   };
 
@@ -119,189 +160,178 @@ export default function TeacherSubscriptionView({ onBack }) {
 
   if (!sub) return null;
 
-  // الحسابات الفورية
-  const commissionPerStudent = sub.platformCommissionPerStudent || ((sub.studentSubscriptionFee || 50) * 0.10);
-  const totalCommissionToPay = Math.round(rechargeCount * commissionPerStudent);
-  const totalTeacherRevenueFromRecharge = Math.round(rechargeCount * (sub.studentSubscriptionFee || 50));
-  const netTeacherEarningsFromRecharge = totalTeacherRevenueFromRecharge - totalCommissionToPay;
+  const currentPrice = sub.studentSubscriptionFee || 50.0;
+  const commissionRateFraction = (sub.commissionRate || 10) / 100.0;
+  const commissionPerStudent = (currentPrice * commissionRateFraction).toFixed(1);
+  const teacherSharePerStudent = (currentPrice * (1 - commissionRateFraction)).toFixed(1);
 
-  // نسبة استهلاك الكوتة
+  // حسابات شحن الرصيد
+  const totalCommissionToPay = (rechargeCount * parseFloat(commissionPerStudent)).toFixed(1);
+  const totalTeacherRevenueFromRecharge = (rechargeCount * currentPrice).toLocaleString();
+  const netTeacherEarningsFromRecharge = (rechargeCount * parseFloat(teacherSharePerStudent)).toLocaleString();
+
   const quotaUsedPercent = sub.studentLimit > 0 
     ? Math.min(100, Math.round((sub.activeStudentsCount / sub.studentLimit) * 100))
     : 100;
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6 text-right pb-16 font-cairo selection:bg-[#02936C] selection:text-white">
+    <div className="space-y-4 sm:space-y-6 text-right pb-12 font-cairo">
       
-      {/* Sleek Breadcrumb & Top Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-3 rounded-2xl border border-slate-200/90 shadow-2xs">
-        <div className="flex items-center gap-2 text-xs">
-          <button
-            onClick={onBack}
-            className="flex items-center gap-1.5 text-slate-600 hover:text-[#02936C] bg-slate-50 hover:bg-emerald-50 border border-slate-200/80 hover:border-emerald-200 px-3 py-1.5 rounded-xl transition font-black"
-          >
-            <ArrowRight className="w-3.5 h-3.5 text-[#02936C]" />
-            <span>العودة للامتحانات</span>
-          </button>
-          <span className="text-slate-300">/</span>
-          <span className="text-[#03243F] font-black">إدارة الاشتراك ورصيد الأكواد</span>
-        </div>
+      {/* رأس الصفحة وزر الرجوع */}
+      <div className="flex items-center justify-between">
+        <button
+          onClick={onBack}
+          className="flex items-center gap-1.5 text-[11px] sm:text-xs font-black text-slate-500 hover:text-[#03243F] bg-white px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl border border-slate-200 transition shadow-2xs"
+        >
+          <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+          <span>الرجوع للداشبورد</span>
+        </button>
 
-        <div className="flex items-center gap-2">
-          <span className="text-xs bg-emerald-50 text-[#02936C] font-black px-3 py-1.5 rounded-xl border border-emerald-200/90 flex items-center gap-1.5">
-            <ShieldCheck className="w-4 h-4 text-[#02936C]" />
-            <span>نظام شحن الأكواد المسبق (عمولة 10% فقط)</span>
-          </span>
-        </div>
+        <span className="text-[10px] sm:text-xs font-bold text-slate-400">
+          إدارة الاشتراكات والفوترة ونظام الأكواد
+        </span>
       </div>
 
-      {/* Main Banner */}
-      <div className="relative overflow-hidden rounded-[2.5rem] bg-gradient-to-l from-[#03243F] via-[#063154] to-[#02936C] p-6 sm:p-8 text-white shadow-xl border-2 border-white/20 flex flex-col md:flex-row items-center justify-between gap-6">
-        <div className="relative z-10 space-y-2 max-w-xl">
-          <div className="flex items-center gap-2">
-            <span className="bg-white/20 px-3 py-0.5 rounded-full text-xs font-black inline-block text-emerald-200 border border-white/20">
-              {sub.status === 'ACTIVE' ? '✅ حساب المعلم نشط' : '⏳ فترة تجريبية مفعّلة'}
+      {/* ========================================================================= */}
+      {/* بانر نموذج الأكواد والشحن بنسبة العمولة */}
+      {/* ========================================================================= */}
+      <div className="rounded-2xl sm:rounded-3xl bg-gradient-to-l from-[#03243F] via-[#053258] to-[#02936C] p-4 sm:p-8 text-white shadow-xl flex flex-col md:flex-row items-start md:items-center justify-between gap-4 sm:gap-6">
+        <div>
+          <div className="flex items-center gap-2 mb-1.5 sm:mb-2 flex-wrap">
+            <span className="bg-amber-400 text-slate-950 text-[10px] sm:text-xs font-black px-2.5 py-0.5 rounded-full flex items-center gap-1">
+              <Sparkles className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+              أنت صاحب الدخل الكامل
             </span>
-            <span className="bg-emerald-500/30 text-white text-[11px] px-2.5 py-0.5 rounded-full font-bold">
-              أنت تحتفظ بـ 90% والمنصة 10% فقط
+            <span className="text-[10px] sm:text-xs text-emerald-200 font-bold">
+              المنصة تأخذ فقط {sub.commissionRate || 10}% عند شحن الأكواد
             </span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-black leading-tight">
-            نظام رصيد الأكواد لضمان أرباحك وعمولة المنصة
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-200 leading-relaxed">
-            الطالب يدفع لك الاشتراك مباشرة (كاش في يدك أو تحويل على محفظتك). ولكل طالب كود فريد يُحرق فور الاستخدام لمنع مشاركته. تشحن رصيد الطلاب بتحويل نسبة المنصة (10% مقدماً عبر انستاباي أو فودافون كاش) لتضيف الطلاب وتصدر أكوادهم فوراً.
+
+          <h1 className="text-lg sm:text-2xl font-black">رصيد الطلاب واشتراك المنصة</h1>
+          <p className="text-[11px] sm:text-xs text-slate-200 mt-1 max-w-xl leading-relaxed">
+            أنت تحدد سعر اشتراك الطالب شهرياً ({currentPrice} ج.م)، وتحصّل المبلغ كاملاً بنفسك مباشرة من طلابك. المنصة تتقاضى فقط عمولة {sub.commissionRate || 10}% ({commissionPerStudent} ج.م عن كل كود طالب) عند شحن سعتك.
           </p>
         </div>
 
-        {/* سعة الطلاب الحالية */}
-        <div className="relative z-10 bg-white/10 backdrop-blur-md p-5 rounded-3xl border border-white/20 text-center shrink-0 min-w-[210px] space-y-1">
-          <p className="text-xs text-emerald-200 font-bold">الأكواد المتاحة للإضافة حالياً</p>
-          <p className="text-3xl font-black text-white">{sub.availableStudentQuota} <span className="text-sm font-normal">طالب</span></p>
-          <span className="text-[11px] text-emerald-200 font-bold block pt-1">
-            من إجمالي سعة مشحونة: {sub.studentLimit} طالب
+        {/* بطاقة الحساب السريع للأرباح */}
+        <div className="bg-white/10 backdrop-blur-md p-3 sm:p-4 rounded-xl sm:rounded-2xl border border-white/20 text-center w-full sm:w-auto min-w-[180px] shrink-0">
+          <span className="text-[10px] sm:text-[11px] text-emerald-200 font-bold block mb-0.5 sm:mb-1">أرباحك الصافية الحالية</span>
+          <p className="text-xl sm:text-2xl font-black text-white">{sub.teacherNetRevenue?.toLocaleString()} <span className="text-xs font-normal">ج.م/شهر</span></p>
+          <span className="text-[9.5px] sm:text-[10px] text-slate-300 block mt-0.5">
+            من إجمالي {sub.activeStudentsCount} طالب مسجل لديك
           </span>
         </div>
       </div>
 
       {/* ========================================================================= */}
-      {/* بطاقة رصيد وسعة الطلاب المشحونة (Student Quota Stats) */}
+      {/* بطاقة سعة الطلاب المشحونة واستيعاب المجموعات (Capacity Meter) */}
       {/* ========================================================================= */}
-      <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-xs space-y-4">
+      <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/90 p-3.5 sm:p-6 shadow-xs space-y-3 sm:space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div>
-            <h2 className="text-sm font-black text-[#03243F] flex items-center gap-2">
-              <Users className="w-4 h-4 text-[#02936C]" />
-              <span>متابعة رصيد وسعة الطلاب المشحونة</span>
-            </h2>
-            <p className="text-xs text-slate-500 font-bold mt-0.5">
-              كل طالب تضيفه يستهلك كوداً واحداً من رصيدك المشحون لمنع أي تكرار
-            </p>
+          <div className="flex items-center gap-2 sm:gap-2.5">
+            <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-emerald-50 text-[#02936C] flex items-center justify-center font-bold shrink-0">
+              <Users className="w-4 h-4 sm:w-5 sm:h-5" />
+            </div>
+            <div>
+              <h2 className="text-xs sm:text-sm font-black text-[#03243F]">سعة الطلاب المشحونة بحسابك</h2>
+              <p className="text-[10px] sm:text-xs text-slate-400">
+                مستهلك {sub.activeStudentsCount} طالب من إجمالي سعة مشحونة: {sub.studentLimit} طالب
+              </p>
+            </div>
           </div>
-          <span className={`text-xs font-black px-3 py-1 rounded-full border ${
-            sub.availableStudentQuota === 0 
-              ? 'bg-rose-50 text-rose-600 border-rose-200' 
-              : sub.availableStudentQuota < 5 
-                ? 'bg-amber-50 text-amber-600 border-amber-200' 
-                : 'bg-emerald-50 text-emerald-700 border-emerald-200'
-          }`}>
-            {sub.availableStudentQuota === 0 
-              ? '⚠️ نفد رصيد الطلاب - اشحن الآن' 
-              : `متبقي ${sub.availableStudentQuota} مكان شاغر`}
-          </span>
+
+          <div className="flex items-center gap-2">
+            <span className={`text-[10px] sm:text-xs font-black px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-lg sm:rounded-xl border ${
+              sub.availableStudentQuota > 0 
+                ? 'bg-emerald-50 text-emerald-700 border-emerald-200' 
+                : 'bg-red-50 text-red-700 border-red-200'
+            }`}>
+              المتبقي: {sub.availableStudentQuota} كود طالب متاح
+            </span>
+          </div>
         </div>
 
-        {/* شريط الاستهلاك */}
-        <div className="space-y-1.5">
-          <div className="flex justify-between text-xs font-black text-slate-600">
-            <span>الطلاب المسجلين: {sub.activeStudentsCount} طالب</span>
-            <span>إجمالي السعة المشحونة: {sub.studentLimit} طالب</span>
-          </div>
-          <div className="w-full bg-slate-100 h-3.5 rounded-full overflow-hidden p-0.5 border border-slate-200">
+        {/* شريط السعة التفاعلي */}
+        <div className="space-y-1">
+          <div className="w-full bg-slate-100 h-2.5 sm:h-3 rounded-full overflow-hidden p-0.5 border border-slate-200">
             <div 
               className={`h-full rounded-full transition-all duration-500 ${
-                quotaUsedPercent >= 90 ? 'bg-rose-500' : quotaUsedPercent >= 70 ? 'bg-amber-500' : 'bg-[#02936C]'
+                quotaUsedPercent >= 90 ? 'bg-red-500' : quotaUsedPercent >= 75 ? 'bg-amber-500' : 'bg-[#02936C]'
               }`}
               style={{ width: `${quotaUsedPercent}%` }}
-            ></div>
+            />
+          </div>
+          <div className="flex justify-between text-[10px] sm:text-[11px] font-bold text-slate-400">
+            <span>استهلاكك الحالي: {quotaUsedPercent}%</span>
+            <span>إجمالي السعة المشحونة: {sub.studentLimit} طالب</span>
           </div>
         </div>
 
-        {/* الكروت الثلاثة */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
-          <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 text-center">
-            <p className="text-[11px] font-bold text-slate-500">إجمالي سعة الطلاب</p>
-            <p className="text-xl font-black text-[#03243F] mt-1">{sub.studentLimit} <span className="text-xs font-normal">طالب</span></p>
+        {sub.availableStudentQuota === 0 && (
+          <div className="bg-amber-50 p-2.5 sm:p-3 rounded-xl border border-amber-200 text-[11px] sm:text-xs text-amber-900 font-bold flex items-center gap-2">
+            <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+            <span>لقد استهلكت رصيد الطلاب المشحون لديك بالكامل! يرجى شحن رصيد طلاب إضافي أدناه لإضافة المزيد من الطلاب لمجموعاتك.</span>
           </div>
-          <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 text-center">
-            <p className="text-[11px] font-bold text-slate-500">الطلاب النشطين حالياً</p>
-            <p className="text-xl font-black text-[#03243F] mt-1">{sub.activeStudentsCount} <span className="text-xs font-normal">طالب</span></p>
-          </div>
-          <div className="p-4 rounded-2xl bg-emerald-50/60 border border-emerald-200 text-center">
-            <p className="text-[11px] font-black text-[#02936C]">الأكواد الشاغرة المتبقية</p>
-            <p className="text-xl font-black text-[#02936C] mt-1">{sub.availableStudentQuota} <span className="text-xs font-normal">كود متاح</span></p>
-          </div>
+        )}
+      </div>
+
+      {/* KPI Cards */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
+        
+        <div className="bg-white p-3 sm:p-5 rounded-2xl sm:rounded-3xl border border-slate-200/90 shadow-xs">
+          <span className="text-[10.5px] sm:text-xs font-bold text-slate-400">سعة الطلاب الإجمالية</span>
+          <p className="text-lg sm:text-xl font-black text-[#03243F] mt-1">{sub.studentLimit} <span className="text-xs font-normal">طالب</span></p>
+          <span className="text-[9.5px] sm:text-[10px] text-slate-400 font-bold block mt-0.5">مشحونة ومفعلة</span>
         </div>
+
+        <div className="bg-white p-3 sm:p-5 rounded-2xl sm:rounded-3xl border border-slate-200/90 shadow-xs">
+          <span className="text-[10.5px] sm:text-xs font-bold text-slate-400">الطلاب النشطين حالياً</span>
+          <p className="text-lg sm:text-xl font-black text-[#02936C] mt-1">{sub.activeStudentsCount} <span className="text-xs font-normal">طالب</span></p>
+          <span className="text-[9.5px] sm:text-[10px] text-emerald-600 font-bold block mt-0.5">داخل المجموعات</span>
+        </div>
+
+        <div className="bg-white p-3 sm:p-5 rounded-2xl sm:rounded-3xl border border-slate-200/90 shadow-xs">
+          <span className="text-[10.5px] sm:text-xs font-bold text-slate-400">اشتراك الطالب الشهري</span>
+          <p className="text-lg sm:text-xl font-black text-purple-700 mt-1">{currentPrice} <span className="text-xs font-normal">ج.م</span></p>
+          <span className="text-[9.5px] sm:text-[10px] text-purple-600 font-bold block mt-0.5">تحدده أنت لكل طالب</span>
+        </div>
+
+        <div className="bg-white p-3 sm:p-5 rounded-2xl sm:rounded-3xl border border-slate-200/90 shadow-xs">
+          <span className="text-[10.5px] sm:text-xs font-bold text-slate-400">عمولة المنصة للكود</span>
+          <p className="text-lg sm:text-xl font-black text-amber-600 mt-1">{commissionPerStudent} <span className="text-xs font-normal">ج.م</span></p>
+          <span className="text-[9.5px] sm:text-[10px] text-amber-600 font-bold block mt-0.5">فقط {sub.commissionRate || 10}% مقدماً</span>
+        </div>
+
       </div>
 
       {/* ========================================================================= */}
-      {/* تحديد سعر اشتراك الطالب المحدد من قِبل المعلم (بحد أقصى 200 ج.م) */}
+      {/* تخصيص سعر اشتراك الطالب (Custom Pricing) */}
       {/* ========================================================================= */}
-      <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-xs space-y-4">
+      <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/90 p-3.5 sm:p-8 shadow-xs space-y-4 sm:space-y-5">
         <div>
-          <h2 className="text-sm font-black text-[#03243F] flex items-center gap-2">
-            <DollarSign className="w-4 h-4 text-[#02936C]" />
-            <span>تحديد سعر اشتراك الطالب الشهري (بحد أقصى 200 ج.م)</span>
-          </h2>
-          <p className="text-xs text-slate-500 font-bold mt-0.5">
-            أدخل القيمة التي تحصّلها أنت من طلابك شهرياً. المنصة تحتسب عمولتها (10% فقط) بناءً على هذه القيمة.
+          <div className="flex items-center gap-2">
+            <DollarSign className="w-5 h-5 text-[#02936C]" />
+            <h2 className="text-base font-black text-[#03243F]">
+              تخصيص قيمة اشتراك الطالب الشهري
+            </h2>
+          </div>
+          <p className="text-xs text-slate-500 font-bold mt-1">
+            حدد القيمة التي يدفعها الطالب لك شهرياً (الافتراضي 50 ج.م، وبحد أقصى 200 ج.م). المنصة ستحتسب عمولتها ({sub.commissionRate || 10}%) بناءً على هذا السعر.
           </p>
         </div>
 
-        {/* إدخال القيمة + الأزرار السريعة */}
-        <div className="space-y-3">
-          <form onSubmit={handleSavePrice} className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-            <div className="relative flex-1">
-              <input
-                type="number"
-                min="10"
-                max="200"
-                step="5"
-                value={customPriceInput}
-                onChange={(e) => {
-                  setCustomPriceInput(e.target.value);
-                  setPriceError('');
-                }}
-                placeholder="أدخل اشتراك الطالب (10 - 200 ج.م)"
-                className="w-full border-2 border-slate-200 rounded-2xl p-3 text-sm font-black text-[#03243F] focus:border-[#02936C] focus:ring-2 focus:ring-[#02936C]/20 focus:outline-none pl-12"
-              />
-              <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">
-                ج.م / شهر
-              </span>
-            </div>
-
-            <button
-              type="submit"
-              disabled={savingPrice}
-              className="bg-[#02936C] hover:bg-[#027d5c] text-white px-6 py-3 rounded-2xl text-xs font-black shadow-md shadow-[#02936C]/20 transition flex items-center justify-center gap-1.5 shrink-0 disabled:opacity-50"
-            >
-              <CheckCircle2 className="w-4 h-4" />
-              <span>{savingPrice ? 'جاري الحفظ...' : 'حفظ وتثبيت السعر'}</span>
-            </button>
-          </form>
-
-          {/* أزرار سريعة للاختيار المباشر */}
-          <div className="flex flex-wrap items-center gap-2 pt-1">
-            <span className="text-xs font-bold text-slate-400">أو اختر تسعيراً شائعاً:</span>
-            {[50, 75, 100, 150, 200].map((preset) => (
+        <div className="space-y-4">
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="text-xs font-bold text-slate-400">أسعار سريعة مقترحة:</span>
+            {[30, 45, 50, 75, 100, 150].map((preset) => (
               <button
                 key={preset}
                 type="button"
                 onClick={() => applyPresetPrice(preset)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-black transition border ${
-                  parseFloat(customPriceInput) === preset
-                    ? 'bg-[#03243F] text-white border-[#03243F] shadow-xs'
-                    : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition border ${
+                  customPriceInput === String(preset)
+                    ? 'bg-[#03243F] text-white border-[#03243F]'
+                    : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
                 }`}
               >
                 {preset} ج.م
@@ -309,13 +339,44 @@ export default function TeacherSubscriptionView({ onBack }) {
             ))}
           </div>
 
-          {/* رسائل التنبيه والنجاح */}
+          <form onSubmit={handleSavePrice} className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+            <div className="relative flex-1">
+              <input
+                type="number"
+                min="10"
+                max="200"
+                step="1"
+                value={customPriceInput}
+                onChange={(e) => {
+                  setCustomPriceInput(e.target.value);
+                  setPriceError('');
+                  setPriceSuccess('');
+                }}
+                className="w-full border-2 border-slate-200 rounded-2xl p-3 text-sm font-black text-[#03243F] focus:border-[#02936C] focus:ring-2 focus:ring-[#02936C]/20 focus:outline-none transition"
+                placeholder="أدخل السعر بالجنيه (مثال: 50)"
+              />
+              <span className="absolute left-4 top-1/2 -translate-y-1/2 text-xs font-black text-slate-400">
+                ج.م / طالب شهرياً
+              </span>
+            </div>
+
+            <button
+              type="submit"
+              disabled={savingPrice || customPriceInput === String(currentPrice)}
+              className="bg-[#02936C] hover:bg-[#027d5c] disabled:opacity-40 text-white font-black px-6 py-3 rounded-2xl text-xs transition flex items-center justify-center gap-2 shadow-sm"
+            >
+              <Check className="w-4 h-4" />
+              <span>{savingPrice ? 'جاري الحفظ...' : 'حفظ السعر الجديد'}</span>
+            </button>
+          </form>
+
           {priceError && (
-            <p className="text-xs font-bold text-rose-600 bg-rose-50 p-2.5 rounded-xl border border-rose-200 flex items-center gap-1.5">
+            <p className="text-xs font-bold text-red-600 bg-red-50 p-2.5 rounded-xl border border-red-200 flex items-center gap-1.5">
               <AlertTriangle className="w-4 h-4 shrink-0" />
               <span>{priceError}</span>
             </p>
           )}
+
           {priceSuccess && (
             <p className="text-xs font-bold text-emerald-700 bg-emerald-50 p-2.5 rounded-xl border border-emerald-200 flex items-center gap-1.5">
               <Check className="w-4 h-4 shrink-0" />
@@ -323,7 +384,6 @@ export default function TeacherSubscriptionView({ onBack }) {
             </p>
           )}
 
-          {/* بطاقة الشفافية وتوزيع الحصص لكل طالب */}
           {parseFloat(customPriceInput) >= 10 && (
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-4 bg-slate-50 rounded-2xl border border-slate-200 text-xs">
               <div>
@@ -331,15 +391,15 @@ export default function TeacherSubscriptionView({ onBack }) {
                 <p className="text-base font-black text-[#03243F] mt-0.5">{parseFloat(customPriceInput) || 0} ج.م</p>
               </div>
               <div className="border-r border-slate-200 pr-3">
-                <p className="text-[#02936C] font-black">أرباحك الصافية (90%):</p>
+                <p className="text-[#02936C] font-black">أرباحك الصافية ({100 - (sub.commissionRate || 10)}%):</p>
                 <p className="text-base font-black text-[#02936C] mt-0.5">
-                  {((parseFloat(customPriceInput) || 0) * 0.90).toFixed(1)} ج.م
+                  {((parseFloat(customPriceInput) || 0) * (1 - commissionRateFraction)).toFixed(1)} ج.م
                 </p>
               </div>
               <div className="border-r border-slate-200 pr-3">
-                <p className="text-purple-700 font-black">عمولة المنصة (10%):</p>
+                <p className="text-purple-700 font-black">عمولة المنصة ({sub.commissionRate || 10}%):</p>
                 <p className="text-base font-black text-purple-800 mt-0.5">
-                  {((parseFloat(customPriceInput) || 0) * 0.10).toFixed(1)} ج.م فقط
+                  {((parseFloat(customPriceInput) || 0) * commissionRateFraction).toFixed(1)} ج.م فقط
                 </p>
               </div>
             </div>
@@ -348,18 +408,105 @@ export default function TeacherSubscriptionView({ onBack }) {
       </div>
 
       {/* ========================================================================= */}
-      {/* شحن رصيد أكواد إضافية وتحويل عمولة المنصة (10% مقدماً) */}
+      {/* حسابات المعلم الخاصة لاستلام الاشتراكات من الطلاب وأولياء الأمور */}
       {/* ========================================================================= */}
-      <div className="bg-white rounded-3xl border border-slate-200/90 p-6 sm:p-8 shadow-xs space-y-6">
+      <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/90 p-3.5 sm:p-8 shadow-xs space-y-4 sm:space-y-5">
+        <div className="flex items-center justify-between flex-wrap gap-2">
+          <div className="flex items-center gap-2 sm:gap-2.5">
+            <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-emerald-50 text-[#02936C] flex items-center justify-center font-bold shrink-0">
+              <Smartphone className="w-4 h-4 sm:w-5 sm:h-5" />
+            </div>
+            <div>
+              <h2 className="text-sm sm:text-base font-black text-[#03243F]">
+                حساباتك لاستلام الاشتراكات من طلابك (فودافون كاش / انستاباي)
+              </h2>
+              <p className="text-[10px] sm:text-xs text-slate-500 font-bold mt-0.5">
+                أدخل أرقامك ومحافظك الشخصية؛ ستظهر هذه البيانات لطلابك وأولياء أمورهم في بوابة الطالب لسداد مصاريف الدروس لك مباشرة
+              </p>
+            </div>
+          </div>
+          {collectionSuccess && (
+            <span className="text-[11px] sm:text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl border border-emerald-200 flex items-center gap-1">
+              <Check className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> {collectionSuccess}
+            </span>
+          )}
+          {collectionError && (
+            <span className="text-[11px] sm:text-xs font-bold text-red-700 bg-red-50 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl border border-red-200 flex items-center gap-1">
+              <AlertTriangle className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> {collectionError}
+            </span>
+          )}
+        </div>
+
+        <form onSubmit={handleSaveCollection} className="space-y-3.5 sm:space-y-4 pt-1">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+            <div>
+              <label className="block text-xs font-black text-slate-700 mb-1">
+                📱 رقم محفظة فودافون كاش الخاصة بك:
+              </label>
+              <input
+                type="text"
+                placeholder="مثال: 010XXXXXXXX"
+                value={teacherVodafone}
+                onChange={(e) => setTeacherVodafone(e.target.value)}
+                className="w-full border border-slate-200 rounded-xl p-2.5 sm:p-3 text-xs font-mono font-bold focus:border-[#02936C] focus:ring-2 focus:ring-[#02936C]/20 focus:outline-none"
+              />
+              <span className="text-[9.5px] sm:text-[10px] text-slate-400 font-bold mt-1 block">رقم المحفظة التي يستقبل عليها المعلم تحويلات الطلاب</span>
+            </div>
+
+            <div>
+              <label className="block text-xs font-black text-slate-700 mb-1">
+                ⚡ اسم حساب انستاباي الخاص بك (InstaPay Handle):
+              </label>
+              <input
+                type="text"
+                placeholder="مثال: teacher@instapay"
+                value={teacherInstapay}
+                onChange={(e) => setTeacherInstapay(e.target.value)}
+                className="w-full border border-slate-200 rounded-xl p-2.5 sm:p-3 text-xs font-mono font-bold focus:border-[#02936C] focus:ring-2 focus:ring-[#02936C]/20 focus:outline-none"
+              />
+              <span className="text-[9.5px] sm:text-[10px] text-slate-400 font-bold mt-1 block">يظهر للطالب للتحويل اللحظي بدون عمولة بنكية</span>
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-black text-slate-700 mb-1">
+              📝 تعليمات سداد المصاريف للطلاب وأولياء الأمور (اختياري):
+            </label>
+            <textarea
+              rows="2"
+              placeholder="مثال: يرجى كتابة اسم الطالب ثلاثي في رسالة التحويل، وإرسال لقطة شاشة (سكرين شوت) على واتساب المعلم لتأكيد التفعيل."
+              value={teacherInstructions}
+              onChange={(e) => setTeacherInstructions(e.target.value)}
+              className="w-full border border-slate-200 rounded-xl p-2.5 sm:p-3 text-xs font-bold focus:border-[#02936C] focus:ring-2 focus:ring-[#02936C]/20 focus:outline-none resize-none"
+            />
+          </div>
+
+          <div className="flex justify-end">
+            <button
+              type="submit"
+              disabled={savingCollection}
+              className="w-full sm:w-auto bg-[#02936C] hover:bg-[#027d5c] disabled:opacity-50 text-white font-black py-2 sm:py-2.5 px-6 rounded-xl text-xs transition flex items-center justify-center gap-1.5 shadow-sm"
+            >
+              <Save className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+              <span>{savingCollection ? 'جاري الحفظ...' : 'حفظ بيانات التحصيل للطلاب'}</span>
+            </button>
+          </div>
+        </form>
+      </div>
+
+      {/* ========================================================================= */}
+      {/* شحن رصيد أكواد إضافية وتحويل عمولة المنصة */}
+      {/* ========================================================================= */}
+      <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/90 p-3.5 sm:p-8 shadow-xs space-y-4 sm:space-y-6">
         <div>
           <div className="flex items-center gap-2">
             <PlusCircle className="w-5 h-5 text-[#02936C]" />
             <h2 className="text-base font-black text-[#03243F]">
-              شحن رصيد أكواد طلاب جديدة (تحويل عمولة 10% مقدماً)
+              شحن رصيد أكواد طلاب جديدة (تحويل عمولة المنصة مقدماً)
             </h2>
           </div>
           <p className="text-xs text-slate-500 font-bold mt-1">
-            حدد عدد الطلاب الذين تريد شحن أكواد لهم، وحوّل عمولة المنصة فقط ({commissionPerStudent} ج.م عن كل طالب) عبر انستاباي أو فودافون كاش
+            حدد عدد الطلاب الذين تريد شحن أكواد لهم، وحوّل عمولة المنصة فقط ({commissionPerStudent} ج.م عن كل طالب) عبر الحسابات الرسمية للمنصة أدناه
           </p>
         </div>
 
@@ -404,11 +551,11 @@ export default function TeacherSubscriptionView({ onBack }) {
               <span className="font-black text-[#03243F] text-sm">{totalTeacherRevenueFromRecharge} ج.م</span>
             </div>
             <div className="flex justify-between items-center text-[#02936C] font-bold">
-              <span>أرباحك الصافية المتبقية معك كمعلم (90%):</span>
+              <span>أرباحك الصافية المتبقية معك كمعلم ({100 - (sub.commissionRate || 10)}%):</span>
               <span className="font-black text-sm">{netTeacherEarningsFromRecharge} ج.م</span>
             </div>
             <div className="border-t border-slate-100 pt-2 flex justify-between items-center text-purple-900 font-black">
-              <span>عمولة المنصة المطلوبة مقدماً لشحن الأكواد (10%):</span>
+              <span>عمولة المنصة المطلوبة مقدماً لشحن الأكواد ({sub.commissionRate || 10}%):</span>
               <span className="text-base text-purple-700 bg-purple-50 px-3 py-1 rounded-lg border border-purple-200">
                 {totalCommissionToPay} ج.م فقط
               </span>
@@ -416,96 +563,63 @@ export default function TeacherSubscriptionView({ onBack }) {
           </div>
         </div>
 
-        {/* بيانات المحافظ المعتمدة */}
+        {/* بيانات المحافظ المعتمدة الرسمية للمنصة (ديناميكية تماماً) */}
         <div className="space-y-3">
-          <label className="text-xs font-black text-slate-700 block">اختر وسيلة التحويل لحساب المنصة:</label>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            
-            {/* انستاباي */}
-            <div 
-              className={`p-4 rounded-2xl border-2 transition cursor-pointer ${
-                paymentMethod === 'INSTAPAY' 
-                  ? 'border-[#02936C] bg-emerald-50/40 shadow-xs' 
-                  : 'border-slate-200 bg-slate-50 hover:border-slate-300'
-              }`} 
-              onClick={() => setPaymentMethod('INSTAPAY')}
-            >
-              <div className="flex items-center gap-3 mb-2.5">
-                <div className="w-10 h-10 rounded-2xl bg-purple-100 text-purple-700 flex items-center justify-center font-bold text-base shrink-0">
-                  ⚡
-                </div>
-                <div>
-                  <p className="text-xs font-black text-[#03243F]">انستاباي (InstaPay)</p>
-                  <span className="text-[10px] text-slate-400 font-bold">تحويل فوري بدون أي مصاريف إضافية</span>
-                </div>
-              </div>
-              
-              <div className="flex items-center justify-between bg-white p-2.5 rounded-xl border border-slate-200 text-xs font-mono font-black text-purple-800">
-                <span>kontrol@instapay</span>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleCopy('kontrol@instapay', 'instapay');
-                  }}
-                  className="p-1 hover:text-purple-600 transition flex items-center gap-1 text-[11px]"
+          <label className="text-xs font-black text-slate-700 block">اختر وسيلة التحويل لحساب المنصة الرسمي:</label>
+          
+          {sub.paymentOptions && sub.paymentOptions.length > 0 ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {sub.paymentOptions.map((opt) => (
+                <div 
+                  key={opt.method}
+                  className={`p-4 rounded-2xl border-2 transition cursor-pointer ${
+                    paymentMethod === opt.method 
+                      ? 'border-[#02936C] bg-emerald-50/40 shadow-xs' 
+                      : 'border-slate-200 bg-slate-50 hover:border-slate-300'
+                  }`} 
+                  onClick={() => setPaymentMethod(opt.method)}
                 >
-                  {copiedAccount === 'instapay' ? (
-                    <span className="text-emerald-600 font-sans font-bold flex items-center gap-1">
-                      <Check className="w-3.5 h-3.5" /> تم النسخ
-                    </span>
-                  ) : (
-                    <span className="text-slate-400 font-sans flex items-center gap-1">
-                      <Copy className="w-3.5 h-3.5" /> نسخ
-                    </span>
-                  )}
-                </button>
-              </div>
-            </div>
-
-            {/* فودافون كاش */}
-            <div 
-              className={`p-4 rounded-2xl border-2 transition cursor-pointer ${
-                paymentMethod === 'VODAFONE_CASH' 
-                  ? 'border-[#02936C] bg-emerald-50/40 shadow-xs' 
-                  : 'border-slate-200 bg-slate-50 hover:border-slate-300'
-              }`} 
-              onClick={() => setPaymentMethod('VODAFONE_CASH')}
-            >
-              <div className="flex items-center gap-3 mb-2.5">
-                <div className="w-10 h-10 rounded-2xl bg-red-100 text-red-700 flex items-center justify-center font-bold text-base shrink-0">
-                  📱
+                  <div className="flex items-center gap-3 mb-2.5">
+                    <div className={`w-10 h-10 rounded-2xl flex items-center justify-center font-bold text-base shrink-0 ${
+                      opt.method === 'INSTAPAY' ? 'bg-purple-100 text-purple-700' : 'bg-red-100 text-red-700'
+                    }`}>
+                      {opt.method === 'INSTAPAY' ? '⚡' : '📱'}
+                    </div>
+                    <div>
+                      <p className="text-xs font-black text-[#03243F]">{opt.label}</p>
+                      <span className="text-[10px] text-slate-400 font-bold">{opt.instructions}</span>
+                    </div>
+                  </div>
+                  
+                  <div className="flex items-center justify-between bg-white p-2.5 rounded-xl border border-slate-200 text-xs font-mono font-black text-slate-900">
+                    <span>{opt.account}</span>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleCopy(opt.account, opt.method);
+                      }}
+                      className="p-1 hover:text-emerald-600 transition flex items-center gap-1 text-[11px]"
+                    >
+                      {copiedAccount === opt.method ? (
+                        <span className="text-emerald-600 font-sans font-bold flex items-center gap-1">
+                          <Check className="w-3.5 h-3.5" /> تم النسخ
+                        </span>
+                      ) : (
+                        <span className="text-slate-400 font-sans flex items-center gap-1">
+                          <Copy className="w-3.5 h-3.5" /> نسخ
+                        </span>
+                      )}
+                    </button>
+                  </div>
                 </div>
-                <div>
-                  <p className="text-xs font-black text-[#03243F]">فودافون كاش (Vodafone Cash)</p>
-                  <span className="text-[10px] text-slate-400 font-bold">من أي محفظة إلكترونية بمصر</span>
-                </div>
-              </div>
-              
-              <div className="flex items-center justify-between bg-white p-2.5 rounded-xl border border-slate-200 text-xs font-mono font-black text-red-800">
-                <span>01099887766</span>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleCopy('01099887766', 'vodafone');
-                  }}
-                  className="p-1 hover:text-red-600 transition flex items-center gap-1 text-[11px]"
-                >
-                  {copiedAccount === 'vodafone' ? (
-                    <span className="text-emerald-600 font-sans font-bold flex items-center gap-1">
-                      <Check className="w-3.5 h-3.5" /> تم النسخ
-                    </span>
-                  ) : (
-                    <span className="text-slate-400 font-sans flex items-center gap-1">
-                      <Copy className="w-3.5 h-3.5" /> نسخ
-                    </span>
-                  )}
-                </button>
-              </div>
+              ))}
             </div>
-
-          </div>
+          ) : (
+            <div className="bg-amber-50 p-4 rounded-2xl border border-amber-200 text-amber-900 text-xs font-bold text-center">
+              ⚠️ لم تقم إدارة المنصة بضبط حسابات التحصيل الرسمية بعد. يرجى التواصل مع إدارة المنصة للاستفسار عن وسيلة التحويل المعتمدة.
+            </div>
+          )}
         </div>
 
         {/* نموذج تسجيل التحويل */}
@@ -524,6 +638,11 @@ export default function TeacherSubscriptionView({ onBack }) {
             />
           </div>
 
+          <div className="p-3 bg-blue-50/70 border border-blue-200/80 rounded-xl flex items-center gap-2 text-xs text-blue-900 font-bold">
+            <Clock className="w-4 h-4 text-blue-600 shrink-0" />
+            <span>فلو الاعتماد: فور تسجيل التحويل يدخل الطلب قيد مراجعة إدارة المنصة (Pending) وسيتم تفعيل الرصيد فور مطابقة التحويل.</span>
+          </div>
+
           <button
             type="submit"
             disabled={submitting}
@@ -532,8 +651,8 @@ export default function TeacherSubscriptionView({ onBack }) {
             <CheckCircle2 className="w-4 h-4" />
             <span>
               {submitting 
-                ? 'جاري تأكيد الشحن...' 
-                : `تأكيد تحويل (${totalCommissionToPay} ج.م) وشحن رصيد ${rechargeCount} طالب 🚀`}
+                ? 'جاري إرسال إشعار التحويل...' 
+                : `إرسال إشعار تحويل (${totalCommissionToPay} ج.م) لشحن رصيد ${rechargeCount} طالب 🚀`}
             </span>
           </button>
         </form>
@@ -551,21 +670,41 @@ export default function TeacherSubscriptionView({ onBack }) {
 
       </div>
 
-      {/* سجل التحويلات السابقة */}
+      {/* سجل التحويلات السابقة وحالتها */}
       <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-xs">
         <h3 className="text-sm font-black text-[#03243F] mb-3">سجل عمليات الشحن والتحويلات السابقة</h3>
         {sub.invoices && sub.invoices.length > 0 ? (
           <div className="space-y-2">
             {sub.invoices.map((inv) => (
-              <div key={inv.id} className="p-3.5 bg-slate-50 rounded-2xl flex items-center justify-between text-xs">
+              <div key={inv.id} className="p-3.5 bg-slate-50 rounded-2xl flex items-center justify-between text-xs flex-wrap gap-2">
                 <div className="flex items-center gap-2">
-                  <span className="w-7 h-7 rounded-lg bg-emerald-100 text-[#02936C] flex items-center justify-center font-bold">✓</span>
+                  <span className={`w-7 h-7 rounded-lg flex items-center justify-center font-bold text-xs ${
+                    inv.status === 'APPROVED' 
+                      ? 'bg-emerald-100 text-[#02936C]' 
+                      : inv.status === 'REJECTED'
+                      ? 'bg-red-100 text-red-600'
+                      : 'bg-amber-100 text-amber-700'
+                  }`}>
+                    {inv.status === 'APPROVED' ? '✓' : inv.status === 'REJECTED' ? '✕' : '⏳'}
+                  </span>
                   <div>
-                    <p className="font-bold text-[#03243F]">
-                      {inv.amount} ج.م - شحن رصيد ({inv.studentCount || 30} طالب)
-                    </p>
-                    <p className="text-[10px] text-slate-400 font-mono">
-                      {inv.paymentMethod} • مرجع: {inv.transactionRef}
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <p className="font-bold text-[#03243F]">
+                        {inv.amount} ج.م - شحن رصيد ({inv.studentCount || 30} طالب)
+                      </p>
+                      <span className={`px-2 py-0.5 rounded-full text-[9px] font-bold ${
+                        inv.status === 'APPROVED'
+                          ? 'bg-emerald-100 text-emerald-800'
+                          : inv.status === 'REJECTED'
+                          ? 'bg-red-100 text-red-800'
+                          : 'bg-amber-100 text-amber-900 ring-1 ring-amber-300'
+                      }`}>
+                        {inv.status === 'APPROVED' ? 'تم الاعتماد والتفعيل' : inv.status === 'REJECTED' ? 'مرفوض' : 'قيد مراجعة الإدارة'}
+                      </span>
+                    </div>
+                    <p className="text-[10px] text-slate-400 font-mono mt-0.5">
+                      {inv.paymentMethod === 'INSTAPAY' ? 'انستاباي' : 'فودافون كاش'} • مرجع: {inv.transactionRef || '-'}
+                      {inv.adminNotes && <span className="text-red-500 font-sans mr-2">ملاحظة الإدارة: {inv.adminNotes}</span>}
                     </p>
                   </div>
                 </div>

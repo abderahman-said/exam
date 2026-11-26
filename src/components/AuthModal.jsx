@@ -5,8 +5,8 @@ import { authAPI } from '../services/api';
 export default function AuthModal({ isOpen, onClose, onLoginSuccess }) {
   const [isRegister, setIsRegister] = useState(false);
   const [name, setName] = useState('');
-  const [phone, setPhone] = useState('01012345678');
-  const [password, setPassword] = useState('123456');
+  const [phone, setPhone] = useState('');
+  const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -69,19 +69,7 @@ export default function AuthModal({ isOpen, onClose, onLoginSuccess }) {
           {isRegister ? 'أنشئ حسابك لإدارة امتحاناتك وبابل شيت طلابك' : 'سجل الدخول للوصول للوحة التحكم والنتائج'}
         </p>
 
-        {/* زر التجربة السريعة الفورية */}
-        {!isRegister && (
-          <button
-            type="button"
-            onClick={handleQuickDemoLogin}
-            disabled={loading}
-            className="w-full mb-4 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white p-3 rounded-2xl text-xs font-bold shadow-md shadow-amber-500/20 flex items-center justify-center gap-2 transition hover:scale-[1.01]"
-          >
-            <Sparkles className="w-4 h-4" />
-            <span>تجربة فورية بحساب المعلم التجريبي (أ. أحمد مصطفى)</span>
-          </button>
-        )}
-
+    
         {error && (
           <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-red-700 text-xs mb-4">
             {error}

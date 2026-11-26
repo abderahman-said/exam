@@ -67,30 +67,32 @@ export default function ParentReportView({ attemptId, onBack }) {
     <div className="max-w-4xl mx-auto space-y-6 text-right pb-16 print:p-0 print:m-0 font-cairo selection:bg-[#02936C] selection:text-white">
       
       {/* Top Header */}
-      <div className="flex items-center justify-between print:hidden">
+      <div className="flex items-center justify-between gap-2 print:hidden">
         {onBack && (
           <button
             onClick={onBack}
-            className="flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-[#03243F] transition"
+            className="flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-[#03243F] transition shrink-0"
           >
             <ArrowRight className="w-4 h-4 text-[#02936C]" />
-            العودة
+            <span>العودة</span>
           </button>
         )}
-        <div className="flex items-center gap-3">
-          <Logo size="sm" />
+        <div className="flex items-center gap-2 sm:gap-3">
+          <Logo size="xs" className="sm:hidden" />
+          <Logo size="sm" className="hidden sm:inline-flex" />
           <button
             onClick={handlePrint}
-            className="flex items-center gap-1.5 bg-[#03243F] hover:bg-[#063154] text-white px-4 py-2.5 rounded-xl text-xs font-black shadow-md transition"
+            className="flex items-center gap-1.5 bg-[#03243F] hover:bg-[#063154] text-white px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl text-xs font-black shadow-md transition shrink-0"
           >
             <Printer className="w-4 h-4 text-[#02936C]" />
-            <span>طباعة الشهادة الرسمية</span>
+            <span className="sm:hidden">طباعة</span>
+            <span className="hidden sm:inline">طباعة الشهادة الرسمية</span>
           </button>
         </div>
       </div>
 
       {/* Main Student Score Card */}
-      <div className="bg-white rounded-[2.5rem] border border-slate-200/90 p-6 sm:p-8 shadow-xs space-y-6">
+      <div className="bg-white rounded-2xl sm:rounded-[2.5rem] border border-slate-200/90 p-4.5 sm:p-8 shadow-xs space-y-6">
         
         {/* Exam and Teacher Branding */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-6 border-b border-slate-100 gap-4">
@@ -199,48 +201,87 @@ export default function ParentReportView({ attemptId, onBack }) {
         </p>
 
         <div className="space-y-3">
-          {report.answers.map((ans) => (
-            <div
-              key={ans.questionIndex}
-              className={`p-4 rounded-2xl border transition flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
-                ans.isCorrect
-                  ? 'bg-emerald-50/30 border-emerald-200'
-                  : 'bg-red-50/30 border-red-200'
-              }`}
-            >
-              <div className="flex items-center gap-3">
-                <span className={`w-7 h-7 rounded-full text-xs font-black flex items-center justify-center shrink-0 ${
-                  ans.isCorrect ? 'bg-emerald-100 text-[#02936C]' : 'bg-red-100 text-red-800'
-                }`}>
-                  #{ans.questionIndex}
-                </span>
+          {report.answers.map((ans) => {
+            const isEssay = ans.questionType === 'ESSAY';
+            const isFill = ans.questionType === 'FILL_BLANK';
 
-                <div>
-                  <div className="flex items-center gap-3 text-xs">
-                    <span className="font-bold text-slate-700">إجابة الطالب: <strong className="text-[#03243F]">{ans.studentAnswer || 'فارغ'}</strong></span>
-                    {!ans.isCorrect && (
-                      <span className="text-[#02936C] font-black">
-                        الصحيحة: <strong>{ans.correctAnswer}</strong>
-                      </span>
-                    )}
+            return (
+              <div
+                key={ans.questionIndex}
+                className={`p-4 rounded-2xl border transition flex flex-col justify-between gap-3 ${
+                  ans.isCorrect
+                    ? 'bg-emerald-50/30 border-emerald-200'
+                    : 'bg-red-50/30 border-red-200'
+                }`}
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-start gap-3">
+                    <span className={`w-7 h-7 rounded-full text-xs font-black flex items-center justify-center shrink-0 mt-0.5 ${
+                      ans.isCorrect ? 'bg-emerald-100 text-[#02936C]' : 'bg-red-100 text-red-800'
+                    }`}>
+                      #{ans.questionIndex}
+                    </span>
+
+                    <div className="space-y-1.5">
+                      <div className="flex items-center gap-2">
+                        <span className={`text-[10px] font-black px-2 py-0.5 rounded-full ${
+                          ans.questionType === 'MCQ'
+                            ? 'bg-emerald-100 text-[#02936C]'
+                            : isFill
+                            ? 'bg-blue-100 text-blue-700'
+                            : 'bg-purple-100 text-purple-700'
+                        }`}>
+                          {ans.questionType === 'MCQ' ? 'اختياري' : isFill ? 'أكمل الفراغ' : 'مسألة خطوات / مقالي'}
+                        </span>
+                        {ans.questionText && (
+                          <span className="text-xs font-bold text-slate-800">
+                            {ans.questionText}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="text-xs space-y-1">
+                        <div>
+                          <span className="font-bold text-slate-600">إجابة الطالب: </span>
+                          <span className="font-bold text-[#03243F] bg-white px-2 py-0.5 rounded-lg border border-slate-200 inline-block">
+                            {ans.studentAnswer || 'لم يجب'}
+                          </span>
+                        </div>
+
+                        {!ans.isCorrect && ans.correctAnswer && (
+                          <div>
+                            <span className="text-[#02936C] font-black">
+                              الإجابة النموذجية: <strong>{ans.correctAnswer}</strong>
+                            </span>
+                          </div>
+                        )}
+
+                        {isEssay && ans.modelSteps && (
+                          <div className="p-2.5 bg-purple-50/60 rounded-xl border border-purple-200 text-[11px] text-purple-900 font-bold">
+                            📐 خطوات الحل النموذجية: {ans.modelSteps}
+                          </div>
+                        )}
+                      </div>
+
+                      {ans.explanation && (
+                        <p className="text-[11px] text-slate-500 font-bold">
+                          💡 {ans.explanation}
+                        </p>
+                      )}
+                    </div>
                   </div>
-                  {ans.explanation && (
-                    <p className="text-[11px] text-slate-500 mt-1 font-bold">
-                      💡 {ans.explanation}
-                    </p>
-                  )}
+
+                  <div className="text-left shrink-0">
+                    <span className={`text-xs font-black px-2.5 py-1 rounded-xl ${
+                      ans.isCorrect ? 'bg-emerald-100 text-[#02936C]' : 'bg-red-100 text-red-800'
+                    }`}>
+                      {ans.isCorrect ? `+${ans.degreeEarned} درجة` : '0 درجة'}
+                    </span>
+                  </div>
                 </div>
               </div>
-
-              <div className="text-left shrink-0">
-                <span className={`text-xs font-black px-2.5 py-1 rounded-xl ${
-                  ans.isCorrect ? 'bg-emerald-100 text-[#02936C]' : 'bg-red-100 text-red-800'
-                }`}>
-                  {ans.isCorrect ? `+${ans.degreeEarned} درجة` : '0 درجة'}
-                </span>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
 
