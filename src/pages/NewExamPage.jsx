@@ -486,7 +486,7 @@ export default function NewExamPage() {
           الهيدر العلوي المطور
       ======================================================== */}
       <header className="bg-white/95 backdrop-blur-md border-b border-slate-200/80 sticky top-0 z-40 shadow-xs">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-3">
+        <div className="  px-4 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-3">
           
           <div className="flex items-center gap-2.5">
             <button
@@ -589,7 +589,7 @@ export default function NewExamPage() {
       {/* ========================================================
           المحتوى الرئيسي
       ======================================================== */}
-      <main className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 pt-4 sm:pt-6 pb-28 sm:pb-12">
+      <main className="teacher-readable new-exam-readable flex-1 w-full mx-auto px-3 sm:px-6 pt-4 sm:pt-6 pb-28 sm:pb-12">
         
         {/* شريط الترحيب والتعريف بالخطوة */}
         {step === 1 && (
@@ -598,7 +598,7 @@ export default function NewExamPage() {
               <div className="w-11 h-11 rounded-2xl bg-[#02936C] text-white flex items-center justify-center font-bold shadow-md shadow-[#02936C]/20 shrink-0">
                 <Edit3 className="w-5 h-5" />
               </div>
-              <div>
+              <div className="min-w-0 break-words">
                 <h1 className="text-sm sm:text-lg font-black text-[#03243F] flex items-center gap-2">
                   <span>إعداد وتصميم اختبار جديد</span>
                   <span className="text-[9px] font-black bg-emerald-100 text-[#02936C] px-2 py-0.5 rounded-full border border-emerald-200">
@@ -641,10 +641,10 @@ export default function NewExamPage() {
           <div className="space-y-6">
             
             {/* بطاقة 1: البيانات الأساسية ونظام الأسئلة */}
-            <div className="bg-white rounded-3xl border border-slate-200/90 p-4 sm:p-7 shadow-xs space-y-5 sm:space-y-6">
+            <div className="bg-white rounded-3xl border border-slate-200/90 p-3.5 sm:p-7 shadow-xs space-y-5 sm:space-y-6">
               
               {/* عنوان الاختبار */}
-              <div>
+              <div className="min-w-0">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 mb-2">
                   <label className="text-xs sm:text-sm font-black text-slate-800 flex items-center gap-1.5">
                     <BookOpen className="w-4 h-4 text-[#02936C] shrink-0" />
@@ -740,7 +740,7 @@ export default function NewExamPage() {
             </div>
 
             {/* بطاقة 2: ورقة الامتحان أو المذكرة المرفقة */}
-            <div className="bg-white rounded-3xl border border-slate-200/90 p-5 sm:p-7 shadow-xs space-y-4">
+            <div className="bg-white rounded-3xl border border-slate-200/90 p-3.5 sm:p-7 shadow-xs space-y-4">
               
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">
                 <div>
@@ -839,8 +839,8 @@ export default function NewExamPage() {
                     </label>
                   ) : (
                     <>
-                      <div className="p-4 bg-emerald-50/80 border-2 border-emerald-300 rounded-3xl flex items-center justify-between">
-                        <div className="flex items-center gap-3">
+                      <div className="p-3 sm:p-4 bg-emerald-50/80 border-2 border-emerald-300 rounded-3xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
                           {filePreviewUrl ? (
                             <img src={filePreviewUrl} alt="Preview" className="w-14 h-14 object-cover rounded-xl border border-emerald-300 shadow-2xs" />
                           ) : (
@@ -848,15 +848,15 @@ export default function NewExamPage() {
                               <FileText className="w-6 h-6" />
                             </div>
                           )}
-                          <div>
-                            <p className="text-xs font-black text-[#03243F]">{file.name}</p>
+                          <div className="min-w-0">
+                            <p className="text-xs font-black text-[#03243F] break-all">{file.name}</p>
                             <p className="text-[11px] text-emerald-800 font-bold mt-0.5">
                               {(file.size / (1024 * 1024)).toFixed(2)} MB • الملف جاهز للعرض للطلاب أثناء الحل ✓
                             </p>
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2 self-end sm:self-auto shrink-0">
                           <button
                             type="button"
                             onClick={() => fileInputRef.current?.click()}
@@ -888,7 +888,7 @@ export default function NewExamPage() {
                           <div className="w-10 h-10 rounded-xl bg-purple-600 text-white flex items-center justify-center font-bold shadow-md shadow-purple-600/20 shrink-0">
                             <Sparkles className="w-5 h-5 text-amber-300 animate-pulse" />
                           </div>
-                          <div>
+                          <div className="min-w-0">
                             <p className="text-xs font-black text-purple-950 flex items-center gap-2">
                               <span>استخراج الأسئلة ومفاتيح الحل بالـ AI تلقائياً</span>
                               <span className="text-[10px] bg-purple-600 text-white font-bold px-2 py-0.5 rounded-full">
@@ -1004,8 +1004,8 @@ export default function NewExamPage() {
                     </div>
                   ) : (
                     <>
-                      <div className="p-4 bg-emerald-50/80 border-2 border-emerald-300 rounded-3xl flex items-center justify-between">
-                        <div className="flex items-center gap-3">
+                      <div className="p-3 sm:p-4 bg-emerald-50/80 border-2 border-emerald-300 rounded-3xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
                           {filePreviewUrl ? (
                             <img src={filePreviewUrl} alt="Captured Exam" className="w-16 h-16 object-cover rounded-xl border border-emerald-300 shadow-2xs" />
                           ) : (
@@ -1013,7 +1013,7 @@ export default function NewExamPage() {
                               <Camera className="w-7 h-7" />
                             </div>
                           )}
-                          <div>
+                          <div className="min-w-0">
                             <p className="text-xs font-black text-[#03243F]">تم تصوير ورقة الامتحان بنجاح! 📸</p>
                             <p className="text-[11px] text-emerald-800 font-bold mt-0.5">
                               تم حفظ الصورة وستظهر للطلاب كمرجع أثناء الحل.
@@ -1021,7 +1021,7 @@ export default function NewExamPage() {
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2 self-end sm:self-auto shrink-0">
                           <button
                             type="button"
                             onClick={() => {
@@ -1294,7 +1294,7 @@ export default function NewExamPage() {
         {/* الخطوة 2: محرر الأسئلة الشامل (اختياري + أكمل + مقالي بخطوات) أو البابل شيت */}
         {/* ========================================================================= */}
         {step === 2 && (
-          <div className="bg-white rounded-3xl border border-slate-200/90 p-4 sm:p-8 shadow-xs space-y-5 sm:space-y-6 animate-in fade-in duration-200">
+          <div className="bg-white rounded-3xl border border-slate-200/90 p-3.5 sm:p-8 shadow-xs space-y-5 sm:space-y-6 animate-in fade-in duration-200">
             
             {/* الشريط العلوي للخطوة 2 */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 sm:p-4 bg-slate-50 rounded-2xl border border-slate-200/90">
@@ -1331,7 +1331,7 @@ export default function NewExamPage() {
                     قائمة أسئلة الاختبار (يمكنك إضافة أي نوع سؤال وتحديد درجته ونموذجه):
                   </p>
 
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  <div className="grid grid-cols-1 min-[400px]:grid-cols-2 sm:grid-cols-3 gap-2">
                     <button
                       type="button"
                       onClick={() => handleAddQuestion('MCQ')}
@@ -1463,7 +1463,7 @@ export default function NewExamPage() {
                               ? `اكتب نص سؤال أكمل رقم (${qIndex + 1}) هنا... (مثال: وحدة قياس المقاومة الكهربائية هي ......)`
                               : `اكتب نص المسألة الرياضية رقم (${qIndex + 1}) هنا... (مثال: احسب المقاومة المكافئة للدائرة وشدة التيار الكلي موضحاً خطوات الحل والقوانين المستخدمة)`
                           }
-                          className="w-full min-h-[84px] border-2 border-slate-200 rounded-2xl p-3 text-base sm:text-xs font-bold text-slate-800 placeholder:text-slate-400 focus:border-[#02936C] focus:ring-2 focus:ring-[#02936C]/20 focus:outline-none"
+                          className="w-full  h-auto border-2 border-slate-200 rounded-2xl p-3 text-base sm:text-xs font-bold text-slate-800 placeholder:text-slate-400 focus:border-[#02936C] focus:ring-2 focus:ring-[#02936C]/20 focus:outline-none"
                           required
                         />
                       </div>
@@ -1540,7 +1540,7 @@ export default function NewExamPage() {
                             </span>
                           </div>
 
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5">
                             {letters.map((letter) => {
                               const isCorrect = q.correctAnswer === letter;
                               return (
@@ -1679,11 +1679,11 @@ export default function NewExamPage() {
               <div className="space-y-5">
                 
                 {/* الملء السريع */}
-                <div className="border border-emerald-200 bg-emerald-50/40 p-4 sm:p-5 rounded-2xl space-y-2.5">
+                <div className="border border-emerald-200 bg-emerald-50/40 p-3.5 sm:p-5 rounded-2xl space-y-2.5">
                   <label className="block text-xs font-black text-[#03243F]">
                     التعبئة السريعة لمفتاح الحل (الصق الحروف كاملة بنقرة زر واحدة)
                   </label>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-col sm:flex-row items-stretch gap-2">
                     <input
                       type="text"
                       value={rawKeyInput}
@@ -1694,7 +1694,7 @@ export default function NewExamPage() {
                     <button
                       type="button"
                       onClick={handleAutoFillBubbleKey}
-                      className="min-h-[48px] bg-[#03243F] hover:bg-[#063154] text-white px-5 py-2.5 rounded-xl text-xs font-black transition shadow-xs shrink-0"
+                      className="min-h-[48px] bg-[#03243F] hover:bg-[#063154] text-white px-5 py-2.5 rounded-xl text-xs font-black transition shadow-xs"
                     >
                       املأ المفتاح فوراً
                     </button>
@@ -1705,12 +1705,12 @@ export default function NewExamPage() {
                 </div>
 
                 {/* تحكم عدد الأسئلة */}
-                <div className="flex items-center justify-between p-3.5 sm:p-4 bg-slate-50 rounded-2xl border border-slate-200">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-3.5 sm:p-4 bg-slate-50 rounded-2xl border border-slate-200">
                   <div>
                     <p className="text-xs font-black text-[#03243F]">إجمالي عدد أسئلة البابل شيت</p>
                     <p className="text-[11px] text-slate-400 font-bold">نطاق الاختيارات لكل سؤال: (أ - د)</p>
                   </div>
-                  <div className="flex items-center gap-1.5 sm:gap-2">
+                  <div className="flex flex-wrap items-center justify-end gap-1.5 sm:gap-2">
                     <button
                       type="button"
                       onClick={() => changeBubbleCount(-1)}
@@ -1863,13 +1863,13 @@ export default function NewExamPage() {
         {/* الخطوة 3: شاشة نجاح النشر ومشاركة الرابط والكود */}
         {/* ========================================================================= */}
         {step === 3 && createdExam && (
-          <div className="bg-white rounded-3xl border border-slate-200/90 p-8 shadow-xs text-center space-y-6 animate-in zoom-in-95 duration-200">
+          <div className="bg-white rounded-3xl border border-slate-200/90 p-4 sm:p-8 shadow-xs text-center space-y-6 animate-in zoom-in-95 duration-200">
             <div className="w-16 h-16 bg-emerald-100 text-[#02936C] rounded-3xl flex items-center justify-center mx-auto text-2xl shadow-sm">
               <Check className="w-8 h-8 stroke-[3]" />
             </div>
 
             <div className="space-y-1">
-              <h1 className="text-2xl font-black text-[#03243F]">
+              <h1 className="text-xl sm:text-2xl font-black text-[#03243F]">
                 تم نشر الاختبار بنجاح وتفعيله لطلابك! 🎉
               </h1>
               <p className="text-xs text-slate-500 font-bold">

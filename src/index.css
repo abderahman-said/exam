@@ -38,3 +38,57 @@ body {
   -ms-user-select: none;
   user-select: none;
 }
+
+/* زيادة مريحة ومحدودة لأحجام الخط في لوحات المعلم دون التأثير على الـ navbar */
+@media (min-width: 768px) {
+  .teacher-readable .text-\[9px\],
+  .teacher-readable .text-\[9\.5px\] {
+    font-size: 10.5px;
+  }
+
+  .teacher-readable .text-\[10px\],
+  .teacher-readable .text-\[10\.5px\],
+  .teacher-readable .text-\[11px\] {
+    font-size: 12px;
+  }
+
+  .teacher-readable .text-xs {
+    font-size: 13px;
+  }
+
+  .teacher-readable .text-sm {
+    font-size: 15px;
+  }
+
+  .teacher-readable .text-base {
+    font-size: 17px;
+  }
+
+  .teacher-readable .text-lg {
+    font-size: 19px;
+  }
+}
+
+@media (max-width: 639px) {
+  .new-exam-readable [class~="text-[9px]"],
+  .new-exam-readable [class~="text-[9.5px]"] {
+    font-size: 11px;
+    line-height: 1.4;
+  }
+
+  .new-exam-readable [class~="text-[10px]"],
+  .new-exam-readable [class~="text-[10.5px]"] {
+    font-size: 12px;
+    line-height: 1.4;
+  }
+
+  .new-exam-readable [class~="text-[11px]"] {
+    font-size: 12.5px;
+    line-height: 1.45;
+  }
+
+  .new-exam-readable .text-xs {
+    font-size: 13px;
+    line-height: 1.45;
+  }
+}

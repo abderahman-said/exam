@@ -77,7 +77,7 @@ export default function TeacherDashboardPage() {
           الهيدر العلوي الاحترافي الشامل (Universal Modern Header)
       ======================================================== */}
       <header className="bg-white/95 backdrop-blur-md border-b border-slate-200/80 sticky top-0 z-40 shadow-xs">
-        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-13 sm:h-16 flex items-center justify-between gap-2 sm:gap-4">
+        <div className="w-full px-3 sm:px-5 lg:px-6 h-13 sm:h-16 flex items-center justify-between gap-2 sm:gap-4">
           
           {/* الجانب الأيمن: اللوجو + اسم المعلم/السنتر */}
           <div className="flex items-center gap-2 sm:gap-3.5 shrink-0">
@@ -217,7 +217,7 @@ export default function TeacherDashboardPage() {
           ملاحظة: على الموبايل تم تزويد padding-bottom (pb-20) 
           حتى لا يُحجب المحتوى بواسطة شريط التنقل السفلي العائم
       ======================================================== */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-3.5 sm:py-8 pb-20 md:pb-10">
+      <main className="teacher-readable flex-1 w-full px-3 sm:px-5 lg:px-6 py-3.5 sm:py-6 lg:py-7 pb-20 md:pb-10">
         
         {activeTab === 'exams' && (
           selectedExamId ? (
