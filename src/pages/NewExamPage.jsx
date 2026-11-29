@@ -653,7 +653,7 @@ export default function NewExamPage() {
       {/* ========================================================
           المحتوى الرئيسي
       ======================================================== */}
-      <main className="teacher-readable new-exam-readable flex-1 w-full max-w-6xl mx-auto px-3 sm:px-6 pt-4 sm:pt-6 pb-28 sm:pb-12">
+      <main className="teacher-readable new-exam-readable flex-1 w-full  px-3 sm:px-6 pt-4 sm:pt-6 pb-28 sm:pb-12">
         
         {/* شريط الترحيب والتعريف بالخطوة */}
         {step === 1 && (
