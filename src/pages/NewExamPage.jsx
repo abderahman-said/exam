@@ -11,6 +11,70 @@ import Logo from '../components/Logo';
 import { examsAPI, groupsAPI, BACKEND_URL } from '../services/api';
 import { createExamShareWhatsAppLink } from '../utils/whatsapp';
 
+const MAX_AI_IMAGE_BYTES = 2.8 * 1024 * 1024;
+const MAX_AI_IMAGE_EDGE = 2400;
+const MIN_AI_IMAGE_EDGE = 1200;
+
+async function prepareImageForAI(file) {
+  if (!file.type.startsWith('image/')) {
+    throw new Error('استخراج الأسئلة التلقائي يدعم الصور فقط، وليس ملفات PDF.');
+  }
+
+  const imageUrl = URL.createObjectURL(file);
+  const image = new Image();
+
+  try {
+    await new Promise((resolve, reject) => {
+      image.onload = resolve;
+      image.onerror = () => reject(new Error('تعذر فتح الصورة، يرجى اختيار صورة أخرى.'));
+      image.src = imageUrl;
+    });
+
+    const longestEdge = Math.max(image.naturalWidth, image.naturalHeight);
+    if (!longestEdge) {
+      throw new Error('تعذر قراءة أبعاد الصورة، يرجى اختيار صورة أخرى.');
+    }
+
+    let scale = Math.min(1, MAX_AI_IMAGE_EDGE / longestEdge);
+
+    while (true) {
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+
+      const context = canvas.getContext('2d');
+      if (!context) {
+        throw new Error('تعذر تجهيز الصورة للاستخراج، يرجى المحاولة مرة أخرى.');
+      }
+
+      context.fillStyle = '#fff';
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+
+      for (let quality = 0.9; quality >= 0.65; quality -= 0.1) {
+        const blob = await new Promise((resolve) => {
+          canvas.toBlob(resolve, 'image/jpeg', quality);
+        });
+
+        if (!blob) {
+          throw new Error('تعذر ضغط الصورة، يرجى اختيار صورة أخرى.');
+        }
+        if (blob.size <= MAX_AI_IMAGE_BYTES) {
+          return blob;
+        }
+      }
+
+      if (Math.max(canvas.width, canvas.height) <= MIN_AI_IMAGE_EDGE) {
+        throw new Error('حجم الصورة كبير جداً، يرجى اختيار صورة أصغر أو أقل دقة.');
+      }
+
+      scale = Math.max(scale * 0.8, MIN_AI_IMAGE_EDGE / longestEdge);
+    }
+  } finally {
+    URL.revokeObjectURL(imageUrl);
+  }
+}
+
 export default function NewExamPage() {
   const navigate = useNavigate();
 
@@ -91,17 +155,18 @@ export default function NewExamPage() {
     setAiSuccessMsg('');
 
     try {
+      const compressedImage = await prepareImageForAI(file);
       const reader = new FileReader();
       const base64Promise = new Promise((resolve, reject) => {
         reader.onload = () => resolve(reader.result);
         reader.onerror = reject;
       });
-      reader.readAsDataURL(file);
+      reader.readAsDataURL(compressedImage);
       const dataUrl = await base64Promise;
 
       const res = await examsAPI.aiExtractQuestions({
         imageBase64: dataUrl,
-        imageMimeType: file.type || 'image/jpeg'
+        imageMimeType: 'image/jpeg'
       });
 
       if (res.data.success && res.data.data) {
@@ -427,8 +492,7 @@ export default function NewExamPage() {
           modelAnswer: q.steps || q.correctAnswer || '',
           degree: parseFloat(q.degree) || 1.0,
           explanation: q.explanation || q.steps || '',
-          imageUrl: q.imageUrl || q.diagramUrl || null,
-          diagramUrl: q.diagramUrl || q.imageUrl || null
+          imageUrl: q.diagramBase64 || q.imageUrl || q.diagramUrl || null
         }));
 
         formData.append('questionsData', JSON.stringify(questionsPayload));
