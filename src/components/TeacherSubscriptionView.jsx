@@ -175,10 +175,10 @@ export default function TeacherSubscriptionView({ onBack }) {
     : 100;
 
   return (
-    <div className="space-y-4 sm:space-y-6 text-right pb-12 font-cairo">
+    <div className="teacher-subscription-readable space-y-4 sm:space-y-6 text-right pb-12 font-cairo">
       
       {/* رأس الصفحة وزر الرجوع */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <button
           onClick={onBack}
           className="flex items-center gap-1.5 text-[11px] sm:text-xs font-black text-slate-500 hover:text-[#03243F] bg-white px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl border border-slate-200 transition shadow-2xs"
@@ -321,14 +321,14 @@ export default function TeacherSubscriptionView({ onBack }) {
         </div>
 
         <div className="space-y-4">
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-xs font-bold text-slate-400">أسعار سريعة مقترحة:</span>
+          <div className="grid grid-cols-3 sm:flex sm:flex-wrap items-center gap-2">
+            <span className="col-span-3 sm:col-span-1 text-xs font-bold text-slate-400">أسعار سريعة مقترحة:</span>
             {[30, 45, 50, 75, 100, 150].map((preset) => (
               <button
                 key={preset}
                 type="button"
                 onClick={() => applyPresetPrice(preset)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition border ${
+                className={`w-full sm:w-auto px-2 sm:px-3 py-2 sm:py-1.5 rounded-xl text-xs font-bold transition border ${
                   customPriceInput === String(preset)
                     ? 'bg-[#03243F] text-white border-[#03243F]'
                     : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
@@ -352,7 +352,7 @@ export default function TeacherSubscriptionView({ onBack }) {
                   setPriceError('');
                   setPriceSuccess('');
                 }}
-                className="w-full border-2 border-slate-200 rounded-2xl p-3 text-sm font-black text-[#03243F] focus:border-[#02936C] focus:ring-2 focus:ring-[#02936C]/20 focus:outline-none transition"
+                className="w-full border-2 border-slate-200 rounded-2xl p-3 pl-32 text-base sm:text-sm font-black text-[#03243F] focus:border-[#02936C] focus:ring-2 focus:ring-[#02936C]/20 focus:outline-none transition"
                 placeholder="أدخل السعر بالجنيه (مثال: 50)"
               />
               <span className="absolute left-4 top-1/2 -translate-y-1/2 text-xs font-black text-slate-400">
@@ -390,13 +390,13 @@ export default function TeacherSubscriptionView({ onBack }) {
                 <p className="text-slate-500 font-bold">اشتراك الطالب المحصّل:</p>
                 <p className="text-base font-black text-[#03243F] mt-0.5">{parseFloat(customPriceInput) || 0} ج.م</p>
               </div>
-              <div className="border-r border-slate-200 pr-3">
+              <div className="border-t sm:border-t-0 sm:border-r border-slate-200 pt-3 sm:pt-0 sm:pr-3">
                 <p className="text-[#02936C] font-black">أرباحك الصافية ({100 - (sub.commissionRate || 10)}%):</p>
                 <p className="text-base font-black text-[#02936C] mt-0.5">
                   {((parseFloat(customPriceInput) || 0) * (1 - commissionRateFraction)).toFixed(1)} ج.م
                 </p>
               </div>
-              <div className="border-r border-slate-200 pr-3">
+              <div className="border-t sm:border-t-0 sm:border-r border-slate-200 pt-3 sm:pt-0 sm:pr-3">
                 <p className="text-purple-700 font-black">عمولة المنصة ({sub.commissionRate || 10}%):</p>
                 <p className="text-base font-black text-purple-800 mt-0.5">
                   {((parseFloat(customPriceInput) || 0) * commissionRateFraction).toFixed(1)} ج.م فقط
@@ -448,7 +448,7 @@ export default function TeacherSubscriptionView({ onBack }) {
                 placeholder="مثال: 010XXXXXXXX"
                 value={teacherVodafone}
                 onChange={(e) => setTeacherVodafone(e.target.value)}
-                className="w-full border border-slate-200 rounded-xl p-2.5 sm:p-3 text-xs font-mono font-bold focus:border-[#02936C] focus:ring-2 focus:ring-[#02936C]/20 focus:outline-none"
+                className="w-full border border-slate-200 rounded-xl p-2.5 sm:p-3 text-base sm:text-sm font-mono font-bold focus:border-[#02936C] focus:ring-2 focus:ring-[#02936C]/20 focus:outline-none"
               />
               <span className="text-[9.5px] sm:text-[10px] text-slate-400 font-bold mt-1 block">رقم المحفظة التي يستقبل عليها المعلم تحويلات الطلاب</span>
             </div>
@@ -462,7 +462,7 @@ export default function TeacherSubscriptionView({ onBack }) {
                 placeholder="مثال: teacher@instapay"
                 value={teacherInstapay}
                 onChange={(e) => setTeacherInstapay(e.target.value)}
-                className="w-full border border-slate-200 rounded-xl p-2.5 sm:p-3 text-xs font-mono font-bold focus:border-[#02936C] focus:ring-2 focus:ring-[#02936C]/20 focus:outline-none"
+                className="w-full border border-slate-200 rounded-xl p-2.5 sm:p-3 text-base sm:text-sm font-mono font-bold focus:border-[#02936C] focus:ring-2 focus:ring-[#02936C]/20 focus:outline-none"
               />
               <span className="text-[9.5px] sm:text-[10px] text-slate-400 font-bold mt-1 block">يظهر للطالب للتحويل اللحظي بدون عمولة بنكية</span>
             </div>
@@ -477,7 +477,7 @@ export default function TeacherSubscriptionView({ onBack }) {
               placeholder="مثال: يرجى كتابة اسم الطالب ثلاثي في رسالة التحويل، وإرسال لقطة شاشة (سكرين شوت) على واتساب المعلم لتأكيد التفعيل."
               value={teacherInstructions}
               onChange={(e) => setTeacherInstructions(e.target.value)}
-              className="w-full border border-slate-200 rounded-xl p-2.5 sm:p-3 text-xs font-bold focus:border-[#02936C] focus:ring-2 focus:ring-[#02936C]/20 focus:outline-none resize-none"
+              className="w-full border border-slate-200 rounded-xl p-2.5 sm:p-3 text-base sm:text-sm font-bold focus:border-[#02936C] focus:ring-2 focus:ring-[#02936C]/20 focus:outline-none resize-none"
             />
           </div>
 
@@ -511,16 +511,16 @@ export default function TeacherSubscriptionView({ onBack }) {
         </div>
 
         {/* حاسبة شحن الطلاب */}
-        <div className="bg-slate-50/80 p-5 rounded-2xl border border-slate-200/80 space-y-4">
+        <div className="bg-slate-50/80 p-3.5 sm:p-5 rounded-2xl border border-slate-200/80 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <label className="text-xs font-black text-slate-700">كم طالباً تريد شحن رصيد لهم؟</label>
-            <div className="flex items-center gap-1.5">
+            <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
               {[15, 30, 50, 100].map((num) => (
                 <button
                   key={num}
                   type="button"
                   onClick={() => setRechargeCount(num)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-black transition border ${
+                  className={`w-full sm:w-auto px-2.5 sm:px-3 py-2 sm:py-1.5 rounded-xl text-xs font-black transition border ${
                     rechargeCount === num 
                       ? 'bg-[#02936C] text-white border-[#02936C] shadow-xs' 
                       : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
@@ -539,23 +539,23 @@ export default function TeacherSubscriptionView({ onBack }) {
               max="500"
               value={rechargeCount}
               onChange={(e) => setRechargeCount(Math.max(1, parseInt(e.target.value) || 1))}
-              className="w-32 border-2 border-slate-200 rounded-xl p-2.5 text-center text-sm font-black text-[#03243F] bg-white focus:border-[#02936C] focus:outline-none"
+              className="w-32 border-2 border-slate-200 rounded-xl p-2.5 text-center text-base sm:text-sm font-black text-[#03243F] bg-white focus:border-[#02936C] focus:outline-none"
             />
             <span className="text-xs font-black text-slate-600">طالب</span>
           </div>
 
           {/* ملخص الحسبة الذكية */}
-          <div className="p-4 rounded-xl bg-white border border-emerald-100 text-xs space-y-2">
-            <div className="flex justify-between items-center text-slate-600 font-bold">
-              <span>إجمالي ما ستحصله أنت من هؤلاء الطلاب (100%):</span>
+          <div className="p-3 sm:p-4 rounded-xl bg-white border border-emerald-100 text-xs space-y-3">
+            <div className="flex flex-col min-[540px]:flex-row min-[540px]:items-center min-[540px]:justify-between gap-1 text-slate-600 font-bold">
+              <span className="break-words">إجمالي ما ستحصله أنت من هؤلاء الطلاب (100%):</span>
               <span className="font-black text-[#03243F] text-sm">{totalTeacherRevenueFromRecharge} ج.م</span>
             </div>
-            <div className="flex justify-between items-center text-[#02936C] font-bold">
-              <span>أرباحك الصافية المتبقية معك كمعلم ({100 - (sub.commissionRate || 10)}%):</span>
+            <div className="flex flex-col min-[540px]:flex-row min-[540px]:items-center min-[540px]:justify-between gap-1 text-[#02936C] font-bold">
+              <span className="break-words">أرباحك الصافية المتبقية معك كمعلم ({100 - (sub.commissionRate || 10)}%):</span>
               <span className="font-black text-sm">{netTeacherEarningsFromRecharge} ج.م</span>
             </div>
-            <div className="border-t border-slate-100 pt-2 flex justify-between items-center text-purple-900 font-black">
-              <span>عمولة المنصة المطلوبة مقدماً لشحن الأكواد ({sub.commissionRate || 10}%):</span>
+            <div className="border-t border-slate-100 pt-2 flex flex-col min-[540px]:flex-row min-[540px]:items-center min-[540px]:justify-between gap-1 text-purple-900 font-black">
+              <span className="break-words">عمولة المنصة المطلوبة مقدماً لشحن الأكواد ({sub.commissionRate || 10}%):</span>
               <span className="text-base text-purple-700 bg-purple-50 px-3 py-1 rounded-lg border border-purple-200">
                 {totalCommissionToPay} ج.م فقط
               </span>
@@ -591,8 +591,8 @@ export default function TeacherSubscriptionView({ onBack }) {
                     </div>
                   </div>
                   
-                  <div className="flex items-center justify-between bg-white p-2.5 rounded-xl border border-slate-200 text-xs font-mono font-black text-slate-900">
-                    <span>{opt.account}</span>
+                  <div className="flex items-center justify-between gap-2 bg-white p-2.5 rounded-xl border border-slate-200 text-xs font-mono font-black text-slate-900">
+                    <span className="min-w-0 break-all">{opt.account}</span>
                     <button
                       type="button"
                       onClick={(e) => {
@@ -633,7 +633,7 @@ export default function TeacherSubscriptionView({ onBack }) {
               placeholder="مثال: رقم العملية البنكية أو 010XXXXXXXX"
               value={transactionRef}
               onChange={(e) => setTransactionRef(e.target.value)}
-              className="w-full border border-slate-200 rounded-xl p-3 text-xs font-bold focus:border-[#02936C] focus:ring-2 focus:ring-[#02936C]/20 focus:outline-none"
+              className="w-full border border-slate-200 rounded-xl p-3 text-base sm:text-sm font-bold focus:border-[#02936C] focus:ring-2 focus:ring-[#02936C]/20 focus:outline-none"
               required
             />
           </div>
@@ -671,12 +671,12 @@ export default function TeacherSubscriptionView({ onBack }) {
       </div>
 
       {/* سجل التحويلات السابقة وحالتها */}
-      <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-xs">
+      <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/90 p-3.5 sm:p-6 shadow-xs">
         <h3 className="text-sm font-black text-[#03243F] mb-3">سجل عمليات الشحن والتحويلات السابقة</h3>
         {sub.invoices && sub.invoices.length > 0 ? (
           <div className="space-y-2">
             {sub.invoices.map((inv) => (
-              <div key={inv.id} className="p-3.5 bg-slate-50 rounded-2xl flex items-center justify-between text-xs flex-wrap gap-2">
+              <div key={inv.id} className="p-3.5 bg-slate-50 rounded-2xl flex flex-col sm:flex-row sm:items-center sm:justify-between text-xs gap-2">
                 <div className="flex items-center gap-2">
                   <span className={`w-7 h-7 rounded-lg flex items-center justify-center font-bold text-xs ${
                     inv.status === 'APPROVED' 
@@ -702,7 +702,7 @@ export default function TeacherSubscriptionView({ onBack }) {
                         {inv.status === 'APPROVED' ? 'تم الاعتماد والتفعيل' : inv.status === 'REJECTED' ? 'مرفوض' : 'قيد مراجعة الإدارة'}
                       </span>
                     </div>
-                    <p className="text-[10px] text-slate-400 font-mono mt-0.5">
+                    <p className="text-[10px] text-slate-400 font-mono mt-0.5 break-all">
                       {inv.paymentMethod === 'INSTAPAY' ? 'انستاباي' : 'فودافون كاش'} • مرجع: {inv.transactionRef || '-'}
                       {inv.adminNotes && <span className="text-red-500 font-sans mr-2">ملاحظة الإدارة: {inv.adminNotes}</span>}
                     </p>

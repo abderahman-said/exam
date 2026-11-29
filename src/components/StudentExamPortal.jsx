@@ -466,7 +466,7 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-start">
             
             {/* الجانب الأيمن: عارض ورقة الأسئلة (PDF أو صور) */}
-            <div className={`lg:col-span-7 bg-white rounded-2xl sm:rounded-3xl border border-slate-200 p-3.5 sm:p-4 shadow-xs min-h-[450px] sm:min-h-[500px] flex-col ${
+            <div className={`lg:col-span-7 bg-white rounded-2xl sm:rounded-3xl border border-slate-200 p-3.5 sm:p-4 shadow-xs min-h-[55vh] sm:min-h-[500px] flex-col ${
               mobileTab === 'answers' ? 'hidden lg:flex' : 'flex'
             }`}>
               <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-3">
@@ -478,7 +478,7 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
               </div>
 
               {examData.pdfUrl ? (
-                <div className="flex-1 w-full bg-slate-100 rounded-2xl overflow-hidden min-h-[500px] relative select-none">
+                <div className="flex-1 w-full bg-slate-100 rounded-2xl overflow-hidden min-h-[55vh] sm:min-h-[500px] relative select-none">
                   {/* علامة مائية ديناميكية مكررة باسم ورقم الطالب لمنع تصوير الشاشة وتسريب مذكرات المعلم */}
                   <div className="absolute inset-0 z-20 pointer-events-none overflow-hidden flex flex-wrap items-center justify-around gap-12 p-6 select-none opacity-20">
                     {Array.from({ length: 9 }).map((_, idx) => (
@@ -492,7 +492,7 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
 
                   <iframe
                     src={`${BACKEND_URL}${examData.pdfUrl}#toolbar=0&navpanes=0&scrollbar=0`}
-                    className="w-full h-full min-h-[550px] border-0"
+                    className="w-full h-full min-h-[55vh] sm:min-h-[550px] border-0"
                     title="Exam Questions PDF"
                   />
                 </div>

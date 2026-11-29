@@ -132,21 +132,23 @@ export default function LandingPage() {
 
                 {/* كارت إدخال كود الامتحان المباشر الفوري */}
                 <div className="pt-3 max-w-lg">
-                  <form onSubmit={handleQuickExam} className="bg-white p-2.5 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-2">
-                    <div className="w-10 h-10 rounded-xl bg-emerald-50 text-[#02936C] flex items-center justify-center font-black shrink-0">
-                      <Hash className="w-5 h-5" />
+                  <form onSubmit={handleQuickExam} className="bg-white p-2.5 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                    <div className="flex items-center gap-2 min-w-0 flex-1">
+                      <div className="w-10 h-10 rounded-xl bg-emerald-50 text-[#02936C] flex items-center justify-center font-black shrink-0">
+                        <Hash className="w-5 h-5" />
+                      </div>
+                      <input
+                        type="text"
+                        placeholder="معاك كود امتحان؟ أدخله هنا (مثل: 45TFWG)"
+                        value={directCode}
+                        onChange={(e) => setDirectCode(e.target.value)}
+                        className="w-full min-w-0 flex-1 text-base sm:text-sm font-bold placeholder:text-slate-400 focus:outline-none uppercase font-mono px-2"
+                      />
                     </div>
-                    <input
-                      type="text"
-                      placeholder="معاك كود امتحان؟ أدخله هنا (مثل: 45TFWG)"
-                      value={directCode}
-                      onChange={(e) => setDirectCode(e.target.value)}
-                      className="flex-1 text-xs sm:text-sm font-bold placeholder:text-slate-400 focus:outline-none uppercase font-mono px-2"
-                    />
                     <button
                       type="submit"
                       disabled={!directCode.trim()}
-                      className="bg-[#02936C] hover:bg-[#027d5c] disabled:opacity-40 text-white px-4 py-2.5 rounded-xl text-xs font-bold shrink-0 transition"
+                      className="w-full sm:w-auto bg-[#02936C] hover:bg-[#027d5c] disabled:opacity-40 text-white px-4 py-2.5 rounded-xl text-sm font-bold shrink-0 transition"
                     >
                       دخول الامتحان
                     </button>

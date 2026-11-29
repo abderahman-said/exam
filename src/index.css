@@ -91,4 +91,22 @@ body {
     font-size: 13px;
     line-height: 1.45;
   }
+
+  .teacher-subscription-readable [class~="text-[9.5px]"],
+  .teacher-subscription-readable [class~="text-[9px]"],
+  .teacher-subscription-readable [class~="text-[10px]"],
+  .teacher-subscription-readable [class~="text-[10.5px]"] {
+    font-size: 12px;
+    line-height: 1.4;
+  }
+
+  .teacher-subscription-readable [class~="text-[11px]"] {
+    font-size: 12.5px;
+    line-height: 1.45;
+  }
+
+  .teacher-subscription-readable .text-xs {
+    font-size: 13px;
+    line-height: 1.45;
+  }
 }

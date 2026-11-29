@@ -657,31 +657,31 @@ export default function AdminPortal() {
               {/* بيانات الإحصائيات في شبكة 3 أعمدة */}
               <div className="grid grid-cols-3 gap-1.5 bg-white p-2 rounded-xl border border-slate-100 text-center text-xs">
                 <div>
-                  <span className="text-[9px] text-slate-400 block font-medium">الطلاب:</span>
-                  <span className="font-black text-slate-800 text-[11px]">{t.studentCount} طالب</span>
+                  <span className="text-[11px] text-slate-500 block font-medium leading-tight">الطلاب:</span>
+                  <span className="font-black text-slate-800 text-xs">{t.studentCount} طالب</span>
                 </div>
                 <div>
-                  <span className="text-[9px] text-slate-400 block font-medium">الامتحانات:</span>
-                  <span className="font-bold text-slate-600 text-[11px]">{t.examCount} امتحان</span>
+                  <span className="text-[11px] text-slate-500 block font-medium leading-tight">الامتحانات:</span>
+                  <span className="font-bold text-slate-600 text-xs">{t.examCount} امتحان</span>
                 </div>
                 <div>
-                  <span className="text-[9px] text-slate-400 block font-medium">الاشتراك:</span>
-                  <span className="font-bold text-slate-700 text-[11px]">{t.studentFee} ج.م</span>
+                  <span className="text-[11px] text-slate-500 block font-medium leading-tight">الاشتراك:</span>
+                  <span className="font-bold text-slate-700 text-xs">{t.studentFee} ج.م</span>
                 </div>
               </div>
 
               {/* التفصيل المالي: دخل المعلم وعمولة المنصة */}
-              <div className="flex items-center justify-between text-xs bg-white p-2.5 rounded-xl border border-slate-100">
-                <div>
-                  <span className="text-[9px] text-slate-400 block font-medium">إجمالي الدخل:</span>
-                  <span className="font-bold text-slate-700 text-[11px]">{t.totalCollectedFromStudents?.toLocaleString()} ج.م</span>
+              <div className="flex flex-col min-[560px]:flex-row min-[560px]:items-center min-[560px]:justify-between gap-2 text-xs bg-white p-2.5 rounded-xl border border-slate-100">
+                <div className="flex items-center justify-between gap-2 min-[560px]:block">
+                  <span className="text-[11px] text-slate-500 font-medium min-[560px]:block">إجمالي الدخل:</span>
+                  <span className="font-bold text-slate-700 text-xs">{t.totalCollectedFromStudents?.toLocaleString()} ج.م</span>
                 </div>
-                <div className="text-center">
-                  <span className="text-[9px] text-slate-400 block font-medium">نصيب المعلم:</span>
-                  <span className="font-bold text-emerald-600 text-[11px]">{t.teacherShare?.toLocaleString()} ج.م</span>
+                <div className="flex items-center justify-between gap-2 min-[560px]:block min-[560px]:text-center">
+                  <span className="text-[11px] text-slate-500 font-medium min-[560px]:block">نصيب المعلم:</span>
+                  <span className="font-bold text-emerald-600 text-xs">{t.teacherShare?.toLocaleString()} ج.م</span>
                 </div>
-                <div className="text-left bg-amber-50 px-2 py-1 rounded-lg border border-amber-200/80">
-                  <span className="text-[9px] text-amber-800 block font-black">عمولة المنصة ({commissionRate}%):</span>
+                <div className="flex items-center justify-between gap-2 bg-amber-50 px-2 py-1 rounded-lg border border-amber-200/80 min-[560px]:block min-[560px]:text-left">
+                  <span className="text-[11px] text-amber-800 font-black min-[560px]:block">عمولة المنصة ({commissionRate}%):</span>
                   <span className="font-black text-amber-700 text-xs">{t.platformDueCommission?.toLocaleString()} ج.م</span>
                 </div>
               </div>

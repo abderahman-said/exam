@@ -74,21 +74,21 @@ export default function StudentLoginPage() {
 
         {/* كارت الدخول السريع بكود الامتحان المباشر */}
         <form onSubmit={handleDirectExamStart} className="bg-teal-50/50 border border-teal-200 p-4 rounded-2xl space-y-2">
-          <p className="text-xs font-bold text-teal-950 flex items-center gap-1.5">
+          <p className="text-sm font-bold text-teal-950 flex items-center gap-1.5">
             <Hash className="w-4 h-4 text-teal-600" />
             معاك كود امتحان مباشر؟ أدخله هنا:
           </p>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-col sm:flex-row items-stretch gap-2">
             <input
               type="text"
               placeholder="مثال: PHY101"
               value={directExamCode}
               onChange={(e) => setDirectExamCode(e.target.value)}
-              className="flex-1 border border-slate-300 rounded-xl px-3 py-2 text-xs font-mono font-bold uppercase focus:ring-2 focus:ring-teal-500 focus:outline-none"
+              className="w-full min-w-0 flex-1 border border-slate-300 rounded-xl px-3 py-2 text-base sm:text-sm font-mono font-bold uppercase focus:ring-2 focus:ring-teal-500 focus:outline-none"
             />
             <button
               type="submit"
-              className="bg-teal-700 hover:bg-teal-800 text-white px-4 py-2 rounded-xl text-xs font-bold transition shadow-xs"
+              className="bg-teal-700 hover:bg-teal-800 text-white px-4 py-2 rounded-xl text-sm font-bold transition shadow-xs"
             >
               ابدأ الحل
             </button>
@@ -107,7 +107,7 @@ export default function StudentLoginPage() {
         {/* نموذج تسجيل الدخول بالهاتف */}
         <form onSubmit={handleLogin} className="space-y-4 border-t border-slate-100 pt-4">
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">
+            <label className="block text-sm font-bold text-slate-700 mb-1">
               رقم هاتف الطالب أو ولي الأمر *
             </label>
             <input
@@ -115,20 +115,20 @@ export default function StudentLoginPage() {
               placeholder="010XXXXXXXX"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
-              className="w-full border border-slate-300 rounded-xl p-3 text-xs focus:ring-2 focus:ring-teal-500 focus:outline-none font-mono"
+              className="w-full border border-slate-300 rounded-xl p-3 text-base sm:text-sm focus:ring-2 focus:ring-teal-500 focus:outline-none font-mono"
               required
             />
             <span className="text-[10px] text-slate-400 mt-1 block">الرقم الذي قام معلمك بتسجيلك به في المجموعة.</span>
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">كلمة المرور (اختياري)</label>
+            <label className="block text-sm font-bold text-slate-700 mb-1">كلمة المرور (اختياري)</label>
             <input
               type="password"
               placeholder="••••••••"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full border border-slate-300 rounded-xl p-3 text-xs focus:ring-2 focus:ring-teal-500 focus:outline-none"
+              className="w-full border border-slate-300 rounded-xl p-3 text-base sm:text-sm focus:ring-2 focus:ring-teal-500 focus:outline-none"
             />
           </div>
 

@@ -85,38 +85,38 @@ export default function TeacherLoginPage() {
         <form onSubmit={handleSubmit} className="space-y-4">
           {isRegister && (
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">اسم المعلم *</label>
+              <label className="block text-sm font-bold text-slate-700 mb-1">اسم المعلم *</label>
               <input
                 type="text"
                 placeholder="أ. محمد أحمد"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className="w-full border border-slate-300 rounded-xl p-3 text-xs focus:ring-2 focus:ring-brand-500 focus:outline-none"
+                className="w-full border border-slate-300 rounded-xl p-3 text-base sm:text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none"
                 required
               />
             </div>
           )}
 
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">رقم الموبايل *</label>
+            <label className="block text-sm font-bold text-slate-700 mb-1">رقم الموبايل *</label>
             <input
               type="tel"
               placeholder="010XXXXXXXX"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
-              className="w-full border border-slate-300 rounded-xl p-3 text-xs focus:ring-2 focus:ring-brand-500 focus:outline-none font-mono"
+              className="w-full border border-slate-300 rounded-xl p-3 text-base sm:text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none font-mono"
               required
             />
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">كلمة المرور *</label>
+            <label className="block text-sm font-bold text-slate-700 mb-1">كلمة المرور *</label>
             <input
               type="password"
               placeholder="••••••••"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full border border-slate-300 rounded-xl p-3 text-xs focus:ring-2 focus:ring-brand-500 focus:outline-none"
+              className="w-full border border-slate-300 rounded-xl p-3 text-base sm:text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none"
               required
             />
           </div>

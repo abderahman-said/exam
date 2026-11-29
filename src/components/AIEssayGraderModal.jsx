@@ -138,9 +138,6 @@ ${result.constructiveFeedback || ''}
             <div>
               <h2 className="text-base font-black text-[#03243F] flex items-center gap-2">
                 <span>مصحح الأسئلة المقالية بالذكاء الاصطناعي</span>
-                <span className="text-[10px] bg-emerald-100 text-[#02936C] font-black px-2 py-0.5 rounded-full border border-emerald-300">
-                  Google Gemini Vision
-                </span>
               </h2>
               <p className="text-[11px] text-slate-400 font-bold">
                 التقط صورة ورقة الطالب بكاميرا الموبايل ودع الـ AI يقرأ خط اليد ويقيم المفاهيم تلقائياً
