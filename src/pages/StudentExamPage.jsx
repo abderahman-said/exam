@@ -7,7 +7,7 @@ export default function StudentExamPage() {
   const navigate = useNavigate();
 
   return (
-    <div className="min-h-screen bg-slate-50 font-cairo">
+    <div className="min-h-screen bg-paper font-cairo">
       <StudentExamPortal
         initialCode={code || ''}
         onExit={() => navigate('/student/dashboard')}

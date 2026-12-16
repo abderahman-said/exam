@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Award, Sparkles, ArrowRight, Phone, Lock, Hash } from 'lucide-react';
+import { Hash } from 'lucide-react';
 import { authAPI } from '../services/api';
-import Logo from '../components/Logo';
+import AuthLayout, { FormError } from '../components/AuthLayout';
 
 export default function StudentLoginPage() {
   const navigate = useNavigate();
@@ -23,21 +23,7 @@ export default function StudentLoginPage() {
       localStorage.setItem('student_user', JSON.stringify(res.data.user));
       navigate('/student/dashboard');
     } catch (err) {
-      setError(err.response?.data?.error || 'رقم الهاتف غير مسجل لدى أي معلم أو كلمة المرور خاطئة');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleQuickDemo = async () => {
-    setLoading(true);
-    try {
-      const res = await authAPI.studentLogin({ phone: '01099887766', password: '123456' });
-      localStorage.setItem('student_token', res.data.token);
-      localStorage.setItem('student_user', JSON.stringify(res.data.user));
-      navigate('/student/dashboard');
-    } catch (err) {
-      setError('فشل الدخول التجريبي');
+      setError(err.response?.data?.error || 'الرقم ده مش مسجّل عند أي مدرس، أو كلمة المرور غير صحيحة.');
     } finally {
       setLoading(false);
     }
@@ -50,98 +36,85 @@ export default function StudentLoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4 font-cairo text-right">
-      <div className="max-w-md w-full bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-xl space-y-6">
-        
-        {/* Top Header */}
-        <div className="flex items-center justify-between">
-          <button
-            onClick={() => navigate('/')}
-            className="flex items-center gap-1.5 text-xs font-bold text-slate-400 hover:text-slate-700 transition"
-          >
-            <ArrowRight className="w-4 h-4" />
-            الرئيسية
+    <AuthLayout
+      title="دخول الطالب"
+      description="تابع امتحاناتك المفتوحة ودرجاتك وبنك أخطائك."
+      aside={{
+        title: 'كل امتحاناتك عند كل مدرسينك في حساب واحد.',
+        points: [
+          'الامتحانات المفتوحة ومواعيدها',
+          'درجاتك وترتيبك في كل امتحان',
+          'شرح أخطائك خطوة بخطوة',
+        ],
+      }}
+    >
+      {/* كود امتحان مباشر */}
+      <form onSubmit={handleDirectExamStart} className="sheet p-4">
+        <label htmlFor="s-code" className="field-label">معاك كود امتحان؟ ادخل من غير حساب</label>
+        <div className="flex gap-2">
+          <div className="relative flex-1">
+            <Hash className="w-4 h-4 text-ink-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              id="s-code"
+              type="text"
+              placeholder="PHY101"
+              value={directExamCode}
+              onChange={(e) => setDirectExamCode(e.target.value)}
+              className="field pr-10 font-mono uppercase tracking-[0.15em]"
+              dir="ltr"
+              autoComplete="off"
+            />
+          </div>
+          <button type="submit" disabled={!directExamCode.trim()} className="btn-primary h-11">
+            ابدأ الحل
           </button>
-          <Logo size="sm" />
+        </div>
+      </form>
+
+      <div className="flex items-center gap-3 my-7 text-xs text-ink-500" aria-hidden="true">
+        <span className="h-px flex-1 bg-rule" />
+        أو ادخل حسابك
+        <span className="h-px flex-1 bg-rule" />
+      </div>
+
+      <FormError>{error}</FormError>
+
+      <form onSubmit={handleLogin} className="space-y-5">
+        <div>
+          <label htmlFor="s-phone" className="field-label">رقم موبايل الطالب أو ولي الأمر</label>
+          <input
+            id="s-phone"
+            type="tel"
+            inputMode="tel"
+            placeholder="010XXXXXXXX"
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+            className="field font-mono text-left"
+            dir="ltr"
+            autoComplete="tel"
+            required
+          />
+          <span className="field-hint">الرقم اللي مدرسك سجّلك بيه في المجموعة.</span>
         </div>
 
         <div>
-          <h1 className="text-2xl font-black text-slate-900">تسجيل دخول الطالب</h1>
-          <p className="text-xs text-slate-500 mt-1">
-            تابع اختباراتك المفتوحة، درجاتك التراكمية، ومراجعة بنك أخطائك الشخصي
-          </p>
+          <label htmlFor="s-pass" className="field-label">كلمة المرور</label>
+          <input
+            id="s-pass"
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            className="field"
+            autoComplete="current-password"
+            required
+          />
+          <span className="field-hint">لو المدرس هو اللي سجّلك، كلمة المرور الافتراضية 123456.</span>
         </div>
 
-        {/* كارت الدخول السريع بكود الامتحان المباشر */}
-        <form onSubmit={handleDirectExamStart} className="bg-teal-50/50 border border-teal-200 p-4 rounded-2xl space-y-2">
-          <p className="text-sm font-bold text-teal-950 flex items-center gap-1.5">
-            <Hash className="w-4 h-4 text-teal-600" />
-            معاك كود امتحان مباشر؟ أدخله هنا:
-          </p>
-          <div className="flex flex-col sm:flex-row items-stretch gap-2">
-            <input
-              type="text"
-              placeholder="مثال: PHY101"
-              value={directExamCode}
-              onChange={(e) => setDirectExamCode(e.target.value)}
-              className="w-full min-w-0 flex-1 border border-slate-300 rounded-xl px-3 py-2 text-base sm:text-sm font-mono font-bold uppercase focus:ring-2 focus:ring-teal-500 focus:outline-none"
-            />
-            <button
-              type="submit"
-              className="bg-teal-700 hover:bg-teal-800 text-white px-4 py-2 rounded-xl text-sm font-bold transition shadow-xs"
-            >
-              ابدأ الحل
-            </button>
-          </div>
-        </form>
-
-        {/* زر التجربة السريعة الفورية */}
-         
-
-        {error && (
-          <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-red-700 text-xs">
-            {error}
-          </div>
-        )}
-
-        {/* نموذج تسجيل الدخول بالهاتف */}
-        <form onSubmit={handleLogin} className="space-y-4 border-t border-slate-100 pt-4">
-          <div>
-            <label className="block text-sm font-bold text-slate-700 mb-1">
-              رقم هاتف الطالب أو ولي الأمر *
-            </label>
-            <input
-              type="tel"
-              placeholder="010XXXXXXXX"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              className="w-full border border-slate-300 rounded-xl p-3 text-base sm:text-sm focus:ring-2 focus:ring-teal-500 focus:outline-none font-mono"
-              required
-            />
-            <span className="text-[10px] text-slate-400 mt-1 block">الرقم الذي قام معلمك بتسجيلك به في المجموعة.</span>
-          </div>
-
-          <div>
-            <label className="block text-sm font-bold text-slate-700 mb-1">كلمة المرور (اختياري)</label>
-            <input
-              type="password"
-              placeholder="••••••••"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="w-full border border-slate-300 rounded-xl p-3 text-base sm:text-sm focus:ring-2 focus:ring-teal-500 focus:outline-none"
-            />
-          </div>
-
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold py-3.5 rounded-xl text-xs shadow-md transition"
-          >
-            {loading ? 'جاري التحقق...' : 'دخول حسابي الدراسي 🚀'}
-          </button>
-        </form>
-
-      </div>
-    </div>
+        <button type="submit" disabled={loading} className="btn-ink btn-lg w-full">
+          {loading ? 'جارٍ التحقق…' : 'ادخل حسابي'}
+        </button>
+      </form>
+    </AuthLayout>
   );
 }

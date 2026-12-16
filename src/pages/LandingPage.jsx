@@ -1,669 +1,420 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  ArrowLeft, ArrowRight, Check, Sparkles, Smartphone, Award, Bot, FileText,
-  CheckCircle2, Users, ShieldAlert, BookOpen, ExternalLink, Hash, Lock,
-  CheckCheck, MessageCircle, BarChart3, Zap, Play, Layers, RefreshCw,
-  ScanLine, HelpCircle, Trophy, Star
+  ArrowLeft, ScanLine, Bot, Layers, ShieldAlert, MessageCircle, RefreshCw,
+  Lock, Hash, GraduationCap, Users, FileSpreadsheet, Menu, X,
 } from 'lucide-react';
 import Logo from '../components/Logo';
+import { BubbleDecor } from '../components/AppShell';
+
+/* ---------------------------------------------------------
+   أدوات ورقة الإجابة التفاعلية
+--------------------------------------------------------- */
+const OPTIONS = ['أ', 'ب', 'ج', 'د'];
+const LATIN = { a: 0, b: 1, c: 2, d: 3 };
+const ARABIC = { 'أ': 0, 'ا': 0, 'إ': 0, 'ب': 1, 'ج': 2, 'د': 3 };
+const MAX_Q = 10;
+
+function parseKey(raw) {
+  return raw
+    .trim()
+    .split(/[\s,،\-]+/)
+    .filter(Boolean)
+    .slice(0, MAX_Q)
+    .map((t) => {
+      const c = t.trim().toLowerCase();
+      if (c in LATIN) return LATIN[c];
+      if (c in ARABIC) return ARABIC[c];
+      return null;
+    });
+}
+
+// إجابات طالب افتراضية لعرض التصحيح
+const SAMPLE_STUDENT = [0, 1, 1, 3, 1, 0, 2, 0, 2, 1];
+
+function AnswerSheet() {
+  const [rawKey, setRawKey] = useState('أ ب ج د ب أ ج د');
+  const [mode, setMode] = useState('key'); // 'key' | 'graded'
+  const key = useMemo(() => parseKey(rawKey), [rawKey]);
+  const validCount = key.filter((k) => k !== null).length;
+
+  const graded = key.map((k, i) => ({ key: k, student: SAMPLE_STUDENT[i] }));
+  const score = graded.filter((g) => g.key !== null && g.key === g.student).length;
+
+  return (
+    <div className="sheet shadow-lift overflow-hidden">
+      {/* رأس الورقة */}
+      <div className="flex items-center justify-between gap-3 px-5 py-3.5 border-b border-rule">
+        <div className="min-w-0">
+          <p className="font-display font-semibold text-[15px] text-ink truncate">فيزياء — الوحدة الثالثة</p>
+          <p className="text-xs text-ink-500">٣ ثانوي · مجموعة السبت</p>
+        </div>
+        <div role="tablist" aria-label="طريقة العرض" className="flex p-0.5 bg-paper border border-rule rounded-lg shrink-0">
+          {[
+            { id: 'key', label: 'المفتاح' },
+            { id: 'graded', label: 'ورقة طالب' },
+          ].map((t) => (
+            <button
+              key={t.id}
+              role="tab"
+              aria-selected={mode === t.id}
+              onClick={() => setMode(t.id)}
+              className={`h-7 px-3 rounded-md text-[13px] font-semibold transition-colors ${
+                mode === t.id ? 'bg-white text-ink shadow-xs' : 'text-ink-500 hover:text-ink'
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* حقل المفتاح */}
+      <div className="px-5 pt-4">
+        <label htmlFor="hero-key" className="field-label">اكتب مفتاح الإجابة في سطر واحد</label>
+        <div className="relative">
+          <input
+            id="hero-key"
+            type="text"
+            value={rawKey}
+            onChange={(e) => setRawKey(e.target.value)}
+            className="field font-display tracking-[0.2em] pl-20"
+            placeholder="أ ب ج د أو a b c d"
+            autoComplete="off"
+          />
+          <span className="absolute left-2 top-1/2 -translate-y-1/2 chip-ink tabular">
+            {validCount} {validCount === 1 ? 'سؤال' : 'أسئلة'}
+          </span>
+        </div>
+      </div>
+
+      {/* الفقاعات */}
+      <ol
+        className="ruled px-5 py-4 grid grid-cols-1 sm:grid-cols-2 sm:grid-flow-col gap-x-8 sm:[grid-template-rows:repeat(var(--rows),auto)]"
+        style={{ '--rows': Math.max(1, Math.ceil(key.length / 2)) }}
+        aria-label="معاينة ورقة الإجابة"
+      >
+        {key.length === 0 && (
+          <li className="text-sm text-ink-500 py-2 sm:col-span-2">ابدأ الكتابة لتظهر الأسئلة هنا.</li>
+        )}
+        {graded.map((g, i) => (
+          <li key={i} className="flex items-center justify-between h-8">
+            <span className="font-display text-[13px] text-ink-500 tabular w-6">{i + 1}</span>
+            <span className="flex items-center gap-2">
+              {OPTIONS.map((opt, oi) => {
+                let cls = '';
+                if (mode === 'key') {
+                  if (g.key === oi) cls = 'bubble-filled animate-bubble-fill';
+                } else {
+                  const right = g.key === oi;
+                  const picked = g.student === oi;
+                  if (picked && right) cls = 'bubble-right animate-bubble-fill';
+                  else if (picked && !right) cls = 'bubble-wrong animate-bubble-fill';
+                  else if (right) cls = 'border-grade text-grade border-dashed';
+                }
+                return (
+                  <span
+                    key={opt}
+                    className={`bubble w-6 h-6 text-xs ${cls}`}
+                    style={cls.includes('animate') ? { animationDelay: `${i * 45}ms` } : undefined}
+                  >
+                    {opt}
+                  </span>
+                );
+              })}
+            </span>
+          </li>
+        ))}
+      </ol>
+
+      {/* تذييل الورقة */}
+      <div className="flex items-center justify-between gap-3 px-5 py-3 border-t border-rule bg-paper/60 min-h-[56px]">
+        {mode === 'key' ? (
+          <p className="text-[13px] text-ink-600">
+            {validCount > 0 ? 'المفتاح جاهز. اطبع الورقة أو انشر الامتحان أونلاين.' : 'استخدم الحروف أ ب ج د أو a b c d.'}
+          </p>
+        ) : (
+          <>
+            <p className="text-[13px] text-ink-600">
+              <span className="text-grade-700 font-semibold">صح</span> بالأخضر،{' '}
+              <span className="text-pen font-semibold">خطأ</span> بالأحمر والإجابة الصحيحة منقّطة.
+            </p>
+            <span
+              className="shrink-0 inline-flex items-baseline gap-1 font-display font-bold text-pen border-2 border-pen rounded-full px-3 py-0.5 -rotate-6 tabular"
+              aria-label={`الدرجة ${score} من ${validCount}`}
+            >
+              <span className="text-lg">{score}</span>
+              <span className="text-xs">/ {validCount}</span>
+            </span>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------
+   الصفحة
+--------------------------------------------------------- */
+const STEPS = [
+  {
+    title: 'اكتب المفتاح أو ارفع المذكرة',
+    body: 'سطر واحد مثل «أ ب ج د» يكفي لامتحان بابل شيت، أو ارفع ملف PDF ويستخرج النظام الأسئلة.',
+  },
+  {
+    title: 'صحّح بالكاميرا أو أونلاين',
+    body: 'صوّر أوراق الطلاب بموبايلك، أو خلّيهم يحلّوا من بوابة الطالب مع رصد مغادرة صفحة الامتحان.',
+  },
+  {
+    title: 'صدّر الكشف وابعت النتائج',
+    body: 'كشف درجات إكسل للسنتر بضغطة، ورابط تقرير يوصل لولي الأمر على واتساب.',
+  },
+];
+
+const FEATURES = [
+  { icon: ScanLine, title: 'تصحيح بكاميرا الموبايل', body: 'لا تحتاج سكانر. الكاميرا تقرأ التظليل وتنبّهك للتظليل الباهت أو المزدوج لمراجعته.' },
+  { icon: Layers, title: '٤ نماذج من امتحان واحد', body: 'النظام يبدّل ترتيب الأسئلة في نماذج أ وب وج ود مع الحفاظ على ترابط القطع والمسائل.' },
+  { icon: RefreshCw, title: 'تعديل المفتاح بعد الامتحان', body: 'اكتشفت خطأ في سؤال؟ عدّل المفتاح وكل الأوراق تتصحّح من جديد تلقائياً.' },
+  { icon: Bot, title: 'شرح الأخطاء بالذكاء الاصطناعي', body: 'كل سؤال يغلط فيه الطالب يتشرح له خطوة بخطوة، ويُحفظ في بنك أخطائه للمراجعة.' },
+  { icon: ShieldAlert, title: 'حماية الامتحان الأونلاين', body: 'رصد مغادرة الصفحة والتبديل بين التطبيقات، وعدد المرات يظهر في تقرير المعلم.' },
+  { icon: MessageCircle, title: 'تقرير ولي الأمر على واتساب', body: 'رابط مباشر بالدرجة والمستوى وشهادة التقدير، بدون تطبيق وبدون تسجيل دخول.' },
+];
 
 export default function LandingPage() {
   const navigate = useNavigate();
   const [directCode, setDirectCode] = useState('');
-  const [activeTab, setActiveTab] = useState('teacher'); // 'teacher' | 'student' | 'parent'
-  const [interactiveKey, setInteractiveKey] = useState('أ ب ج د ب أ ج د');
+  const [menuOpen, setMenuOpen] = useState(false);
 
-  // معالجة إدخال كود الامتحان المباشر
   const handleQuickExam = (e) => {
     e.preventDefault();
     if (!directCode.trim()) return;
     navigate(`/student/exam/${directCode.trim().toUpperCase()}`);
   };
 
-  // محاكاة تحليل سطر المفتاح السريع
-  const parsedKey = interactiveKey
-    .trim()
-    .split(/[\s,-]+/)
-    .filter(Boolean)
-    .slice(0, 8);
+  const navLinks = [
+    { href: '#how-it-works', label: 'طريقة العمل' },
+    { href: '#features', label: 'المميزات' },
+    { href: '#portals', label: 'البوابات' },
+  ];
 
   return (
-    <div dir="rtl" className="min-h-screen bg-[#F8FAFC] text-[#03243F] font-cairo flex flex-col justify-between selection:bg-[#02936C] selection:text-white overflow-x-hidden">
-      
-      {/* ========================================================
-          1. الهيدر العلوي الاحترافي (Navbar)
-      ======================================================== */}
-      <header className="sticky top-0 z-50 bg-white/90 backdrop-blur-md border-b border-slate-200/80 shadow-xs">
-        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 sm:h-20 flex items-center justify-between gap-2">
-          
-          {/* الشعار الرسمي */}
-          <div className="flex items-center gap-2 sm:gap-3 cursor-pointer shrink-0" onClick={() => navigate('/')}>
-            <Logo size="xs" className="sm:hidden" />
-            <Logo size="md" className="hidden sm:inline-flex" />
-          </div>
+    <div dir="rtl" className="min-h-screen bg-paper text-ink flex flex-col overflow-x-hidden">
 
-          {/* روابط سريعة للمنصة */}
-          <div className="hidden md:flex items-center gap-6 text-xs font-bold text-slate-600">
-            <a href="#features" className="hover:text-[#02936C] transition">المميزات الرئيسية</a>
-            <a href="#how-it-works" className="hover:text-[#02936C] transition">كيف يعمل النظام؟</a>
-            <a href="#ai-tutor" className="hover:text-[#02936C] transition flex items-center gap-1 text-[#02936C]">
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>المعلم الذكي (AI)</span>
-            </a>
-            <a href="#interactive-demo" className="hover:text-[#02936C] transition">تجربة حية</a>
-          </div>
+      {/* ============ الهيدر ============ */}
+      <header className="hero-band sticky top-0 z-50 bg-ink text-white">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+          <Logo size="sm" variant="dark" />
 
-          {/* أزرار الدخول */}
-          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
-            <button
-              onClick={() => navigate('/student/login')}
-              className="px-2.5 sm:px-4 py-2 sm:py-2.5 rounded-xl text-[11px] sm:text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 transition flex items-center gap-1 sm:gap-1.5"
-            >
-              <span>🎓</span>
-              <span className="sm:hidden">الطلاب</span>
-              <span className="hidden sm:inline">دخول الطلاب</span>
+          <nav className="hidden md:flex items-center gap-1" aria-label="أقسام الصفحة">
+            {navLinks.map((l) => (
+              <a key={l.href} href={l.href} className="btn-ghost btn-sm">{l.label}</a>
+            ))}
+          </nav>
+
+          <div className="flex items-center gap-2">
+            <button onClick={() => navigate('/student/login')} className="btn-ghost btn-sm hidden sm:inline-flex">
+              دخول الطالب
+            </button>
+            <button onClick={() => navigate('/teacher/login')} className="btn-primary btn-sm">
+              دخول المعلم
             </button>
             <button
-              onClick={() => navigate('/teacher/login')}
-              className="px-3 sm:px-5 py-2 sm:py-2.5 rounded-xl text-[11px] sm:text-xs font-bold text-white bg-[#02936C] hover:bg-[#027d5c] shadow-md shadow-[#02936C]/25 transition hover:scale-[1.02] flex items-center gap-1 sm:gap-1.5"
+              className="btn-icon md:hidden text-white"
+              onClick={() => setMenuOpen((v) => !v)}
+              aria-expanded={menuOpen}
+              aria-label={menuOpen ? 'إغلاق القائمة' : 'فتح القائمة'}
             >
-              <span>👨‍🏫</span>
-              <span className="sm:hidden">المعلم</span>
-              <span className="hidden sm:inline">دخول المعلم</span>
-              <ArrowLeft className="w-3.5 h-3.5" />
+              {menuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
           </div>
         </div>
+
+        {menuOpen && (
+          <div className="md:hidden border-t border-white/10 bg-ink px-4 py-3 flex flex-col gap-1">
+            {navLinks.map((l) => (
+              <a key={l.href} href={l.href} onClick={() => setMenuOpen(false)} className="btn-ghost justify-start">
+                {l.label}
+              </a>
+            ))}
+            <button onClick={() => navigate('/student/login')} className="btn-ghost justify-start">دخول الطالب</button>
+          </div>
+        )}
       </header>
 
-      <main className="flex-1 space-y-20 pb-20">
+      <main className="flex-1">
 
-        {/* ========================================================
-            2. البانر الرئيسي التفاعلي (Hero Section)
-        ======================================================== */}
-        <section className="relative pt-12 pb-16 overflow-hidden">
-          {/* تدرجات ضوئية جمالية مستوحاة من ألوان اللوجو */}
-          <div className="absolute top-0 right-1/4 w-96 h-96 bg-[#02936C]/10 rounded-full blur-3xl pointer-events-none -z-10" />
-          <div className="absolute top-20 left-10 w-96 h-96 bg-[#03243F]/10 rounded-full blur-3xl pointer-events-none -z-10" />
+        {/* ============ Hero ============ */}
+        <section className="hero-band relative overflow-hidden bg-ink text-white rounded-b-[32px] sm:rounded-b-[56px]">
+          <BubbleDecor />
+          <div className="relative max-w-6xl mx-auto px-4 sm:px-6 pt-8 sm:pt-16 pb-10 sm:pb-20 grid lg:grid-cols-[1fr_minmax(0,460px)] gap-10 lg:gap-16 items-center">
 
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-              
-              {/* النص التعريفي والدعوة للعمل (Left/Right RTL) */}
-              <div className="lg:col-span-7 space-y-6 text-right">
-                
-                {/* شارة التميز */}
-                <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-50 border border-emerald-200/80 text-[#02936C] text-xs font-bold shadow-2xs">
-                  <Sparkles className="w-4 h-4 text-[#02936C]" />
-                  <span>المنظومة المتكاملة الأولى للبابل شيت والامتحانات في مصر 🇪🇬</span>
-                </div>
+            <div className="max-w-xl">
+              <p className="chip-grade mb-5">منصة امتحانات وتصحيح للسناتر والمدرسين</p>
+              <h1 className="font-display font-bold text-[32px] sm:text-[52px] leading-[1.25] text-white">
+                اكتب مفتاح الإجابة.
+                <br />
+                كَنترول يصحّح الباقي.
+              </h1>
+              <p className="mt-5 sm:mt-6 text-[16px] sm:text-[17px] leading-[1.9] text-ink-300">
+                أنشئ الامتحان في دقيقة، صحّح أوراق البابل شيت بكاميرا موبايلك، وابعت الدرجات لأولياء الأمور على واتساب. المعلم والطالب وولي الأمر في مكان واحد.
+              </p>
 
-                {/* العنوان الرئيسي الضخم */}
-                <h1 className="text-3xl sm:text-5xl lg:text-6xl font-black text-[#03243F] !leading-[1.5] tracking-tight">
-                  حوّل تصحيح امتحاناتك <br />
-                  <span className="text-transparent bg-clip-text bg-gradient-to-l from-[#02936C] via-teal-600 to-[#03243F]">
-                    من ساعات إرهاق إلى ثوانٍ معدودة!
-                  </span>
-                </h1>
-
-                {/* الوصف */}
-                <p className="text-sm sm:text-base text-slate-600 leading-relaxed max-w-xl">
-                  منصة السحاب الأولى التي تجمع <strong>المعلم</strong>، <strong>الطالب</strong>، و<strong>ولي الأمر</strong> في مكان واحد: أنشئ الامتحان بسطر مفتاح واحد، صحح بالكاميرا، ووفّر 90% من وقت ومجهود مساعديك مع تقارير واتساب فورية وبنك أخطاء مدعوم بالذكاء الاصطناعي.
-                </p>
-
-                {/* أزرار الإجراءات الرئيسية */}
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-2">
-                  <button
-                    onClick={() => navigate('/teacher/login')}
-                    className="px-7 py-3.5 rounded-2xl bg-[#03243F] hover:bg-[#063154] text-white text-sm font-bold shadow-lg shadow-[#03243F]/20 flex items-center justify-center gap-2 transition hover:scale-[1.02]"
-                  >
-                    <span>ابدأ كمعلم الآن مجاناً</span>
-                    <ArrowLeft className="w-4 h-4 text-[#02936C]" />
-                  </button>
-
-                  <button
-                    onClick={() => navigate('/student/login')}
-                    className="px-6 py-3.5 rounded-2xl bg-white hover:bg-slate-100 text-[#03243F] border border-slate-300 text-sm font-bold shadow-xs flex items-center justify-center gap-2 transition"
-                  >
-                    <span>دخول الطالب المستقل</span>
-                  </button>
-                </div>
-
-                {/* كارت إدخال كود الامتحان المباشر الفوري */}
-                <div className="pt-3 max-w-lg">
-                  <form onSubmit={handleQuickExam} className="bg-white p-2.5 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-                    <div className="flex items-center gap-2 min-w-0 flex-1">
-                      <div className="w-10 h-10 rounded-xl bg-emerald-50 text-[#02936C] flex items-center justify-center font-black shrink-0">
-                        <Hash className="w-5 h-5" />
-                      </div>
-                      <input
-                        type="text"
-                        placeholder="معاك كود امتحان؟ أدخله هنا (مثل: 45TFWG)"
-                        value={directCode}
-                        onChange={(e) => setDirectCode(e.target.value)}
-                        className="w-full min-w-0 flex-1 text-base sm:text-sm font-bold placeholder:text-slate-400 focus:outline-none uppercase font-mono px-2"
-                      />
-                    </div>
-                    <button
-                      type="submit"
-                      disabled={!directCode.trim()}
-                      className="w-full sm:w-auto bg-[#02936C] hover:bg-[#027d5c] disabled:opacity-40 text-white px-4 py-2.5 rounded-xl text-sm font-bold shrink-0 transition"
-                    >
-                      دخول الامتحان
-                    </button>
-                  </form>
-                </div>
-
-                {/* مميزات سريعة تحت الأزرار */}
-                <div className="flex items-center gap-6 text-xs font-semibold text-slate-500 pt-1 flex-wrap">
-                  <span className="flex items-center gap-1.5">
-                    <CheckCircle2 className="w-4 h-4 text-[#02936C]" />
-                    بدون اشتراكات معقدة
-                  </span>
-                  <span className="flex items-center gap-1.5">
-                    <CheckCircle2 className="w-4 h-4 text-[#02936C]" />
-                    يعمل على أي موبايل واقتصادي النت
-                  </span>
-                  <span className="flex items-center gap-1.5">
-                    <CheckCircle2 className="w-4 h-4 text-[#02936C]" />
-                    دعم كامل للغة العربية (RTL)
-                  </span>
-                </div>
-
+              <div className="mt-8 flex flex-col sm:flex-row gap-3">
+                <button onClick={() => navigate('/teacher/login')} className="btn-primary btn-lg rounded-2xl shadow-fab">
+                  أنشئ حساب معلم مجاناً
+                  <ArrowLeft className="w-4 h-4" />
+                </button>
+                <button onClick={() => navigate('/student/login')} className="btn-outline btn-lg rounded-2xl">
+                  أنا طالب
+                </button>
               </div>
 
-              {/* بطاقة العرض التفاعلية الحية (Live Interactive Preview Mockup) */}
-              <div className="lg:col-span-5 relative">
-                
-                {/* خلفية جمالية للكارت */}
-                <div className="relative mx-auto max-w-sm bg-gradient-to-tr from-[#03243F] to-[#063154] rounded-[2.5rem] p-4 shadow-2xl shadow-[#03243F]/30 border-4 border-white">
-                  
-                  {/* شاشة الموبايل المحاكية */}
-                  <div className="bg-slate-50 rounded-[2rem] overflow-hidden p-4 space-y-4 text-slate-800">
-                    
-                    {/* هيدر الموبايل */}
-                    <div className="flex items-center justify-between border-b border-slate-200 pb-3">
-                      <div className="flex items-center gap-2">
-                        <img src="/logo.png" alt="كَنترول" className="h-7 w-auto object-contain" />
-                      </div>
-                      <span className="text-[10px] font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">
-                        🟢 مباشر
-                      </span>
-                    </div>
-
-                    {/* محاكاة مسح البابل شيت بالكاميرا */}
-                    <div className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs space-y-2 relative overflow-hidden">
-                      <div className="flex items-center justify-between text-xs font-bold text-slate-700">
-                        <span className="flex items-center gap-1">
-                          <ScanLine className="w-3.5 h-3.5 text-[#02936C]" />
-                          كاميرا الماسح الذكي OMR
-                        </span>
-                        <span className="text-[10px] text-slate-400">ورقة #142</span>
-                      </div>
-
-                      {/* عينة صفوف البابل شيت */}
-                      <div className="space-y-1.5 py-1">
-                        {[
-                          { q: 1, val: 'أ', status: 'correct' },
-                          { q: 2, val: 'ب', status: 'correct' },
-                          { q: 3, val: 'ج', status: 'wrong' },
-                          { q: 4, val: 'د', status: 'correct' },
-                        ].map((item) => (
-                          <div key={item.q} className="flex items-center justify-between text-[11px] bg-slate-50 px-2.5 py-1 rounded-lg">
-                            <span className="font-bold text-slate-500">سؤال {item.q}</span>
-                            <div className="flex items-center gap-1 font-bold">
-                              {['أ', 'ب', 'ج', 'د'].map((opt) => (
-                                <span
-                                  key={opt}
-                                  className={`w-5 h-5 rounded-full inline-flex items-center justify-center text-[10px] ${
-                                    opt === item.val
-                                      ? item.status === 'correct'
-                                        ? 'bg-[#02936C] text-white'
-                                        : 'bg-red-500 text-white'
-                                      : 'border border-slate-200 text-slate-400'
-                                  }`}
-                                >
-                                  {opt}
-                                </span>
-                              ))}
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-
-                      {/* شريط المسح الليزري المتحرك */}
-                      <div className="h-1 bg-gradient-to-r from-transparent via-[#02936C] to-transparent rounded-full animate-pulse" />
-                    </div>
-
-                    {/* إشعار واتساب التلقائي لولي الأمر */}
-                    <div className="bg-emerald-500 text-white p-3 rounded-2xl flex items-center justify-between shadow-xs">
-                      <div className="flex items-center gap-2">
-                        <div className="w-8 h-8 rounded-xl bg-white/20 flex items-center justify-center">
-                          <MessageCircle className="w-4 h-4 text-white" />
-                        </div>
-                        <div className="text-right">
-                          <p className="text-[11px] font-bold">تم إرسال تقرير واتساب</p>
-                          <p className="text-[9px] text-emerald-100">درجة الطالب: 38 من 40 (ممتاز 🌟)</p>
-                        </div>
-                      </div>
-                      <span className="text-[10px] bg-white text-emerald-800 font-bold px-2 py-0.5 rounded-full">
-                        فوري ✓
-                      </span>
-                    </div>
-
-                    {/* كارت المعلم الذكي بالذكاء الاصطناعي */}
-                    <div className="bg-amber-50 border border-amber-200/80 p-3 rounded-2xl text-right space-y-1">
-                      <div className="flex items-center justify-between">
-                        <span className="text-[10px] font-black bg-amber-200/80 text-amber-900 px-2 py-0.5 rounded-full flex items-center gap-1">
-                          <Bot className="w-3 h-3" />
-                          <span>Google Gemini AI</span>
-                        </span>
-                        <span className="text-[9px] text-amber-700 font-bold">شرح الخطأ رقم 3</span>
-                      </div>
-                      <p className="text-[10px] text-slate-700 leading-tight">
-                        "يا بطل، اختيارك (ج) كان فخاً بسبب نسيان تربيع نصف القطر في قانون المقاومة.."
-                      </p>
-                    </div>
-
+              {/* كود الامتحان */}
+              <form onSubmit={handleQuickExam} className="mt-8 sm:mt-10 p-4 rounded-3xl bg-white/[0.07] border border-white/10">
+                <label htmlFor="direct-code" className="field-label text-white">معاك كود امتحان من مدرسك؟</label>
+                <div className="flex gap-2 max-w-md">
+                  <div className="relative flex-1">
+                    <Hash className="w-4 h-4 text-ink-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      id="direct-code"
+                      type="text"
+                      placeholder="45TFWG"
+                      value={directCode}
+                      onChange={(e) => setDirectCode(e.target.value)}
+                      className="field h-12 rounded-2xl border-transparent pr-10 font-mono uppercase tracking-[0.15em]"
+                      dir="ltr"
+                      autoComplete="off"
+                    />
                   </div>
+                  <button type="submit" disabled={!directCode.trim()} className="btn-primary h-12 rounded-2xl shrink-0 disabled:opacity-60">
+                    ادخل الامتحان
+                  </button>
                 </div>
-
-                {/* شارة طافية 1: السرعة */}
-                <div className="absolute -top-4 -right-4 bg-white p-3 rounded-2xl shadow-xl border border-slate-200 flex items-center gap-2.5">
-                  <div className="w-9 h-9 rounded-xl bg-emerald-100 text-[#02936C] flex items-center justify-center font-bold">
-                    <Zap className="w-5 h-5" />
-                  </div>
-                  <div className="text-right">
-                    <p className="text-xs font-black text-[#03243F]">0.5 ثانية</p>
-                    <p className="text-[10px] text-slate-400">زمن تصحيح الورقة</p>
-                  </div>
-                </div>
-
-                {/* شارة طافية 2: دقة الرصد */}
-                <div className="absolute -bottom-4 -left-4 bg-white p-3 rounded-2xl shadow-xl border border-slate-200 flex items-center gap-2.5">
-                  <div className="w-9 h-9 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center font-bold">
-                    <Award className="w-5 h-5" />
-                  </div>
-                  <div className="text-right">
-                    <p className="text-xs font-black text-[#03243F]">دقة 99.9%</p>
-                    <p className="text-[10px] text-slate-400">مع كشف التظليل المزدوج</p>
-                  </div>
-                </div>
-
-              </div>
-
+              </form>
             </div>
+
+            <AnswerSheet />
           </div>
         </section>
 
-        {/* ========================================================
-            3. شريط المؤشرات الرقمية (KPIs Bar)
-        ======================================================== */}
-        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="bg-[#03243F] text-white rounded-3xl p-8 sm:p-10 shadow-xl border border-slate-800 grid grid-cols-2 md:grid-cols-4 gap-8 text-center divide-y md:divide-y-0 md:divide-x md:divide-x-reverse divide-slate-800">
-            
-            <div className="space-y-1">
-              <p className="text-xl sm:text-4xl font-black text-[#02936C]">1 دقيقة</p>
-              <p className="text-xs text-slate-300 font-bold">لإنشاء ونشر أي امتحان</p>
-              <span className="text-[10px] text-slate-400 block">بسطر المفتاح السريع أو الـ PDF</span>
-            </div>
-
-            <div className="space-y-1 pt-4 md:pt-0">
-              <p className="text-xl sm:text-4xl font-black text-emerald-400">0.5 ثانية</p>
-              <p className="text-xs text-slate-300 font-bold">لتصحيح ورقة البابل شيت</p>
-              <span className="text-[10px] text-slate-400 block">بكاميرا موبايلك العادي</span>
-            </div>
-
-            <div className="space-y-1 pt-4 md:pt-0">
-              <p className="text-xl sm:text-4xl font-black text-teal-300">4 نماذج</p>
-              <p className="text-xs text-slate-300 font-bold">توليد تلقائي للنماذج</p>
-              <span className="text-[10px] text-slate-400 block">للقضاء على الغش داخل القاعة</span>
-            </div>
-
-            <div className="space-y-1 pt-4 md:pt-0">
-              <p className="text-xl sm:text-4xl font-black text-amber-400">Gemini AI</p>
-              <p className="text-xs text-slate-300 font-bold">معلم ذكي يشرح الأخطاء</p>
-              <span className="text-[10px] text-slate-400 block">مخصص لنظام الثانوية العامة</span>
-            </div>
-
-          </div>
-        </section>
-
-        {/* ========================================================
-            4. رحلة الاستخدام السهلة (3 خطوات فقط)
-        ======================================================== */}
-        <section id="how-it-works" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
-          <div className="text-center space-y-3 max-w-2xl mx-auto">
-            <span className="text-xs font-black text-[#02936C] bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full uppercase tracking-wider">
-              سهولة مطلقة للمدرس والمساعد
-            </span>
-            <h2 className="text-2xl sm:text-4xl font-black text-[#03243F]">
-              ثلاث خطوات فقط.. والامتحان جاهز ومصحح!
+        {/* ============ طريقة العمل ============ */}
+        <section id="how-it-works" className="bg-white border-y border-rule scroll-mt-16">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 py-16 sm:py-24">
+            <h2 className="font-display font-bold text-[24px] sm:text-[36px] leading-tight max-w-lg">
+              من المفتاح للنتيجة في ثلاث خطوات
             </h2>
-            <p className="text-xs sm:text-sm text-slate-500 leading-relaxed">
-              صممنا تجربة المستخدم لتكون الأسرع والأبسط، بدون تعقيدات وبدون خطوات إضافية غير ضرورية.
-            </p>
-          </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            
-            {/* الخطوة 1 */}
-            <div className="bg-white p-7 rounded-3xl border border-slate-200 shadow-xs space-y-4 hover:border-[#02936C] transition group">
-              <div className="w-14 h-14 rounded-2xl bg-slate-100 group-hover:bg-[#03243F] group-hover:text-white text-[#03243F] flex items-center justify-center font-black text-xl transition">
-                1
-              </div>
-              <h3 className="text-lg font-black text-[#03243F]">أنشئ الامتحان ومفتاحه</h3>
-              <p className="text-xs text-slate-600 leading-relaxed">
-                اكتب سطر المفتاح بضغطة زر مثل <code>"أ ب ج د"</code> أو ارفع ملف مذكرة الـ PDF الخاص بك. النظام سيتعرف على الأسئلة فوراً.
-              </p>
-              <div className="text-[11px] font-bold text-[#02936C] flex items-center gap-1">
-                <span>يدعم الحفظ التلقائي كمسودة</span>
-                <Check className="w-3.5 h-3.5" />
-              </div>
-            </div>
-
-            {/* الخطوة 2 */}
-            <div className="bg-white p-7 rounded-3xl border border-slate-200 shadow-xs space-y-4 hover:border-[#02936C] transition group">
-              <div className="w-14 h-14 rounded-2xl bg-emerald-50 group-hover:bg-[#02936C] group-hover:text-white text-[#02936C] flex items-center justify-center font-black text-xl transition">
-                2
-              </div>
-              <h3 className="text-lg font-black text-[#03243F]">صحح بالكاميرا أو أونلاين</h3>
-              <p className="text-xs text-slate-600 leading-relaxed">
-                صوّر أوراق البابل شيت الخاصة بطلابك بالموبايل، أو دع الطلاب يحلون أونلاين عبر البوابة المستقلة مع حماية ضد الغش ومغادرة التبويب.
-              </p>
-              <div className="text-[11px] font-bold text-[#02936C] flex items-center gap-1">
-                <span>تظليل باهت أو مزدوج؟ يُراجع بنقرة</span>
-                <Check className="w-3.5 h-3.5" />
-              </div>
-            </div>
-
-            {/* الخطوة 3 */}
-            <div className="bg-white p-7 rounded-3xl border border-slate-200 shadow-xs space-y-4 hover:border-[#02936C] transition group">
-              <div className="w-14 h-14 rounded-2xl bg-blue-50 group-hover:bg-blue-600 group-hover:text-white text-blue-600 flex items-center justify-center font-black text-xl transition">
-                3
-              </div>
-              <h3 className="text-lg font-black text-[#03243F]">كشف إكسل وإشعار واتساب</h3>
-              <p className="text-xs text-slate-600 leading-relaxed">
-                حمّل شيت الإكسل الجاهز للسنتر بضغطة واحدة، وأرسل نتائج الطلاب مباشرة لأولياء أمورهم على واتساب برابط رسمي موثق.
-              </p>
-              <div className="text-[11px] font-bold text-[#02936C] flex items-center gap-1">
-                <span>بنك أخطاء ذكي يُحفظ لكل طالب</span>
-                <Check className="w-3.5 h-3.5" />
-              </div>
-            </div>
-
+            <ol className="mt-12 grid md:grid-cols-3 gap-10 md:gap-8 relative">
+              <span aria-hidden="true" className="hidden md:block absolute top-5 right-5 left-5 h-px bg-rule" />
+              {STEPS.map((s, i) => (
+                <li key={s.title} className="relative">
+                  <span className="bubble bubble-filled w-10 h-10 text-base relative bg-ink">{i + 1}</span>
+                  <h3 className="mt-5 font-display font-semibold text-lg">{s.title}</h3>
+                  <p className="mt-2 text-[15px] leading-[1.85] text-ink-600 max-w-xs">{s.body}</p>
+                </li>
+              ))}
+            </ol>
           </div>
         </section>
 
-        {/* ========================================================
-            5. تجربة حية تفاعلية لمفتاح الحل (Interactive Demo)
-        ======================================================== */}
-        <section id="interactive-demo" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="bg-gradient-to-tr from-white via-slate-50 to-emerald-50/50 rounded-3xl p-8 sm:p-12 border border-slate-200 shadow-sm space-y-8">
-            
-            <div className="text-center space-y-2 max-w-2xl mx-auto">
-              <span className="text-xs font-bold text-[#02936C] bg-white border border-emerald-200 px-3 py-1 rounded-full shadow-2xs">
-                💡 جرب السحر بنفسك الآن!
-              </span>
-              <h2 className="text-2xl sm:text-3xl font-black text-[#03243F]">
-                مفتاح الحل في سطر سريع.. اكتب وجرب المعاينة اللحظية
+        {/* ============ المميزات ============ */}
+        <section id="features" className="max-w-6xl mx-auto px-4 sm:px-6 py-16 sm:py-24 scroll-mt-16">
+          <div className="grid lg:grid-cols-[280px_1fr] gap-10 lg:gap-16">
+            <div>
+              <h2 className="font-display font-bold text-[24px] sm:text-[36px] leading-tight">
+                مبني على مشاكل السنتر الحقيقية
               </h2>
-              <p className="text-xs sm:text-sm text-slate-500">
-                اكتب حروف الإجابات بالعربي أو الإنجليزي (مثل: ب أ ج د)، وشاهد كيف يحولها كَنترول لجدول نموذج إجابة فوري:
+              <p className="mt-4 text-[15px] leading-[1.85] text-ink-600">
+                التصحيح اليدوي، الغش في القاعة، وأسئلة أولياء الأمور عن الدرجات. كل ميزة هنا بتحل واحدة منهم.
               </p>
             </div>
 
-            <div className="max-w-2xl mx-auto space-y-4">
-              <div className="relative">
-                <input
-                  type="text"
-                  value={interactiveKey}
-                  onChange={(e) => setInteractiveKey(e.target.value)}
-                  placeholder="جرب اكتب: أ ب ج د ب أ ج د أو a b c d"
-                  className="w-full text-base sm:text-lg font-bold p-4 pl-12 rounded-2xl border-2 border-[#02936C] focus:outline-none focus:ring-4 focus:ring-[#02936C]/20 text-center font-mono tracking-widest bg-white shadow-xs"
-                />
-                <span className="absolute left-4 top-1/2 -translate-y-1/2 text-xs font-bold bg-emerald-100 text-[#02936C] px-2.5 py-1 rounded-xl">
-                  {parsedKey.length} أسئلة
+            <ul className="grid sm:grid-cols-2 border-t border-rule">
+              {FEATURES.map((f, i) => (
+                <li
+                  key={f.title}
+                  className={`py-7 border-b border-rule sm:px-6 ${i % 2 === 0 ? 'sm:pr-0 sm:border-l' : 'sm:pl-0'}`}
+                >
+                  <f.icon className="w-5 h-5 text-grade" strokeWidth={2} />
+                  <h3 className="mt-3 font-display font-semibold text-[17px]">{f.title}</h3>
+                  <p className="mt-1.5 text-[15px] leading-[1.85] text-ink-600">{f.body}</p>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+
+        {/* ============ البوابات ============ */}
+        <section id="portals" className="max-w-6xl mx-auto px-4 sm:px-6 pb-16 sm:pb-24 scroll-mt-16">
+          <div className="grid lg:grid-cols-3 gap-4">
+            {/* المعلم */}
+            <div className="lg:col-span-2 bg-ink text-white rounded-sheet p-7 sm:p-10 flex flex-col justify-between gap-10 min-h-[320px]">
+              <div>
+                <Users className="w-6 h-6 text-grade-400" />
+                <h2 className="mt-5 font-display font-bold text-[22px] sm:text-[32px] leading-tight">للمعلم والسنتر</h2>
+                <p className="mt-3 text-[16px] leading-[1.9] text-ink-300 max-w-lg">
+                  امتحانات ومجموعات وطلاب في لوحة واحدة. تابع نتائج كل مجموعة، راجع الأوراق، وصدّر كشوف الدرجات الرسمية.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-3">
+                <button onClick={() => navigate('/teacher/login')} className="btn btn-lg bg-grade text-white hover:bg-grade-400 hover:text-ink">
+                  ادخل لوحة المعلم
+                  <ArrowLeft className="w-4 h-4" />
+                </button>
+                <span className="inline-flex items-center gap-1.5 text-sm text-ink-300">
+                  <FileSpreadsheet className="w-4 h-4" /> كشوف إكسل جاهزة للسنتر
                 </span>
               </div>
+            </div>
 
-              {/* جدول المعاينة اللحظي */}
-              <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
-                <p className="text-xs font-bold text-slate-500 mb-2">المعاينة اللحظية لمفتاح الإجابة:</p>
-                <div className="grid grid-cols-4 sm:grid-cols-8 gap-2">
-                  {parsedKey.map((ans, idx) => (
-                    <div key={idx} className="bg-slate-50 border border-slate-200 rounded-xl p-2 text-center space-y-1">
-                      <span className="text-[10px] text-slate-400 block font-bold">سؤال {idx + 1}</span>
-                      <span className="w-7 h-7 rounded-full bg-[#02936C] text-white font-black text-xs inline-flex items-center justify-center">
-                        {ans}
-                      </span>
-                    </div>
-                  ))}
+            <div className="grid gap-4">
+              {/* الطالب */}
+              <div className="sheet p-7 flex flex-col justify-between gap-6">
+                <div>
+                  <GraduationCap className="w-6 h-6 text-grade" />
+                  <h2 className="mt-4 font-display font-bold text-xl">للطالب</h2>
+                  <p className="mt-2 text-[15px] leading-[1.85] text-ink-600">
+                    حساب واحد لكل امتحاناتك عند كل مدرسينك، مع بنك أخطائك وشرحها.
+                  </p>
                 </div>
-              </div>
-            </div>
-
-          </div>
-        </section>
-
-        {/* ========================================================
-            6. كل ما يحتاجه السنتر والمعلم في مكان واحد (Features)
-        ======================================================== */}
-        <section id="features" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
-          <div className="text-center space-y-3 max-w-2xl mx-auto">
-            <h2 className="text-2xl sm:text-4xl font-black text-[#03243F]">
-              منظومة متكاملة.. تغنيك عن أي برامج أخرى
-            </h2>
-            <p className="text-xs sm:text-sm text-slate-500">
-              كل ميزة في كَنترول تم بناؤها بناءً على مشكلات حقيقية يواجهها معلمو الدروس الخصوصية والسناتر التعليمية في مصر.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            
-            {/* Feature 1 */}
-            <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-xs space-y-3 hover:shadow-md transition">
-              <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-[#02936C] flex items-center justify-center font-bold">
-                <ScanLine className="w-6 h-6" />
-              </div>
-              <h3 className="text-base font-black text-[#03243F]">تصحيح بالكاميرا في نصف ثانية</h3>
-              <p className="text-xs text-slate-600 leading-relaxed">
-                لا تحتاج أجهزة سكانر باهظة الثمن؛ كاميرا موبايلك أو موبايل مساعدك قادرة على مسح ورقة البابل شيت ورصد الدرجات بدقة متناهية.
-              </p>
-            </div>
-
-            {/* Feature 2 */}
-            <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-xs space-y-3 hover:shadow-md transition">
-              <div className="w-12 h-12 rounded-2xl bg-amber-50 text-amber-700 flex items-center justify-center font-bold">
-                <Bot className="w-6 h-6" />
-              </div>
-              <h3 className="text-base font-black text-[#03243F]">معلم ذكي لشرح الأخطاء (Gemini AI)</h3>
-              <p className="text-xs text-slate-600 leading-relaxed">
-                كل سؤال يخطئ فيه الطالب، يتولى الذكاء الاصطناعي الحقيقي شرحه له خطوة بخطوة وتوضيح الفخ الذي استدرجه والقاعدة الذهبية للحل.
-              </p>
-            </div>
-
-            {/* Feature 3 */}
-            <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-xs space-y-3 hover:shadow-md transition">
-              <div className="w-12 h-12 rounded-2xl bg-blue-50 text-blue-700 flex items-center justify-center font-bold">
-                <Layers className="w-6 h-6" />
-              </div>
-              <h3 className="text-base font-black text-[#03243F]">توليد 4 نماذج لمنع الغش</h3>
-              <p className="text-xs text-slate-600 leading-relaxed">
-                أنشئ امتحاناً واحداً والمنصة تتكفل بتوليد 4 نماذج (أ، ب، ج، د) مع تبديل ذكي للأسئلة مع الحفاظ على ترابط القطع والمسائل.
-              </p>
-            </div>
-
-            {/* Feature 4 */}
-            <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-xs space-y-3 hover:shadow-md transition">
-              <div className="w-12 h-12 rounded-2xl bg-purple-50 text-purple-700 flex items-center justify-center font-bold">
-                <ShieldAlert className="w-6 h-6" />
-              </div>
-              <h3 className="text-base font-black text-[#03243F]">حماية مشددة ضد الغش أونلاين</h3>
-              <p className="text-xs text-slate-600 leading-relaxed">
-                نظام أمني متطور يرصد مغادرة صفحة الامتحان أو التبديل بين التطبيقات، مع تحذير الطالب ورصد عدد مرات التبديل في تقرير المعلم.
-              </p>
-            </div>
-
-            {/* Feature 5 */}
-            <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-xs space-y-3 hover:shadow-md transition">
-              <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-800 flex items-center justify-center font-bold">
-                <MessageCircle className="w-6 h-6" />
-              </div>
-              <h3 className="text-base font-black text-[#03243F]">تقارير واتساب لولي الأمر</h3>
-              <p className="text-xs text-slate-600 leading-relaxed">
-                رابط إلكتروني رسمي يصل لولي الأمر عبر واتساب مباشرة دون الحاجة لتحميل تطبيق أو تسجيل دخول؛ لمتابعة مستوى ابنه ودرجته وشهادة تقديره.
-              </p>
-            </div>
-
-            {/* Feature 6 */}
-            <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-xs space-y-3 hover:shadow-md transition">
-              <div className="w-12 h-12 rounded-2xl bg-slate-100 text-slate-700 flex items-center justify-center font-bold">
-                <RefreshCw className="w-6 h-6" />
-              </div>
-              <h3 className="text-base font-black text-[#03243F]">تعديل المفتاح بعد الامتحان</h3>
-              <p className="text-xs text-slate-600 leading-relaxed">
-                اكتشفت خطأ في سؤال أو أردت قبول إجابتين؟ عدّل المفتاح والمنصة تعيد تصحيح جميع أوراق ومحاولات الطلاب فوراً وتحديث النتائج تلقائياً.
-              </p>
-            </div>
-
-          </div>
-        </section>
-
-        {/* ========================================================
-            7. البوابات المخصصة (المعلم • الطالب • ولي الأمر)
-        ======================================================== */}
-        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
-          <div className="text-center space-y-2 max-w-2xl mx-auto">
-            <h2 className="text-2xl sm:text-3xl font-black text-[#03243F]">
-              كل طرف له بوابته المصممة خصيصاً لاحتياجه
-            </h2>
-            <p className="text-xs sm:text-sm text-slate-500">اختر دورك للدخول إلى بوابتك الخاصة:</p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            
-            {/* بوابة المعلم */}
-            <div className="bg-white rounded-3xl p-7 border-2 border-slate-200 hover:border-[#03243F] shadow-xs hover:shadow-lg transition space-y-5 flex flex-col justify-between">
-              <div className="space-y-3">
-                <span className="text-3xl">👨‍🏫</span>
-                <h3 className="text-xl font-black text-[#03243F]">بوابة المعلم والسنتر</h3>
-                <p className="text-xs text-slate-600 leading-relaxed">
-                  أنشئ امتحاناتك، راقب نتائج مجموعاتك وسناترك، طابق إجابات البابل شيت، وصدّر كشوف درجات الإكسل الرسمية.
-                </p>
-              </div>
-              <button
-                onClick={() => navigate('/teacher/login')}
-                className="w-full bg-[#03243F] hover:bg-[#063154] text-white py-3 rounded-2xl text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-sm"
-              >
-                <span>دخول لوحة تحكم المعلم</span>
-                <ArrowLeft className="w-3.5 h-3.5" />
-              </button>
-            </div>
-
-            {/* بوابة الطالب */}
-            <div className="bg-white rounded-3xl p-7 border-2 border-emerald-300 shadow-sm hover:shadow-lg transition space-y-5 flex flex-col justify-between relative overflow-hidden">
-              <div className="absolute top-0 right-0 bg-[#02936C] text-white text-[10px] font-bold px-3 py-1 rounded-bl-2xl">
-                بوابة مستقلة
-              </div>
-              <div className="space-y-3">
-                <span className="text-3xl">🎓</span>
-                <h3 className="text-xl font-black text-[#02936C]">بوابة الطالب المستقلة</h3>
-                <p className="text-xs text-slate-600 leading-relaxed">
-                  حساب شخصي واحد يجمع كل امتحاناتك وواجباتك لدى جميع معلميك، مع بنك أخطاء تفاعلي وشرح الذكاء الاصطناعي للمراجعة.
-                </p>
-              </div>
-              <button
-                onClick={() => navigate('/student/login')}
-                className="w-full bg-[#02936C] hover:bg-[#027d5c] text-white py-3 rounded-2xl text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-sm"
-              >
-                <span>دخول بوابة الطالب</span>
-                <ArrowLeft className="w-3.5 h-3.5" />
-              </button>
-            </div>
-
-            {/* بوابة ولي الأمر */}
-            <div className="bg-white rounded-3xl p-7 border-2 border-slate-200 hover:border-slate-400 shadow-xs hover:shadow-lg transition space-y-5 flex flex-col justify-between">
-              <div className="space-y-3">
-                <span className="text-3xl">👨‍👩‍👧</span>
-                <h3 className="text-xl font-black text-slate-800">تقارير أولياء الأمور</h3>
-                <p className="text-xs text-slate-600 leading-relaxed">
-                  بدون كلمة مرور وبدون تسجيل دخول، يفتح ولي الأمر الرابط المستلم عبر واتساب مباشرة لمعرفة درجة ابنه ومستواه التفصيلي.
-                </p>
-              </div>
-              <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl text-center text-[11px] font-bold text-slate-500">
-                يصل تلقائياً على واتساب بعد تصحيح الامتحان
-              </div>
-            </div>
-
-          </div>
-        </section>
-
-        {/* ========================================================
-            8. الدعوة الختامية للبدء (CTA Section)
-        ======================================================== */}
-        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="relative overflow-hidden rounded-[2.5rem] bg-gradient-to-l from-[#03243F] via-[#063154] to-[#02936C] p-8 sm:p-14 text-white text-center shadow-2xl border-4 border-white">
-            <div className="max-w-2xl mx-auto space-y-5 relative z-10">
-              <span className="bg-white/20 backdrop-blur-md px-3.5 py-1.5 rounded-full text-xs font-bold inline-block">
-                🚀 ابدأ مع أكثر من مئات المعلمين في مصر
-              </span>
-              <h2 className="text-2xl sm:text-4xl font-black leading-tight">
-                جاهز لتوفير وقتك وإبهار طلابك وأولياء أمورهم؟
-              </h2>
-              <p className="text-xs sm:text-sm text-slate-200 leading-relaxed max-w-lg mx-auto">
-                أنشئ حسابك الآن وابدأ بامتحان واحد لتجربة سرعة التصحيح ودقة الرصد وقوة الذكاء الاصطناعي بنفسك.
-              </p>
-
-              <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-4">
-                <button
-                  onClick={() => navigate('/teacher/login')}
-                  className="w-full sm:w-auto px-8 py-3.5 rounded-2xl bg-white hover:bg-slate-100 text-[#03243F] text-sm font-black shadow-lg transition hover:scale-105 flex items-center justify-center gap-2"
-                >
-                  <span>سجّل حساب معلم مجاناً</span>
-                  <ArrowLeft className="w-4 h-4 text-[#02936C]" />
-                </button>
-
-                <button
-                  onClick={() => navigate('/student/login')}
-                  className="w-full sm:w-auto px-6 py-3.5 rounded-2xl bg-white/10 hover:bg-white/20 text-white border border-white/20 text-sm font-bold transition flex items-center justify-center gap-2"
-                >
-                  <span>دخول الطلاب السريع</span>
+                <button onClick={() => navigate('/student/login')} className="btn-outline self-start">
+                  ادخل بوابة الطالب
                 </button>
               </div>
-            </div>
 
+              {/* ولي الأمر */}
+              <div className="sheet p-7">
+                <MessageCircle className="w-6 h-6 text-grade" />
+                <h2 className="mt-4 font-display font-bold text-xl">لولي الأمر</h2>
+                <p className="mt-2 text-[15px] leading-[1.85] text-ink-600">
+                  التقرير يوصلك على واتساب بعد التصحيح مباشرة. افتح الرابط وشوف الدرجة والمستوى.
+                </p>
+              </div>
+            </div>
           </div>
         </section>
-
       </main>
 
-      {/* ========================================================
-          9. الفوتر الرسمي (Footer)
-      ======================================================== */}
-      <footer className="bg-white border-t border-slate-200 py-8">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
-          
-          <div className="flex items-center gap-3">
-            <img src="/logo.png" alt="كَنترول" className="h-8 w-auto object-contain" />
-            <span>منصة كَنترول (Kontrol) • نظام الامتحانات والبابل شيت المتطور للسناتر المصرية</span>
-          </div>
-
+      {/* ============ الفوتر ============ */}
+      <footer className="border-t border-rule bg-white">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div className="flex items-center gap-4">
-            <span>© {new Date().getFullYear()} جميع الحقوق محفوظة</span>
+            <Logo size="xs" />
+            <span className="text-sm text-ink-500">منصة الامتحانات والبابل شيت للسناتر المصرية</span>
+          </div>
+          <div className="flex items-center gap-2 text-sm text-ink-500">
+            <span>© {new Date().getFullYear()} كَنترول</span>
             <button
               onClick={() => navigate('/owner-portal')}
-              className="text-slate-300 hover:text-slate-600 p-1.5 rounded-lg transition"
-              title="لوحة الإدارة المركزية"
+              className="btn-icon w-8 h-8 text-ink-300"
+              aria-label="لوحة الإدارة"
+              title="لوحة الإدارة"
             >
               <Lock className="w-3.5 h-3.5" />
             </button>
           </div>
-
         </div>
       </footer>
-
     </div>
   );
 }
