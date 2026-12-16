@@ -1,8 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { BookOpen, Sparkles, ArrowRight, Phone, Lock, Building, User } from 'lucide-react';
 import { authAPI } from '../services/api';
-import Logo from '../components/Logo';
+import AuthLayout, { FormError } from '../components/AuthLayout';
 
 export default function TeacherLoginPage() {
   const navigate = useNavigate();
@@ -30,117 +29,88 @@ export default function TeacherLoginPage() {
       localStorage.setItem('teacher_user', JSON.stringify(res.data.user));
       navigate('/teacher/dashboard');
     } catch (err) {
-      setError(err.response?.data?.error || 'بيانات الدخول غير صحيحة');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleQuickDemo = async () => {
-    setLoading(true);
-    try {
-      const res = await authAPI.teacherLogin({ phone: '01012345678', password: '123456' });
-      localStorage.setItem('teacher_token', res.data.token);
-      localStorage.setItem('teacher_user', JSON.stringify(res.data.user));
-      navigate('/teacher/dashboard');
-    } catch (err) {
-      setError('فشل الدخول التجريبي');
+      setError(err.response?.data?.error || 'رقم الموبايل أو كلمة المرور غير صحيحة. راجعهم وحاول مرة أخرى.');
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4 font-cairo text-right">
-      <div className="max-w-md w-full bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-xl space-y-6">
-        
-        {/* Top Header */}
-        <div className="flex items-center justify-between">
-          <button
-            onClick={() => navigate('/')}
-            className="flex items-center gap-1.5 text-xs font-bold text-slate-400 hover:text-slate-700 transition"
-          >
-            <ArrowRight className="w-4 h-4" />
-            الرئيسية
-          </button>
-          <Logo size="sm" />
-        </div>
+    <AuthLayout
+      title={isRegister ? 'أنشئ حساب معلم' : 'دخول المعلم'}
+      description={isRegister ? 'حساب واحد لإدارة امتحاناتك ومجموعاتك ونتائج طلابك.' : 'ادخل برقم موبايلك للوصول لامتحاناتك ونتائج طلابك.'}
+      aside={{
+        title: 'امتحان السنتر كله، متصحّح قبل ما تروّح.',
+        points: [
+          'مفتاح إجابة في سطر واحد',
+          'تصحيح الأوراق بكاميرا الموبايل',
+          'كشف إكسل وتقارير واتساب لأولياء الأمور',
+        ],
+      }}
+    >
+      <FormError>{error}</FormError>
 
-        <div>
-          <h1 className="text-2xl font-black text-slate-900">
-            {isRegister ? 'إنشاء حساب معلم جديد' : 'تسجيل دخول المعلم'}
-          </h1>
-          <p className="text-xs text-slate-500 mt-1">
-            {isRegister ? 'أنشئ حسابك لإدارة طلابك وامتحاناتك بسهولة' : 'أدخل بياناتك للوصول للوحة الامتحانات والنتائج'}
-          </p>
-        </div>
-
-    
-        {error && (
-          <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-red-700 text-xs">
-            {error}
+      <form onSubmit={handleSubmit} className="space-y-5">
+        {isRegister && (
+          <div>
+            <label htmlFor="t-name" className="field-label">اسم المعلم</label>
+            <input
+              id="t-name"
+              type="text"
+              placeholder="أ. محمد أحمد"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              className="field"
+              autoComplete="name"
+              required
+            />
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          {isRegister && (
-            <div>
-              <label className="block text-sm font-bold text-slate-700 mb-1">اسم المعلم *</label>
-              <input
-                type="text"
-                placeholder="أ. محمد أحمد"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                className="w-full border border-slate-300 rounded-xl p-3 text-base sm:text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none"
-                required
-              />
-            </div>
-          )}
-
-          <div>
-            <label className="block text-sm font-bold text-slate-700 mb-1">رقم الموبايل *</label>
-            <input
-              type="tel"
-              placeholder="010XXXXXXXX"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              className="w-full border border-slate-300 rounded-xl p-3 text-base sm:text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none font-mono"
-              required
-            />
-          </div>
-
-          <div>
-            <label className="block text-sm font-bold text-slate-700 mb-1">كلمة المرور *</label>
-            <input
-              type="password"
-              placeholder="••••••••"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="w-full border border-slate-300 rounded-xl p-3 text-base sm:text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none"
-              required
-            />
-          </div>
-
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full bg-brand-600 hover:bg-brand-700 text-white font-bold py-3.5 rounded-xl text-xs shadow-md shadow-brand-500/20 transition"
-          >
-            {loading ? 'جاري التحميل...' : (isRegister ? 'إنشاء حساب وبدء الاستخدام' : 'دخول لوحة المعلم')}
-          </button>
-        </form>
-
-        <div className="text-center pt-2">
-          <button
-            type="button"
-            onClick={() => setIsRegister(!isRegister)}
-            className="text-xs text-brand-700 hover:underline font-bold"
-          >
-            {isRegister ? 'لديك حساب مسجل بالفعل؟ اضغط هنا للدخول' : 'ليس لديك حساب؟ سجل كمعلم جديد الآن'}
-          </button>
+        <div>
+          <label htmlFor="t-phone" className="field-label">رقم الموبايل</label>
+          <input
+            id="t-phone"
+            type="tel"
+            inputMode="tel"
+            placeholder="010XXXXXXXX"
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+            className="field font-mono text-left"
+            dir="ltr"
+            autoComplete="tel"
+            required
+          />
         </div>
 
-      </div>
-    </div>
+        <div>
+          <label htmlFor="t-pass" className="field-label">كلمة المرور</label>
+          <input
+            id="t-pass"
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            className="field"
+            autoComplete={isRegister ? 'new-password' : 'current-password'}
+            required
+          />
+        </div>
+
+        <button type="submit" disabled={loading} className="btn-ink btn-lg w-full">
+          {loading ? 'جارٍ التحقق…' : isRegister ? 'أنشئ الحساب' : 'ادخل لوحة المعلم'}
+        </button>
+      </form>
+
+      <p className="mt-6 text-sm text-ink-600 text-center">
+        {isRegister ? 'عندك حساب؟' : 'أول مرة تستخدم كَنترول؟'}{' '}
+        <button
+          type="button"
+          onClick={() => { setIsRegister(!isRegister); setError(''); }}
+          className="font-semibold text-grade-700 hover:underline underline-offset-4"
+        >
+          {isRegister ? 'سجّل الدخول' : 'أنشئ حساب معلم'}
+        </button>
+      </p>
+    </AuthLayout>
   );
 }

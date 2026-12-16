@@ -26,6 +26,17 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  // حالة الامتحان النشط — كانت مستخدمة دون تعريف، ما كان يكسر صفحة الامتحان بالكامل (ReferenceError)
+  const [examData, setExamData] = useState(null);
+  const [attemptId, setAttemptId] = useState(null);
+  const [answers, setAnswers] = useState({});
+  const [timeLeft, setTimeLeft] = useState(0);
+  const [tabSwitchCount, setTabSwitchCount] = useState(0);
+  const [cheatAlert, setCheatAlert] = useState(false);
+  const [result, setResult] = useState(null);
+  const timerRef = useRef(null);
+  const tabSwitchCountRef = useRef(0);
+  const submitAnswersRef = useRef(null);
   const [mobileTab, setMobileTab] = useState('answers'); // 'paper' | 'answers' для мобильных экранов
   const [essayImages, setEssayImages] = useState({});
   const [uploadingImageQId, setUploadingImageQId] = useState(null);
@@ -107,14 +118,16 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
         return; // حظر تكرار الإنذار في أقل من ثانيتين
       }
       lastCheatTriggerRef.current = now;
-      const nextCount = tabSwitchCount + 1;
+      // عدّاد في ref حتى لا يظل ثابتاً على قيمة أول render داخل هذا الـ effect
+      const nextCount = tabSwitchCountRef.current + 1;
+      tabSwitchCountRef.current = nextCount;
       setTabSwitchCount(nextCount);
       setCheatAlert(true);
       try {
         const res = await examsAPI.logCheatEvent(attemptId, reason);
         if (res?.data?.shouldAutoSubmit || nextCount >= 3) {
           alert('⚠️ إنذار أمني حاسم: لقد تجاوزت الحد الأقصى المسموح لمغادرة شاشة الامتحان (3 مرات). سيتم قفل الامتحان وتسليم إجاباتك الحالية تلقائياً لحفظ النزاهة الأكاديمية.');
-          handleSubmitExam();
+          submitAnswersRef.current?.();
         }
       } catch (err) {}
     };
@@ -219,7 +232,8 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
   // تسليم تلقائي عند نفاد الوقت
   const handleAutoSubmit = () => {
     alert('⏱️ انتهى وقت الامتحان! سيتم تسليم إجاباتك تلقائياً الآن.');
-    submitAnswers();
+    // أحدث نسخة من دالة التسليم حتى لا تُرسل إجابات قديمة من closure المؤقت
+    submitAnswersRef.current?.();
   };
 
   // تسليم الامتحان يدوياً
@@ -257,6 +271,8 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
     }
   };
 
+  submitAnswersRef.current = submitAnswers;
+
   // تنسيق وقت المؤقت
   const formatTime = (seconds) => {
     const mins = Math.floor(seconds / 60);
@@ -272,80 +288,76 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
 
       {/* ==================== 1. شاشة إدخال الكود ==================== */}
       {stage === 'join' && (
-        <div className="max-w-md mx-auto bg-white rounded-[2rem] p-8 border border-slate-200/90 shadow-xl">
-          <div className="flex justify-center mb-5">
-            <Logo size="md" />
+        <div className="max-w-md mx-auto pt-6 sm:pt-12">
+          <div className="mb-8">
+            <Logo size="sm" />
           </div>
 
-          <h1 className="text-xl font-black text-center text-[#03243F] mb-1">
-            دخول اختبار أو واجب إلكتروني
-          </h1>
-          <p className="text-xs text-center text-slate-500 font-bold mb-4">
-            أدخل كود الامتحان المُستلم من المعلم أو السنتر لبدء الحل
-          </p>
+          <h1 className="font-display font-bold text-[28px] leading-tight text-ink">ادخل الامتحان</h1>
+          <p className="mt-2 text-[15px] text-ink-600">اكتب الكود اللي وصلك من مدرسك أو السنتر.</p>
 
           {studentName && (
-            <div className="mb-4 p-2.5 bg-emerald-50 border border-emerald-200 rounded-xl flex items-center justify-between text-xs font-bold text-emerald-900 shadow-2xs">
-              <div className="flex items-center gap-1.5">
-                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                <span>حساب الطالب: <strong>{studentName}</strong></span>
-              </div>
-              <span className="text-[10px] font-black bg-emerald-200/80 text-emerald-800 px-2 py-0.5 rounded-full">
-                مرتبط بالداشبورد ✓
-              </span>
-            </div>
+            <p className="mt-5 chip-grade">
+              <CheckCircle2 className="w-3.5 h-3.5" />
+              داخل بحساب {studentName}
+            </p>
           )}
 
           {error && (
-            <div className="p-3.5 bg-red-50 border border-red-200 rounded-2xl text-red-700 text-xs font-bold mb-4 flex items-center gap-2">
-              <AlertTriangle className="w-4 h-4 shrink-0" />
+            <div role="alert" className="mt-5 px-4 py-3 rounded-xl bg-pen-100 text-pen text-sm flex items-start gap-2">
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
               <span>{error}</span>
             </div>
           )}
 
-          <form onSubmit={handleJoin} className="space-y-4">
+          <form onSubmit={handleJoin} className="mt-8 space-y-5">
             <div>
-              <label className="block text-xs font-black text-slate-700 mb-1.5">كود الامتحان *</label>
+              <label htmlFor="join-code" className="field-label">كود الامتحان</label>
               <input
+                id="join-code"
                 type="text"
-                placeholder="مثال: ABC123"
+                placeholder="ABC123"
                 value={code}
                 onChange={(e) => setCode(e.target.value)}
-                className="w-full border border-slate-200 rounded-xl p-3 text-center text-lg font-mono font-black tracking-widest uppercase focus:border-[#02936C] focus:ring-2 focus:ring-[#02936C]/20 focus:outline-none"
+                className="field h-14 text-center text-xl font-mono font-semibold tracking-[0.25em] uppercase"
+                dir="ltr"
+                autoComplete="off"
                 required
               />
             </div>
 
             <div>
-              <label className="block text-xs font-black text-slate-700 mb-1.5">اسم الطالب ثلاثي *</label>
+              <label htmlFor="join-name" className="field-label">اسمك ثلاثي</label>
               <input
+                id="join-name"
                 type="text"
-                placeholder="اكتب اسمك بالكامل"
                 value={studentName}
                 onChange={(e) => setStudentName(e.target.value)}
-                className="w-full border border-slate-200 rounded-xl p-3 text-xs font-bold focus:border-[#02936C] focus:ring-2 focus:ring-[#02936C]/20 focus:outline-none"
+                className="field"
+                autoComplete="name"
                 required
               />
             </div>
 
             <div>
-              <label className="block text-xs font-black text-slate-700 mb-1.5">رقم هاتف ولي الأمر (واتساب)</label>
+              <label htmlFor="join-parent" className="field-label">
+                موبايل ولي الأمر <span className="font-normal text-ink-500">(اختياري)</span>
+              </label>
               <input
+                id="join-parent"
                 type="tel"
+                inputMode="tel"
                 placeholder="010XXXXXXXX"
                 value={parentPhone}
                 onChange={(e) => setParentPhone(e.target.value)}
-                className="w-full border border-slate-200 rounded-xl p-3 text-xs font-bold focus:border-[#02936C] focus:ring-2 focus:ring-[#02936C]/20 focus:outline-none text-left font-mono"
+                className="field font-mono text-left"
+                dir="ltr"
               />
-              <span className="text-[10px] text-slate-400 font-bold mt-1 block">لإرسال شهادة النتيجة وتقرير الأداء لولي الأمر مباشرة.</span>
+              <span className="field-hint">علشان تقرير النتيجة يوصل لولي الأمر على واتساب.</span>
             </div>
 
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full bg-[#02936C] hover:bg-[#027d5c] disabled:opacity-50 text-white font-black py-3.5 rounded-xl shadow-lg shadow-[#02936C]/20 transition flex items-center justify-center gap-2 hover:scale-[1.01] active:scale-[0.99]"
-            >
-              {loading ? 'جاري التحقق...' : 'بدء الامتحان الآن 🚀'}
+            <button type="submit" disabled={loading} className="btn-ink btn-lg w-full">
+              {loading ? 'جارٍ التحقق…' : 'ابدأ الامتحان'}
             </button>
           </form>
         </div>
@@ -359,55 +371,67 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
         >
           
           {/* Header Bar */}
-          <div className="bg-white p-4 sm:p-5 rounded-3xl border border-slate-200 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4 sticky top-4 z-20">
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-base font-extrabold text-slate-900">{examData.title}</h2>
-                {tabSwitchCount > 0 && (
-                  <span className="text-[10px] font-bold text-red-700 bg-red-50 border border-red-200 px-2 py-0.5 rounded-full flex items-center gap-1">
-                    <ShieldAlert className="w-3 h-3 text-red-600" />
-                    رُصدت مغادرة: {tabSwitchCount} مرات
-                  </span>
-                )}
+          <div className="sheet shadow-xs sticky top-3 z-20 overflow-hidden">
+            <div className="px-4 sm:px-5 py-3 flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 min-w-0">
+                  <h2 className="font-display font-semibold text-[15px] sm:text-base text-ink truncate">{examData.title}</h2>
+                  {tabSwitchCount > 0 && (
+                    <span className="chip-pen shrink-0">
+                      <ShieldAlert className="w-3 h-3" />
+                      مغادرة {tabSwitchCount}
+                    </span>
+                  )}
+                </div>
+                <p className="text-xs text-ink-500 mt-0.5 truncate">
+                  {studentName} · حلّيت {answeredCount} من {totalQuestions}
+                </p>
               </div>
-              <p className="text-xs text-slate-500 mt-0.5">
-                الطالب: <span className="font-bold text-slate-700">{studentName}</span> • تم حل {answeredCount} من {totalQuestions}
-              </p>
+
+              <div className="flex items-center gap-2 shrink-0">
+                <div
+                  className={`h-10 px-3 rounded-xl inline-flex items-center gap-2 font-display font-semibold text-base tabular ${
+                    timeLeft < 300 ? 'bg-pen-100 text-pen' : 'bg-paper text-ink'
+                  }`}
+                  role="timer"
+                  aria-label="الوقت المتبقي"
+                  dir="ltr"
+                >
+                  <Clock className="w-4 h-4" />
+                  {formatTime(timeLeft)}
+                </div>
+
+                <button
+                  onClick={() => {
+                    if (confirm('هل تريد تسليم إجاباتك وإنهاء الامتحان؟')) {
+                      submitAnswers();
+                    }
+                  }}
+                  disabled={loading}
+                  className="btn-primary"
+                >
+                  <Send className="w-4 h-4" />
+                  <span className="hidden sm:inline">سلّم الامتحان</span>
+                  <span className="sm:hidden">سلّم</span>
+                </button>
+              </div>
             </div>
-
-            {/* Countdown Timer */}
-            <div className="flex items-center gap-4">
-              <div className={`flex items-center gap-2 px-4 py-2 rounded-2xl font-mono text-base font-bold shadow-xs ${
-                timeLeft < 300
-                  ? 'bg-red-50 text-red-600 border border-red-200 animate-pulse'
-                  : 'bg-slate-100 text-slate-800 border border-slate-200'
-              }`}>
-                <Clock className="w-4 h-4" />
-                <span>{formatTime(timeLeft)}</span>
-              </div>
-
-              <button
-                onClick={() => {
-                  if (confirm('هل أنت متأكد من تسليم الإجابات وإنهاء الامتحان؟')) {
-                    submitAnswers();
-                  }
-                }}
-                disabled={loading}
-                className="bg-[#02936C] hover:bg-[#027d5c] text-white px-5 py-2.5 rounded-xl text-xs font-black shadow-md shadow-[#02936C]/20 transition flex items-center gap-1.5"
-              >
-                <Send className="w-3.5 h-3.5" />
-                <span>تسليم الامتحان</span>
-              </button>
+            {/* شريط التقدم */}
+            <div className="h-1 bg-ink-100" aria-hidden="true">
+              <div
+                className="h-full bg-grade transition-all duration-300"
+                style={{ width: `${totalQuestions ? (answeredCount / totalQuestions) * 100 : 0}%` }}
+              />
             </div>
           </div>
 
           {/* تنبيه مكافحة الغش الصارم (ظاهر بالكامل كـ Modal أعلى كل عناصر الشاشة بـ z-50) */}
           {cheatAlert && (
-            <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 backdrop-blur-xs p-4">
-              <div className="bg-red-600 text-white rounded-3xl p-6 max-w-md w-full shadow-2xl border-2 border-red-400 space-y-4 text-right animate-in fade-in zoom-in-95 duration-150">
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/70 backdrop-blur-xs p-4">
+              <div className="bg-pen text-white rounded-sheet p-6 max-w-md w-full shadow-lift border-2 border-red-400 space-y-4 text-right animate-in fade-in zoom-in-95 duration-150">
                 
                 <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 rounded-2xl bg-white/20 flex items-center justify-center shrink-0 shadow-inner">
+                  <div className="w-12 h-12 rounded-xl bg-white/20 flex items-center justify-center shrink-0 shadow-inner">
                     <ShieldAlert className="w-7 h-7 text-white" />
                   </div>
                   <div>
@@ -418,11 +442,11 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
                   </div>
                 </div>
 
-                <div className="bg-black/25 p-4 rounded-2xl text-xs space-y-1.5 border border-white/10">
+                <div className="bg-black/25 p-4 rounded-xl text-xs space-y-1.5 border border-white/10">
                   <p className="font-black text-amber-200 text-xs flex items-center gap-1.5">
                     ⚠️ تم تسجيل هذه الحركة ({tabSwitchCount} مرات حتى الآن):
                   </p>
-                  <p className="text-red-100 text-[11px] leading-relaxed">
+                  <p className="text-red-100 text-xs leading-relaxed">
                     يتم تسجيل عدد مرات مغادرة الشاشة وإرسالها فوراً لتقرير كشف الغش للمدرس، وستصل لولي الأمر عبر رسالة واتساب مع شهادة النتيجة.
                   </p>
                 </div>
@@ -430,7 +454,7 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
                 <button
                   type="button"
                   onClick={() => setCheatAlert(false)}
-                  className="w-full py-3 bg-white hover:bg-red-50 active:bg-red-100 text-red-700 font-black rounded-2xl text-sm transition shadow-lg flex items-center justify-center gap-2"
+                  className="w-full py-3 bg-white hover:bg-pen-100 active:bg-pen-100 text-pen font-black rounded-xl text-sm transition shadow-xs flex items-center justify-center gap-2"
                 >
                   <span>فهمت، العودة للحل والتركيز الآن</span>
                 </button>
@@ -438,54 +462,52 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
             </div>
           )}
 
-          {/* شريط التبديل السريع للموبايل بين ورقة الأسئلة والإجابة */}
-          <div className="lg:hidden flex items-center gap-2 bg-slate-100 p-1.5 rounded-2xl border border-slate-200 shadow-2xs">
-            <button
-              type="button"
-              onClick={() => setMobileTab('paper')}
-              className={`flex-1 py-2 px-3 rounded-xl text-xs font-black transition flex items-center justify-center gap-1.5 ${
-                mobileTab === 'paper' ? 'bg-[#03243F] text-white shadow-xs' : 'text-slate-600 hover:bg-slate-200/50'
-              }`}
-            >
-              <FileText className="w-3.5 h-3.5 text-[#02936C]" />
-              <span>ورقة الأسئلة {examData.pdfUrl ? '📄' : '📝'}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setMobileTab('answers')}
-              className={`flex-1 py-2 px-3 rounded-xl text-xs font-black transition flex items-center justify-center gap-1.5 ${
-                mobileTab === 'answers' ? 'bg-[#02936C] text-white shadow-xs' : 'text-slate-600 hover:bg-slate-200/50'
-              }`}
-            >
-              <CheckCircle2 className="w-3.5 h-3.5" />
-              <span>ورقة الإجابة ({answeredCount}/{totalQuestions})</span>
-            </button>
+          {/* التبديل بين ورقة الأسئلة وورقة الإجابة (موبايل) */}
+          <div role="tablist" aria-label="عرض الامتحان" className="lg:hidden flex p-1 bg-white border border-rule rounded-xl">
+            {[
+              { id: 'paper', label: 'ورقة الأسئلة', icon: FileText },
+              { id: 'answers', label: `ورقة الإجابة ${answeredCount}/${totalQuestions}`, icon: CheckCircle2 },
+            ].map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                aria-selected={mobileTab === t.id}
+                onClick={() => setMobileTab(t.id)}
+                className={`flex-1 h-9 rounded-lg text-[13px] font-semibold transition-colors inline-flex items-center justify-center gap-1.5 tabular ${
+                  mobileTab === t.id ? 'bg-ink text-white' : 'text-ink-600'
+                }`}
+              >
+                <t.icon className="w-4 h-4" />
+                {t.label}
+              </button>
+            ))}
           </div>
 
           {/* Dual / Split View: ورقة الأسئلة + البابل شيت */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-start">
             
             {/* الجانب الأيمن: عارض ورقة الأسئلة (PDF أو صور) */}
-            <div className={`lg:col-span-7 bg-white rounded-2xl sm:rounded-3xl border border-slate-200 p-3.5 sm:p-4 shadow-xs min-h-[55vh] sm:min-h-[500px] flex-col ${
+            <div className={`lg:col-span-7 bg-white rounded-xl sm:rounded-sheet border border-rule p-3.5 sm:p-4 shadow-xs min-h-[55vh] sm:min-h-[500px] flex-col ${
               mobileTab === 'answers' ? 'hidden lg:flex' : 'flex'
             }`}>
-              <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-3">
-                <span className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+              <div className="flex items-center justify-between pb-3 border-b border-rule mb-3">
+                <span className="text-xs font-bold text-ink-700 flex items-center gap-1.5">
                   <FileText className="w-4 h-4 text-brand-600" />
                   ورقة الأسئلة
                 </span>
-                <span className="text-[11px] text-slate-400">اقرأ السؤال وظلل الحرف المقابل في ورقة الإجابة</span>
+                <span className="text-xs text-ink-500">اقرأ السؤال وظلل الحرف المقابل في ورقة الإجابة</span>
               </div>
 
               {examData.pdfUrl ? (
-                <div className="flex-1 w-full bg-slate-100 rounded-2xl overflow-hidden min-h-[55vh] sm:min-h-[500px] relative select-none">
+                <div className="flex-1 w-full bg-ink-100 rounded-xl overflow-hidden min-h-[55vh] sm:min-h-[500px] relative select-none">
                   {/* علامة مائية ديناميكية مكررة باسم ورقم الطالب لمنع تصوير الشاشة وتسريب مذكرات المعلم */}
                   <div className="absolute inset-0 z-20 pointer-events-none overflow-hidden flex flex-wrap items-center justify-around gap-12 p-6 select-none opacity-20">
                     {Array.from({ length: 9 }).map((_, idx) => (
-                      <div key={idx} className="rotate-[-25deg] text-center font-bold font-mono text-slate-800 text-xs sm:text-sm whitespace-nowrap">
+                      <div key={idx} className="rotate-[-25deg] text-center font-bold font-mono text-ink text-xs sm:text-sm whitespace-nowrap">
                         <p>{studentName || 'طالب كَنترول'}</p>
-                        <p className="text-[10px] tracking-wider">{parentPhone || 'حماية كَنترول'}</p>
-                        <p className="text-[9px] text-slate-500">{new Date().toLocaleDateString('ar-EG')}</p>
+                        <p className="text-[12px] tracking-wider">{parentPhone || 'حماية كَنترول'}</p>
+                        <p className="text-[12px] text-ink-500">{new Date().toLocaleDateString('ar-EG')}</p>
                       </div>
                     ))}
                   </div>
@@ -501,16 +523,16 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
                   {/* علامة مائية احتياطية */}
                   <div className="absolute inset-0 pointer-events-none overflow-hidden flex flex-wrap items-center justify-around gap-12 p-6 opacity-10">
                     {Array.from({ length: 6 }).map((_, idx) => (
-                      <div key={idx} className="rotate-[-25deg] text-center font-bold font-mono text-slate-700 text-xs">
+                      <div key={idx} className="rotate-[-25deg] text-center font-bold font-mono text-ink-700 text-xs">
                         <p>{studentName}</p>
-                        <p className="text-[10px]">{parentPhone}</p>
+                        <p className="text-[12px]">{parentPhone}</p>
                       </div>
                     ))}
                   </div>
 
-                  <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 mb-2">
-                    <p className="text-xs font-bold text-slate-700">📝 كشف نصوص أسئلة الاختبار:</p>
-                    <p className="text-[11px] text-slate-400">اقرأ السؤال وأجب عليه في ورقة الإجابة المقابلة على اليسار</p>
+                  <div className="bg-paper border border-rule rounded-xl p-4 mb-2">
+                    <p className="text-xs font-bold text-ink-700">📝 كشف نصوص أسئلة الاختبار:</p>
+                    <p className="text-xs text-ink-500">اقرأ السؤال وأجب عليه في ورقة الإجابة المقابلة على اليسار</p>
                   </div>
 
                   {examData.questions && examData.questions.length > 0 ? (
@@ -530,15 +552,15 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
                       } catch (e) {}
 
                       return (
-                        <div key={q.id} className="p-4 bg-slate-50/70 border border-slate-200 rounded-2xl text-right space-y-2.5">
+                        <div key={q.id} className="p-4 bg-paper/70 border border-rule rounded-xl text-right space-y-2.5">
                           <div className="flex items-center justify-between">
                             <div className="flex items-center gap-2">
-                              <span className="w-6 h-6 rounded-lg bg-[#03243F] text-white text-xs font-black inline-flex items-center justify-center">
+                              <span className="w-6 h-6 rounded-lg bg-ink text-white text-xs font-black inline-flex items-center justify-center">
                                 #{q.questionIndex}
                               </span>
-                              <span className={`text-[10px] font-black px-2 py-0.5 rounded-full ${
+                              <span className={`text-[12px] font-black px-2 py-0.5 rounded-full ${
                                 qType === 'MCQ'
-                                  ? 'bg-emerald-100 text-[#02936C]'
+                                  ? 'bg-grade-100 text-grade'
                                   : qType === 'FILL_BLANK'
                                   ? 'bg-blue-100 text-blue-700'
                                   : 'bg-purple-100 text-purple-700'
@@ -546,18 +568,18 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
                                 {qType === 'MCQ' ? 'اختياري' : qType === 'FILL_BLANK' ? 'أكمل الفراغ' : 'مسألة خطوات / مقالي'}
                               </span>
                             </div>
-                            <span className="text-[10px] font-bold text-slate-400 bg-white px-2 py-0.5 rounded-lg border border-slate-200">
+                            <span className="text-[12px] font-bold text-ink-500 bg-white px-2 py-0.5 rounded-lg border border-rule">
                               {q.degree || 1} درجة
                             </span>
                           </div>
 
-                          <p className="text-xs font-black text-slate-900 leading-relaxed">
+                          <p className="text-xs font-black text-ink leading-relaxed">
                             {questionTitle}
                           </p>
 
                           {/* عرض الرسم البياني أو الشكل الهندسي للسؤال إن وجد */}
                           {diagramImg && (
-                            <div className="my-2 p-2 bg-white rounded-xl border border-slate-200/90 inline-block max-w-sm shadow-2xs">
+                            <div className="my-2 p-2 bg-white rounded-xl border border-rule inline-block max-w-sm shadow-2xs">
                               <img
                                 src={
                                   diagramImg.startsWith('http') || diagramImg.startsWith('data:')
@@ -565,24 +587,24 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
                                     : `${BACKEND_URL}${diagramImg}`
                                 }
                                 alt={`شكل توضيحي للسؤال ${q.questionIndex}`}
-                                className="max-h-56 w-auto rounded-lg object-contain mx-auto border border-slate-100"
+                                className="max-h-56 w-auto rounded-lg object-contain mx-auto border border-rule"
                               />
-                              <span className="text-[10px] text-slate-500 font-bold block mt-1 text-center">
+                              <span className="text-[12px] text-ink-500 font-bold block mt-1 text-center">
                                 📐 الشكل التوضيحي للسؤال
                               </span>
                             </div>
                           )}
 
                           {qType === 'MCQ' && (
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-slate-700">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-ink-700">
                               {['أ', 'ب', 'ج', 'د'].map((letter) => {
                                 const optionText = customOptions ? (customOptions[letter] || '') : '';
                                 return (
-                                  <div key={letter} className="p-2.5 bg-white rounded-xl border border-slate-200 flex items-center gap-2">
-                                    <span className="w-6 h-6 rounded-lg bg-emerald-50 text-[#02936C] font-black inline-flex items-center justify-center shrink-0">
+                                  <div key={letter} className="p-2.5 bg-white rounded-xl border border-rule flex items-center gap-2">
+                                    <span className="w-6 h-6 rounded-lg bg-grade-50 text-grade font-black inline-flex items-center justify-center shrink-0">
                                       {letter}
                                     </span>
-                                    <span className="font-bold text-slate-800">
+                                    <span className="font-bold text-ink">
                                       {optionText || `الخيار (${letter})`}
                                     </span>
                                   </div>
@@ -592,13 +614,13 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
                           )}
 
                           {qType === 'FILL_BLANK' && (
-                            <p className="text-[11px] text-blue-700 font-bold bg-blue-50/60 p-2.5 rounded-xl border border-blue-200">
+                            <p className="text-xs text-blue-700 font-bold bg-blue-50/60 p-2.5 rounded-xl border border-blue-200">
                               💡 اكتب الكلمة أو الرقم المطلوب في ورقة الإجابة على اليسار.
                             </p>
                           )}
 
                           {qType === 'ESSAY' && (
-                            <p className="text-[11px] text-purple-800 font-bold bg-purple-50/60 p-2.5 rounded-xl border border-purple-200">
+                            <p className="text-xs text-purple-800 font-bold bg-purple-50/60 p-2.5 rounded-xl border border-purple-200">
                               💡 اكتب خطوات الحل الرياضي والقوانين المستخدمة بالتفصيل في ورقة الإجابة المقابلة.
                             </p>
                           )}
@@ -606,9 +628,9 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
                       );
                     })
                   ) : (
-                    <div className="p-8 text-center text-slate-400">
-                      <FileText className="w-12 h-12 text-slate-300 mx-auto mb-2" />
-                      <p className="text-sm font-bold text-slate-600">ورقة الأسئلة وزعت ورقياً في السنتر</p>
+                    <div className="p-8 text-center text-ink-500">
+                      <FileText className="w-12 h-12 text-ink-300 mx-auto mb-2" />
+                      <p className="text-sm font-bold text-ink-600">ورقة الأسئلة وزعت ورقياً في السنتر</p>
                       <p className="text-xs">أجب على ورقة الإجابة على اليسار.</p>
                     </div>
                   )}
@@ -617,14 +639,12 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
             </div>
 
             {/* الجانب الأيسر: شريط ورقة الإجابة التفاعلية (Bubble Sheet) */}
-            <div className={`lg:col-span-5 bg-white rounded-2xl sm:rounded-3xl border border-slate-200 p-4 sm:p-5 shadow-xs ${
+            <div className={`lg:col-span-5 bg-white rounded-xl sm:rounded-sheet border border-rule p-4 sm:p-5 shadow-xs ${
               mobileTab === 'paper' ? 'hidden lg:block' : 'block'
             }`}>
-              <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
-                <span className="text-sm font-black text-[#03243F]">ورقة الإجابة (البابل شيت)</span>
-                <span className="text-xs bg-emerald-50 text-[#02936C] font-black px-2.5 py-1 rounded-xl border border-emerald-200">
-                  {answeredCount} / {totalQuestions} سؤال
-                </span>
+              <div className="flex items-center justify-between pb-3 border-b border-rule mb-4">
+                <span className="font-display font-semibold text-[15px] text-ink">ورقة الإجابة</span>
+                <span className="chip-ink tabular">{answeredCount} من {totalQuestions}</span>
               </div>
 
               {/* شبكة الأسئلة والإجابات */}
@@ -643,33 +663,25 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
                   return (
                     <div
                       key={q.id}
-                      className={`p-3.5 rounded-2xl border transition-all space-y-2 ${
-                        currentSelected
-                          ? 'bg-emerald-50/40 border-[#02936C]'
-                          : 'bg-white border-slate-200 hover:border-slate-300'
+                      className={`p-3.5 rounded-xl border transition-colors space-y-2.5 ${
+                        currentSelected ? 'border-ink-300 bg-white' : 'bg-white border-rule'
                       }`}
                     >
-                      <div className="flex items-center justify-between pb-1.5 border-b border-slate-100">
-                        <div className="flex items-center gap-1.5">
-                          <span className="w-7 h-7 rounded-xl bg-[#03243F] text-white text-xs font-black flex items-center justify-center">
-                            #{q.questionIndex}
-                          </span>
-                          <span className={`text-[10px] font-black px-2 py-0.5 rounded-full ${
-                            qType === 'MCQ'
-                              ? 'bg-emerald-100 text-[#02936C]'
-                              : qType === 'FILL_BLANK'
-                              ? 'bg-blue-100 text-blue-700'
-                              : 'bg-purple-100 text-purple-700'
-                          }`}>
-                            {qType === 'MCQ' ? 'اختياري' : qType === 'FILL_BLANK' ? 'أكمل' : 'مسألة خطوات / مقالي'}
-                          </span>
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <span className="font-display font-semibold text-sm text-ink tabular">سؤال {q.questionIndex}</span>
+                          {qType !== 'MCQ' && (
+                            <span className={qType === 'FILL_BLANK' ? 'chip-ink' : 'chip-violet'}>
+                              {qType === 'FILL_BLANK' ? 'أكمل' : 'مقالي / خطوات'}
+                            </span>
+                          )}
                         </div>
-                        <span className="text-[11px] font-bold text-slate-400">({q.degree} د)</span>
+                        <span className="text-xs text-ink-500 tabular">{q.degree} درجة</span>
                       </div>
 
                       {/* 1. سؤال الاختيار من متعدد */}
                       {qType === 'MCQ' && (
-                        <div className="flex items-center justify-center gap-2 pt-1">
+                        <div className="flex items-center justify-center gap-3">
                           {['أ', 'ب', 'ج', 'د'].map((opt) => {
                             const isPicked = currentSelected === opt;
                             return (
@@ -677,10 +689,12 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
                                 key={opt}
                                 type="button"
                                 onClick={() => handleSelectAnswer(q.id, opt)}
-                                className={`w-9 h-9 rounded-full text-xs font-black transition-all flex items-center justify-center ${
+                                aria-pressed={isPicked}
+                                aria-label={`السؤال ${q.questionIndex}: اختيار ${opt}`}
+                                className={`bubble w-10 h-10 text-sm transition-colors ${
                                   isPicked
-                                    ? 'bg-[#02936C] text-white shadow-md shadow-[#02936C]/30 scale-105'
-                                    : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+                                    ? 'bubble-filled animate-bubble-fill'
+                                    : 'bg-white hover:border-ink hover:text-ink'
                                 }`}
                               >
                                 {opt}
@@ -698,7 +712,7 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
                             value={currentSelected}
                             onChange={(e) => handleSelectAnswer(q.id, e.target.value)}
                             placeholder="اكتب إجابتك هنا..."
-                            className="w-full bg-white border border-slate-300 focus:border-blue-600 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:outline-none"
+                            className="w-full bg-white border border-rule-strong focus:border-blue-600 rounded-xl px-3 py-2 text-xs font-bold text-ink focus:outline-none"
                           />
                         </div>
                       )}
@@ -711,31 +725,31 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
                             value={currentSelected}
                             onChange={(e) => handleSelectAnswer(q.id, e.target.value)}
                             placeholder="اكتب خطوات الحل بالتفصيل، القوانين المستخدمة، والناتج النهائي..."
-                            className="w-full bg-white border border-purple-200 focus:border-purple-600 rounded-xl p-2.5 text-xs font-bold text-slate-800 focus:outline-none leading-relaxed"
+                            className="w-full bg-white border border-purple-200 focus:border-purple-600 rounded-xl p-2.5 text-xs font-bold text-ink focus:outline-none leading-relaxed"
                           />
 
                           {/* تصوير ورفع ورقة الحل باليد */}
                           <div className="space-y-2">
                             {essayImages[q.id] ? (
-                              <div className="p-2.5 bg-emerald-50/70 border border-emerald-200 rounded-xl flex items-center justify-between gap-3">
+                              <div className="p-2.5 bg-grade-50/70 border border-grade-200 rounded-xl flex items-center justify-between gap-3">
                                 <div className="flex items-center gap-2.5 overflow-hidden">
                                   <img 
                                     src={`${BACKEND_URL}${essayImages[q.id]}`} 
                                     alt="ورقة الحل" 
-                                    className="w-12 h-12 rounded-lg object-cover border border-emerald-300 shadow-2xs shrink-0" 
+                                    className="w-12 h-12 rounded-lg object-cover border border-grade-200 shadow-2xs shrink-0" 
                                   />
                                   <div className="truncate">
-                                    <span className="text-[11px] font-bold text-emerald-800 block flex items-center gap-1">
-                                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                                    <span className="text-xs font-bold text-grade-700 block flex items-center gap-1">
+                                      <CheckCircle2 className="w-3.5 h-3.5 text-grade-700 shrink-0" />
                                       <span>تم رفع صورة ورقة الحل باليد ✓</span>
                                     </span>
-                                    <span className="text-[9px] text-slate-500 font-medium">جاهزة لمراجعة وتدقيق المعلم والذكاء الاصطناعي</span>
+                                    <span className="text-[12px] text-ink-500 font-medium">جاهزة لمراجعة وتدقيق المعلم والذكاء الاصطناعي</span>
                                   </div>
                                 </div>
                                 <button
                                   type="button"
                                   onClick={() => handleRemoveEssayImage(q.id)}
-                                  className="text-[10px] text-red-600 hover:text-red-700 bg-red-50 hover:bg-red-100 border border-red-200 px-2 py-1 rounded-lg font-bold flex items-center gap-1 shrink-0 transition"
+                                  className="text-[12px] text-pen hover:text-pen bg-pen-100 hover:bg-pen-100 border border-pen/30 px-2 py-1 rounded-lg font-bold flex items-center gap-1 shrink-0 transition"
                                 >
                                   <Trash2 className="w-3 h-3" />
                                   <span>حذف</span>
@@ -743,7 +757,7 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
                               </div>
                             ) : (
                               <div className="flex items-center justify-between">
-                                <label className="text-[10px] font-bold text-purple-700 bg-purple-50 hover:bg-purple-100 border border-purple-200 px-3 py-1.5 rounded-lg cursor-pointer flex items-center gap-1.5 transition">
+                                <label className="text-[12px] font-bold text-purple-700 bg-purple-50 hover:bg-purple-100 border border-purple-200 px-3 py-1.5 rounded-lg cursor-pointer flex items-center gap-1.5 transition">
                                   {uploadingImageQId === q.id ? (
                                     <>
                                       <Loader2 className="w-3.5 h-3.5 animate-spin text-purple-600" />
@@ -767,7 +781,7 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
                                     }}
                                   />
                                 </label>
-                                <span className="text-[9px] text-slate-400 font-medium">
+                                <span className="text-[12px] text-ink-500 font-medium">
                                   يدعم تصوير الخط اليدوي والمسائل
                                 </span>
                               </div>
@@ -782,7 +796,7 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
               </div>
 
               {/* زر التسليم في أسفل القائمة */}
-              <div className="mt-5 pt-4 border-t border-slate-100">
+              <div className="mt-5 pt-4 border-t border-rule">
                 <button
                   onClick={() => {
                     if (confirm('هل أنت متأكد من تسليم الإجابات الآن؟')) {
@@ -790,9 +804,9 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
                     }
                   }}
                   disabled={loading}
-                  className="w-full bg-[#03243F] hover:bg-[#063154] text-white py-3.5 rounded-2xl text-xs font-black shadow-md transition flex items-center justify-center gap-2"
+                  className="w-full bg-ink hover:bg-ink-800 text-white py-3.5 rounded-xl text-sm font-black shadow-xs transition flex items-center justify-center gap-2"
                 >
-                  <Send className="w-4 h-4 text-[#02936C]" />
+                  <Send className="w-4 h-4 text-grade" />
                   <span>تأكيد وتسليم الامتحان النهائي</span>
                 </button>
               </div>
@@ -804,101 +818,81 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
         </div>
       )}
 
-      {/* ==================== 3. شاشة إعلان النتيجة والاحتفال ==================== */}
-      {stage === 'submitted' && result && (
-        <div className="max-w-lg mx-auto bg-white rounded-[2.5rem] p-6 sm:p-8 border border-slate-200/90 shadow-2xl text-center space-y-5 animate-in zoom-in-95">
-          <div className="w-16 h-16 bg-emerald-50 text-[#02936C] rounded-3xl flex items-center justify-center mx-auto border-2 border-emerald-200 shadow-lg shadow-[#02936C]/20">
-            <CheckCircle className="w-10 h-10" />
-          </div>
+      {/* ==================== 3. شاشة النتيجة ==================== */}
+      {stage === 'submitted' && result && (() => {
+        const pct = result.totalDegree > 0 ? Math.round((result.score / result.totalDegree) * 100) : 0;
+        const level = pct >= 85 ? 'ممتاز' : pct >= 65 ? 'جيد جداً' : pct >= 50 ? 'ناجح' : 'محتاج مراجعة';
+        const tone = pct >= 50 ? 'text-grade-700 border-grade' : 'text-pen border-pen';
+        return (
+          <div className="max-w-md mx-auto pt-6 sm:pt-12 text-center">
+            <p className="text-sm font-semibold text-grade-700">تم التسليم والتصحيح</p>
+            <h2 className="mt-2 font-display font-bold text-[28px] leading-tight text-ink">نتيجتك وصلت</h2>
+            <p className="mt-2 text-[15px] text-ink-600">الدرجة اتسجلت في حسابك، والتقرير اتبعت لولي الأمر.</p>
 
-          <div>
-            <h2 className="text-2xl font-black text-[#03243F]">تم تسليم الامتحان وتصحيحه بنجاح! 🎉</h2>
-            <p className="text-xs text-slate-500 font-bold mt-1">
-              عاش يا بطل! تم حفظ درجاتك في سجلك الأكاديمي، وتم إرسال التقرير لولي الأمر تلقائياً.
-            </p>
-          </div>
-
-          {/* كارت الدرجة المنسق */}
-          <div className="p-6 bg-gradient-to-br from-emerald-50 via-teal-50/50 to-slate-50 border border-emerald-200 rounded-3xl relative overflow-hidden">
-            <div className="absolute top-3 left-3">
-              <span className={`text-[11px] font-black px-3 py-1 rounded-full border ${
-                (result.score / result.totalDegree) >= 0.85
-                  ? 'bg-emerald-100 text-[#02936C] border-emerald-300'
-                  : (result.score / result.totalDegree) >= 0.65
-                  ? 'bg-blue-100 text-blue-800 border-blue-300'
-                  : 'bg-amber-100 text-amber-800 border-amber-300'
-              }`}>
-                {(result.score / result.totalDegree) >= 0.85 ? '🌟 ممتاز جداً' : (result.score / result.totalDegree) >= 0.65 ? '👏 جيد جداً' : '👍 تم الاجتياز'}
-              </span>
-            </div>
-
-            <p className="text-xs font-black text-slate-500 mb-1">درجتك النهائية</p>
-            <div className="text-5xl font-black text-[#03243F] font-mono tracking-tight">
-              {result.score} <span className="text-2xl text-[#02936C] font-normal">/ {result.totalDegree}</span>
-            </div>
-            <div className="mt-2 text-xs font-black text-slate-600">
-              النسبة المئوية: {result.totalDegree > 0 ? Math.round((result.score / result.totalDegree) * 100) : 0}%
-            </div>
-          </div>
-
-          {/* تنبيه الغش إذا كان هناك خروج */}
-          {result.tabSwitchCount > 0 && (
-            <div className="p-3.5 bg-amber-50 border border-amber-200 rounded-2xl text-amber-900 text-xs text-right space-y-1">
-              <p className="font-bold flex items-center gap-1.5">
-                <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0" />
-                <span>سُجل في تقريرك مغادرة شاشة الامتحان ({result.tabSwitchCount} مرات).</span>
-              </p>
-              <p className="text-[11px] text-amber-700">
-                تم توثيق ذلك في كشف درجات المدرس وتقارير أولياء الأمور تلقائياً.
-              </p>
-            </div>
-          )}
-
-          {/* أزرار الإجراءات الأساسية */}
-          <div className="space-y-2.5 pt-2">
-            {/* 1. الزر الأساسي: الذهاب للوحة تحكم الطالب */}
-            <button
-              onClick={() => {
-                if (onExit) {
-                  onExit();
-                } else {
-                  window.location.href = '/student/dashboard';
-                }
-              }}
-              className="w-full bg-[#02936C] hover:bg-[#027d5c] text-white font-black py-3.5 rounded-2xl text-xs sm:text-sm shadow-lg shadow-[#02936C]/25 transition flex items-center justify-center gap-2 transform active:scale-98"
-            >
-              <LayoutDashboard className="w-4 h-4" />
-              <span>الانتقال إلى لوحة تحكم الطالب ومتابعة نتائجي 📊</span>
-            </button>
-
-            {/* 2. زر عرض تقرير النتيجة المباشر */}
-            {result.attemptId && (
-              <a
-                href={`/parent/report/${result.attemptId}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-full bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-bold py-3 rounded-2xl text-xs transition flex items-center justify-center gap-2 shadow-2xs"
+            {/* ختم الدرجة */}
+            <div className="my-10 flex justify-center">
+              <div
+                className={`w-44 h-44 rounded-full border-[3px] ${tone} flex flex-col items-center justify-center -rotate-6 animate-bubble-fill`}
+                aria-label={`درجتك ${result.score} من ${result.totalDegree}`}
               >
-                <ExternalLink className="w-4 h-4 text-[#02936C]" />
-                <span>عرض كشف النتيجة التفصيلي (شهادة الطالب) 📑</span>
-              </a>
+                <span className="font-display font-bold text-5xl leading-none tabular">{result.score}</span>
+                <span className="mt-1 font-display text-lg tabular opacity-80">من {result.totalDegree}</span>
+                <span className="mt-2 text-sm font-semibold">{level} · {pct}%</span>
+              </div>
+            </div>
+
+            {result.tabSwitchCount > 0 && (
+              <div className="mb-6 px-4 py-3 rounded-xl bg-amber-50 text-amber-900 text-sm text-right flex items-start gap-2">
+                <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                <span>اتسجّل إنك غادرت صفحة الامتحان {result.tabSwitchCount} مرات، وده ظاهر في تقرير المدرس وولي الأمر.</span>
+              </div>
             )}
 
-            {/* 3. زر حل امتحان آخر */}
-            <button
-              onClick={() => {
-                setStage('join');
-                setExamData(null);
-                setAnswers({});
-                setCode('');
-              }}
-              className="w-full text-slate-500 hover:text-slate-800 text-xs font-bold py-2 transition"
-            >
-              حل امتحان آخر بكود جديد ✍️
-            </button>
+            <div className="space-y-2">
+              <button
+                onClick={() => {
+                  if (onExit) {
+                    onExit();
+                  } else {
+                    window.location.href = '/student/dashboard';
+                  }
+                }}
+                className="btn-ink btn-lg w-full"
+              >
+                <LayoutDashboard className="w-4 h-4" />
+                روح لحسابي ونتايجي
+              </button>
+
+              {result.attemptId && (
+                <a
+                  href={`/parent/report/${result.attemptId}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn-outline btn-lg w-full"
+                >
+                  <ExternalLink className="w-4 h-4" />
+                  اعرض تقرير النتيجة
+                </a>
+              )}
+
+              <button
+                onClick={() => {
+                  setStage('join');
+                  setExamData(null);
+                  setAnswers({});
+                  setResult(null);
+                  setTabSwitchCount(0);
+                  tabSwitchCountRef.current = 0;
+                  setCode('');
+                }}
+                className="btn-ghost w-full"
+              >
+                حل امتحان تاني بكود جديد
+              </button>
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
     </div>
   );

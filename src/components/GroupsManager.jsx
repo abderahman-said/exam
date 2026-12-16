@@ -7,6 +7,7 @@ import {
   Clock, ExternalLink, RefreshCw
 } from 'lucide-react';
 import { groupsAPI } from '../services/api';
+import { PageHeader } from './AppShell';
 
 export default function GroupsManager() {
   const [groups, setGroups] = useState([]);
@@ -341,41 +342,19 @@ export default function GroupsManager() {
   };
 
   return (
-    <div className="space-y-4 sm:space-y-6 text-right font-cairo selection:bg-[#02936C] selection:text-white">
-      
-      {/* 1. الهيدر الإداري للمجموعات والسناتر */}
-      <div className="bg-white p-3.5 sm:p-6 rounded-2xl sm:rounded-3xl border border-slate-200/90 shadow-xs flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 sm:gap-4">
-        <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="text-[10px] sm:text-xs font-bold text-slate-400">إدارة السجلات وقوائم الطلاب</span>
-            <span className="w-1 h-1 rounded-full bg-slate-300"></span>
-            <span className="text-[10px] sm:text-xs font-black text-[#02936C] bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
-              {groups.length} فصول ومجموعات
-            </span>
-          </div>
-          <h1 className="text-base sm:text-2xl font-black text-[#03243F]">
-            المجموعات والسناتر والقبول الذكي
-          </h1>
-          <p className="text-[11px] sm:text-sm text-slate-500 font-bold mt-0.5 leading-relaxed">
-            استيراد الطلاب من ملف Excel، لصق القوائم، أو تصوير الكشوف بالـ AI، مع رابط و QR كود لكل مجموعة لتسجيل الطالب وموافقة المدرس بضغطة زر
-          </p>
-        </div>
+    <div className="max-w-6xl space-y-6 text-right">
 
-        <div className="flex items-center gap-2 sm:gap-2.5 shrink-0 flex-wrap">
-          <div className="hidden lg:flex items-center gap-2 bg-slate-50 border border-slate-200 px-3.5 py-2 rounded-2xl text-xs font-black text-slate-700">
-            <Users className="w-4 h-4 text-[#02936C]" />
-            <span>{totalStudentsCount} طالب مسجل</span>
-          </div>
-
-          <button
-            onClick={() => setIsAddGroupOpen(true)}
-            className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 bg-[#02936C] hover:bg-[#027d5c] text-white px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-xl sm:rounded-2xl text-[11px] sm:text-xs font-black shadow-md shadow-[#02936C]/20 transition hover:scale-105 active:scale-95"
-          >
-            <Plus className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-            <span>+ مجموعة جديدة</span>
+      <PageHeader
+        title="المجموعات والطلاب"
+        description="أضف الطلاب من Excel أو بالنسخ أو بتصوير الكشف، وشارك رابط الانضمام أو QR مع كل مجموعة."
+        meta={<span className="chip-ink tabular">{groups.length} مجموعة · {totalStudentsCount} طالب</span>}
+        actions={
+          <button onClick={() => setIsAddGroupOpen(true)} className="btn-primary">
+            <Plus className="w-4 h-4" />
+            مجموعة جديدة
           </button>
-        </div>
-      </div>
+        }
+      />
 
       {/* شريط اختيار المجموعات السريع للموبايل */}
       {groups.length > 0 && (
@@ -386,214 +365,193 @@ export default function GroupsManager() {
               <button
                 key={g.id}
                 onClick={() => loadGroupDetails(g.id)}
-                className={`px-3 py-1.5 rounded-xl text-[11px] font-bold whitespace-nowrap shrink-0 transition flex items-center gap-1.5 ${
-                  isSelected
-                    ? 'bg-[#03243F] text-white shadow-xs font-black'
-                    : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
+                aria-pressed={isSelected}
+                className={`h-9 px-3.5 rounded-lg text-[13px] font-semibold whitespace-nowrap shrink-0 transition-colors inline-flex items-center gap-2 ${
+                  isSelected ? 'bg-ink text-white' : 'bg-white border border-rule text-ink-700'
                 }`}
               >
-                <span>{g.name}</span>
-                <span className={`text-[9.5px] px-1.5 py-0.2 rounded-full ${
-                  isSelected ? 'bg-[#02936C] text-white font-black' : 'bg-slate-100 text-slate-600'
-                }`}>
-                  {g._count?.students || 0}
-                </span>
+                {g.name}
+                <span className={`tabular text-xs ${isSelected ? 'text-ink-300' : 'text-ink-400'}`}>{g._count?.students || 0}</span>
               </button>
             );
           })}
         </div>
       )}
 
-      {/* 2. العرض الرئيسي: قائمة المجموعات يمين + تفاصيل الطلاب وإدارتها يسار */}
-      <div className="grid grid-cols-1 md:grid-cols-12 gap-4 sm:gap-6 items-start">
-        
-        {/* قائمة المجموعات الجانبية */}
-        <div className="hidden md:block md:col-span-4 bg-white rounded-3xl border border-slate-200/90 p-4 shadow-xs space-y-3">
-          <div className="flex items-center justify-between px-2 py-1">
-            <span className="text-xs font-black text-[#03243F]">مجموعاتك وسناترك</span>
-            <span className="text-[11px] bg-slate-100 text-slate-700 px-2 py-0.5 rounded-full font-black">
-              {groups.length}
-            </span>
-          </div>
+      {/* العرض الرئيسي: قائمة المجموعات + مساحة المجموعة */}
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
+
+        {/* قائمة المجموعات */}
+        <nav className="hidden md:block md:col-span-4 lg:col-span-3 sheet overflow-hidden" aria-label="المجموعات">
+          <p className="px-4 h-11 flex items-center justify-between border-b border-rule text-[13px] font-semibold text-ink-600">
+            مجموعاتك
+            <span className="tabular text-ink-400">{groups.length}</span>
+          </p>
 
           {groups.length === 0 ? (
-            <div className="text-center py-10 text-slate-400 space-y-2">
-              <Users className="w-8 h-8 mx-auto text-slate-300" />
-              <p className="text-xs font-bold">لا توجد مجموعات بعد</p>
-              <button
-                onClick={() => setIsAddGroupOpen(true)}
-                className="text-xs text-[#02936C] font-black hover:underline"
-              >
-                + إنشاء أول مجموعة الآن
+            <div className="text-center px-4 py-10">
+              <Users className="w-7 h-7 mx-auto text-ink-300" strokeWidth={1.5} />
+              <p className="mt-3 text-sm text-ink-600">لسه مفيش مجموعات.</p>
+              <button onClick={() => setIsAddGroupOpen(true)} className="btn-outline btn-sm mt-4">
+                <Plus className="w-4 h-4" />
+                أنشئ أول مجموعة
               </button>
             </div>
           ) : (
-            <div className="space-y-2">
+            <ul className="p-1.5">
               {groups.map((g) => {
                 const isSelected = selectedGroup?.id === g.id;
                 return (
-                  <div
-                    key={g.id}
-                    onClick={() => loadGroupDetails(g.id)}
-                    className={`p-3.5 rounded-2xl cursor-pointer border transition text-right relative group ${
-                      isSelected
-                        ? 'border-[#02936C] bg-emerald-50/50 text-[#03243F] shadow-xs'
-                        : 'border-slate-100 hover:border-slate-200 text-slate-700 bg-white hover:bg-slate-50/70'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className={`text-[10px] px-2 py-0.5 rounded-full font-black ${
-                        isSelected 
-                          ? 'bg-[#02936C] text-white' 
-                          : 'bg-slate-100 text-slate-600'
-                      }`}>
-                        {g._count?.students || 0} طالب
+                  <li key={g.id} className="group relative">
+                    <button
+                      onClick={() => loadGroupDetails(g.id)}
+                      aria-current={isSelected ? 'true' : undefined}
+                      className={`w-full text-right rounded-lg px-3 py-2.5 transition-colors ${
+                        isSelected ? 'bg-grade-50' : 'hover:bg-paper'
+                      }`}
+                    >
+                      <span className={`block text-sm font-semibold truncate pl-8 ${isSelected ? 'text-grade-700' : 'text-ink'}`}>{g.name}</span>
+                      <span className="block text-xs text-ink-500 mt-0.5 tabular">
+                        {g.subject || 'عام'} · {g._count?.students || 0} طالب
                       </span>
-                      <p className="text-xs font-black truncate max-w-[170px]">{g.name}</p>
-                    </div>
-
-                    <div className="flex items-center justify-between text-[11px] text-slate-400 mt-2 font-bold">
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleDeleteGroup(g.id, g.name);
-                        }}
-                        className="opacity-0 group-hover:opacity-100 p-1 hover:text-red-600 transition"
-                        title="حذف المجموعة"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-
-                      <div className="flex items-center gap-1 text-[#02936C]">
-                        <BookOpen className="w-3 h-3" />
-                        <span>{g.subject || 'عام'}</span>
-                      </div>
-                    </div>
-                  </div>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteGroup(g.id, g.name)}
+                      className="absolute left-2 top-1/2 -translate-y-1/2 w-7 h-7 rounded-md flex items-center justify-center text-ink-400 hover:text-pen hover:bg-pen-100 opacity-0 group-hover:opacity-100 focus:opacity-100 transition"
+                      aria-label={`احذف مجموعة ${g.name}`}
+                      title="احذف المجموعة"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </li>
                 );
               })}
-            </div>
+            </ul>
           )}
-        </div>
+        </nav>
 
         {/* مساحة عمل المجموعة المحددة */}
-        <div className="md:col-span-8 bg-white rounded-2xl sm:rounded-3xl border border-slate-200/90 p-3.5 sm:p-6 shadow-xs space-y-3 sm:space-y-4">
+        <div className="md:col-span-8 lg:col-span-9 sheet p-4 sm:p-6 space-y-4">
           {selectedGroup ? (
             <div>
-              
-              {/* ترويسة المجموعة وأزرار الإجراءات */}
-              <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 pb-3 sm:pb-4 border-b border-slate-100 mb-3 sm:mb-4">
-                <div>
-                  <h2 className="text-sm sm:text-base font-black text-[#03243F] flex items-center gap-2 flex-wrap">
-                    <span>{selectedGroup.name}</span>
-                    <span className="text-[10px] sm:text-xs font-bold text-[#02936C] bg-emerald-50 border border-emerald-200 px-2 sm:px-2.5 py-0.5 rounded-full">
-                      {selectedGroup.subject || 'المادة الدراسية'}
-                    </span>
+
+              {/* ترويسة المجموعة */}
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-4 border-b border-rule mb-4">
+                <div className="min-w-0">
+                  <h2 className="font-display font-semibold text-xl text-ink flex items-center gap-2 flex-wrap">
+                    {selectedGroup.name}
+                    <span className="chip-grade">{selectedGroup.subject || 'المادة'}</span>
                   </h2>
-                  <p className="text-[10.5px] sm:text-xs text-slate-400 font-bold mt-0.5">
-                    {approvedList.length} طالب معتمد • {pendingList.length} في قائمة الانتظار
+                  <p className="text-[13px] text-ink-500 mt-1 tabular">
+                    {approvedList.length} طالب معتمد · {pendingList.length} في الانتظار
                   </p>
                 </div>
 
                 <div className="flex items-center gap-2 flex-wrap">
-                  {/* زر رابط و QR الانضمام للمجموعة */}
-                  <button
-                    onClick={() => setIsQrModalOpen(true)}
-                    className="flex items-center gap-1.5 bg-emerald-50 hover:bg-emerald-100 text-[#02936C] border border-emerald-200 px-3 py-2 rounded-xl text-xs font-black transition shadow-2xs"
-                    title="رابط و QR كود المجموعة"
-                  >
+                  <button onClick={() => setIsQrModalOpen(true)} className="btn-outline btn-sm">
                     <QrCode className="w-4 h-4" />
-                    <span>رابط و QR الانضمام</span>
+                    رابط و QR الانضمام
                   </button>
-
-                  {/* زر إضافة واستيراد طلاب */}
-                  <button
-                    onClick={() => setIsAddStudentOpen(true)}
-                    className="flex items-center gap-1.5 bg-[#03243F] hover:bg-[#063154] text-white px-3.5 py-2 rounded-xl text-xs font-black transition shadow-xs"
-                  >
-                    <UserPlus className="w-4 h-4 text-[#02936C]" />
-                    <span>استيراد وإضافة طلاب</span>
+                  <button onClick={() => setIsAddStudentOpen(true)} className="btn-ink btn-sm">
+                    <UserPlus className="w-4 h-4" />
+                    أضف طلاب
                   </button>
                 </div>
               </div>
 
-              {/* تبويبات: الطلاب المعتمدون vs طلبات الانضمام المعلقة */}
-              <div className="flex items-center justify-between gap-2 pb-2">
-                <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-2xl text-xs font-black">
-                  <button
-                    onClick={() => setActiveTab('approved')}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl transition ${
-                      activeTab === 'approved'
-                        ? 'bg-white text-[#03243F] shadow-xs'
-                        : 'text-slate-500 hover:text-slate-800'
-                    }`}
-                  >
-                    <UserCheck className="w-3.5 h-3.5 text-[#02936C]" />
-                    <span>الطلاب المعتمدون ({approvedList.length})</span>
-                  </button>
-
-                  <button
-                    onClick={() => setActiveTab('pending')}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl transition relative ${
-                      activeTab === 'pending'
-                        ? 'bg-white text-[#03243F] shadow-xs'
-                        : 'text-slate-500 hover:text-slate-800'
-                    }`}
-                  >
-                    <Clock className="w-3.5 h-3.5 text-amber-500" />
-                    <span>طلبات الانتظار ({pendingList.length})</span>
-                    {pendingList.length > 0 && (
-                      <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
-                    )}
-                  </button>
+              {/* تبويبات الطلاب */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3">
+                <div role="tablist" aria-label="حالة الطلاب" className="flex p-1 bg-paper border border-rule rounded-xl self-start">
+                  {[
+                    { id: 'approved', label: 'المعتمدون', count: approvedList.length },
+                    { id: 'pending', label: 'طلبات الانضمام', count: pendingList.length, alert: pendingList.length > 0 },
+                  ].map((t) => (
+                    <button
+                      key={t.id}
+                      role="tab"
+                      aria-selected={activeTab === t.id}
+                      onClick={() => setActiveTab(t.id)}
+                      className={`h-8 px-3.5 rounded-lg text-[13px] font-semibold transition-colors inline-flex items-center gap-2 ${
+                        activeTab === t.id ? 'bg-white text-ink shadow-xs' : 'text-ink-600 hover:text-ink'
+                      }`}
+                    >
+                      {t.label}
+                      <span className={`tabular text-xs ${t.alert ? 'text-amber-700 font-bold' : 'text-ink-400'}`}>{t.count}</span>
+                    </button>
+                  ))}
                 </div>
 
-                {/* بحث سريع */}
-                <div className="relative w-40 sm:w-52">
+                <div className="relative sm:w-60">
+                  <label htmlFor="student-search" className="sr-only">ابحث في الطلاب</label>
+                  <Search className="w-4 h-4 text-ink-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
-                    type="text"
-                    placeholder="بحث بالاسم أو الهاتف..."
+                    id="student-search"
+                    type="search"
+                    placeholder="ابحث بالاسم أو الموبايل"
                     value={studentSearch}
                     onChange={(e) => setStudentSearch(e.target.value)}
-                    className="w-full pl-7 pr-3 py-1.5 rounded-xl border border-slate-200 text-[11px] font-bold focus:outline-none focus:border-[#02936C]"
+                    className="field h-9 pr-9 text-sm"
                   />
-                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none" />
                 </div>
               </div>
 
               {/* محتوى التبويب: 1. الطلاب المعتمدون */}
               {activeTab === 'approved' && (
                 filteredApproved.length === 0 ? (
-                  <div className="text-center py-10 sm:py-14 text-slate-400 space-y-3">
-                    <div className="w-12 h-12 rounded-2xl bg-slate-100 flex items-center justify-center mx-auto text-[#02936C]">
+                  <div className="text-center py-10 sm:py-14 text-ink-500 space-y-3">
+                    <div className="w-12 h-12 rounded-xl bg-ink-100 flex items-center justify-center mx-auto text-grade">
                       <Users className="w-6 h-6" />
                     </div>
                     <div>
-                      <p className="text-xs sm:text-sm font-black text-[#03243F]">لا يوجد طلاب معتمدون بعد</p>
-                      <p className="text-[11px] text-slate-400 mt-1 max-w-sm mx-auto">
+                      <p className="text-xs sm:text-sm font-black text-ink">لا يوجد طلاب معتمدون بعد</p>
+                      <p className="text-xs text-ink-500 mt-1 max-w-sm mx-auto">
                         يمكنك إضافة طلاب من زر "استيراد وإضافة طلاب" أو مشاركة رابط و QR المجموعة ليسجل الطلاب أنفسهم.
                       </p>
                     </div>
                     <div className="flex items-center justify-center gap-2 pt-1">
                       <button
                         onClick={() => setIsQrModalOpen(true)}
-                        className="bg-emerald-50 text-[#02936C] border border-emerald-200 px-3.5 py-2 rounded-xl text-xs font-bold hover:bg-emerald-100 transition"
+                        className="bg-grade-50 text-grade border border-grade-200 px-3.5 py-2 rounded-xl text-xs font-bold hover:bg-grade-100 transition"
                       >
                         مشاركة رابط المجموعة
                       </button>
                       <button
                         onClick={() => setIsAddStudentOpen(true)}
-                        className="bg-[#02936C] text-white px-3.5 py-2 rounded-xl text-xs font-bold hover:bg-[#027d5c] transition"
+                        className="bg-grade text-white px-3.5 py-2 rounded-xl text-xs font-bold hover:bg-grade-600 transition"
                       >
                         + استيراد طلاب الآن
                       </button>
                     </div>
                   </div>
                 ) : (
-                  <div className="overflow-x-auto rounded-2xl border border-slate-100">
+                  <>
+                  {/* موبايل: كروت الطلاب */}
+                  <ul className="md:hidden space-y-2">
+                    {filteredApproved.map((st) => (
+                      <li key={st.id} className="flex items-center gap-3 p-3 rounded-2xl border border-rule bg-white">
+                        <span className="w-11 h-11 rounded-full bg-ink-100 text-ink font-display font-semibold flex items-center justify-center shrink-0">
+                          {st.name.charAt(0)}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="font-semibold text-[15px] text-ink truncate">{st.name}</p>
+                          <p className="mt-0.5 text-[13px] text-ink-500 font-mono truncate" dir="ltr">{st.parentPhone}</p>
+                        </div>
+                        <a
+                          href={`https://wa.me/2${st.parentPhone.replace(/[^0-9]/g, '')}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="w-11 h-11 rounded-full bg-grade-100 text-grade-700 flex items-center justify-center shrink-0"
+                          aria-label={`راسل ولي أمر ${st.name} على واتساب`}
+                        >
+                          <MessageSquare className="w-5 h-5" />
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                  <div className="hidden md:block overflow-x-auto rounded-xl border border-rule">
                     <table className="w-full text-right text-xs">
-                      <thead className="bg-slate-50 text-slate-600 font-black border-b border-slate-200">
+                      <thead className="bg-paper text-ink-600 font-black border-b border-rule">
                         <tr>
                           <th className="p-3">#</th>
                           <th className="p-3">اسم الطالب</th>
@@ -602,20 +560,20 @@ export default function GroupsManager() {
                           <th className="p-3 text-center">مراسلة واتساب</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-100">
+                      <tbody className="divide-y divide-rule">
                         {filteredApproved.map((st, i) => (
-                          <tr key={st.id} className="hover:bg-slate-50/70 transition">
-                            <td className="p-3 font-bold text-slate-400">{i + 1}</td>
-                            <td className="p-3 font-bold text-[#03243F] flex items-center gap-2">
-                              <span className="w-7 h-7 rounded-lg bg-slate-100 text-[#03243F] font-black text-[11px] flex items-center justify-center shrink-0 border border-slate-200">
+                          <tr key={st.id} className="hover:bg-paper/70 transition">
+                            <td className="p-3 font-bold text-ink-500">{i + 1}</td>
+                            <td className="p-3 font-bold text-ink flex items-center gap-2">
+                              <span className="w-7 h-7 rounded-lg bg-ink-100 text-ink font-black text-xs flex items-center justify-center shrink-0 border border-rule">
                                 {st.name.charAt(0)}
                               </span>
                               <span className="font-black">{st.name}</span>
                             </td>
-                            <td className="p-3 text-[#02936C] font-mono font-black tracking-wider">
+                            <td className="p-3 text-grade font-mono font-black tracking-wider">
                               {st.parentPhone}
                             </td>
-                            <td className="p-3 text-slate-400 font-mono">
+                            <td className="p-3 text-ink-500 font-mono">
                               {st.studentPhone || '—'}
                             </td>
                             <td className="p-3 text-center">
@@ -623,7 +581,7 @@ export default function GroupsManager() {
                                 href={`https://wa.me/2${st.parentPhone.replace(/[^0-9]/g, '')}`}
                                 target="_blank"
                                 rel="noreferrer"
-                                className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#02936C] hover:bg-emerald-50 px-3 py-1 rounded-xl border border-emerald-200 transition"
+                                className="inline-flex items-center gap-1.5 text-xs font-bold text-grade hover:bg-grade-50 px-3 py-1 rounded-xl border border-grade-200 transition"
                               >
                                 <MessageSquare className="w-3.5 h-3.5" />
                                 <span>واتساب</span>
@@ -634,6 +592,7 @@ export default function GroupsManager() {
                       </tbody>
                     </table>
                   </div>
+                  </>
                 )
               )}
 
@@ -641,7 +600,7 @@ export default function GroupsManager() {
               {activeTab === 'pending' && (
                 <div className="space-y-3">
                   {/* شريط الإجراء السريع: قبول الكل بضغطة زر */}
-                  <div className="bg-amber-50/80 border border-amber-200 rounded-2xl p-3 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
+                  <div className="bg-amber-50/80 border border-amber-200 rounded-xl p-3 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
                     <div className="flex items-center gap-2">
                       <Clock className="w-4 h-4 text-amber-600 shrink-0" />
                       <span className="text-xs font-black text-amber-900">
@@ -653,7 +612,7 @@ export default function GroupsManager() {
                       <button
                         onClick={handleApproveAllPending}
                         disabled={approvingAll}
-                        className="bg-[#02936C] hover:bg-[#027d5c] text-white px-3.5 py-1.5 rounded-xl text-xs font-black transition shadow-xs flex items-center justify-center gap-1.5 shrink-0"
+                        className="bg-grade hover:bg-grade-600 text-white px-3.5 py-1.5 rounded-xl text-xs font-black transition shadow-xs flex items-center justify-center gap-1.5 shrink-0"
                       >
                         {approvingAll ? (
                           <>
@@ -671,15 +630,44 @@ export default function GroupsManager() {
                   </div>
 
                   {filteredPending.length === 0 ? (
-                    <div className="text-center py-10 text-slate-400 space-y-2">
-                      <CheckCircle2 className="w-8 h-8 mx-auto text-emerald-400" />
-                      <p className="text-xs font-bold text-slate-600">لا توجد طلبات انضمام معلقة حالياً</p>
-                      <p className="text-[11px] text-slate-400">أي طالب يسجل عبر رابط أو كود QR المجموعة سيظهر هنا فوراً لاعتماده بضغطة زر.</p>
+                    <div className="text-center py-10 text-ink-500 space-y-2">
+                      <CheckCircle2 className="w-8 h-8 mx-auto text-grade-400" />
+                      <p className="text-xs font-bold text-ink-600">لا توجد طلبات انضمام معلقة حالياً</p>
+                      <p className="text-xs text-ink-500">أي طالب يسجل عبر رابط أو كود QR المجموعة سيظهر هنا فوراً لاعتماده بضغطة زر.</p>
                     </div>
                   ) : (
-                    <div className="overflow-x-auto rounded-2xl border border-slate-100">
+                    <>
+                    <ul className="md:hidden space-y-2">
+                      {filteredPending.map((st) => (
+                        <li key={st.id} className="p-3 rounded-2xl border border-rule bg-white">
+                          <div className="flex items-center gap-3">
+                            <span className="w-11 h-11 rounded-full bg-amber-100 text-amber-800 font-display font-semibold flex items-center justify-center shrink-0">
+                              {st.name.charAt(0)}
+                            </span>
+                            <div className="min-w-0 flex-1">
+                              <p className="font-semibold text-[15px] text-ink truncate">{st.name}</p>
+                              <p className="mt-0.5 text-[13px] text-ink-500 font-mono truncate" dir="ltr">{st.parentPhone}</p>
+                            </div>
+                          </div>
+                          <div className="mt-3 grid grid-cols-2 gap-2">
+                            <button
+                              onClick={() => handleApproveStudent(st.id, st.name)}
+                              disabled={approvingId === st.id}
+                              className="btn-primary h-11 rounded-xl"
+                            >
+                              {approvingId === st.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
+                              قبول
+                            </button>
+                            <button onClick={() => handleRejectStudent(st.id)} className="btn h-11 rounded-xl bg-pen-100 text-pen">
+                              رفض
+                            </button>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                    <div className="hidden md:block overflow-x-auto rounded-xl border border-rule">
                       <table className="w-full text-right text-xs">
-                        <thead className="bg-slate-50 text-slate-600 font-black border-b border-slate-200">
+                        <thead className="bg-paper text-ink-600 font-black border-b border-rule">
                           <tr>
                             <th className="p-3">#</th>
                             <th className="p-3">اسم الطالب</th>
@@ -688,19 +676,19 @@ export default function GroupsManager() {
                             <th className="p-3 text-center">إجراء المعلم</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-slate-100">
+                        <tbody className="divide-y divide-rule">
                           {filteredPending.map((st, i) => (
-                            <tr key={st.id} className="hover:bg-slate-50/70 transition">
-                              <td className="p-3 font-bold text-slate-400">{i + 1}</td>
-                              <td className="p-3 font-bold text-[#03243F]">{st.name}</td>
-                              <td className="p-3 text-[#02936C] font-mono font-black">{st.parentPhone}</td>
-                              <td className="p-3 text-slate-400 font-mono">{st.studentPhone || '—'}</td>
+                            <tr key={st.id} className="hover:bg-paper/70 transition">
+                              <td className="p-3 font-bold text-ink-500">{i + 1}</td>
+                              <td className="p-3 font-bold text-ink">{st.name}</td>
+                              <td className="p-3 text-grade font-mono font-black">{st.parentPhone}</td>
+                              <td className="p-3 text-ink-500 font-mono">{st.studentPhone || '—'}</td>
                               <td className="p-3 text-center">
                                 <div className="flex items-center justify-center gap-1.5">
                                   <button
                                     onClick={() => handleApproveStudent(st.id, st.name)}
                                     disabled={approvingId === st.id}
-                                    className="bg-emerald-500 hover:bg-emerald-600 text-white px-2.5 py-1 rounded-lg text-[11px] font-black transition flex items-center gap-1 shadow-2xs"
+                                    className="bg-grade hover:bg-grade text-white px-2.5 py-1 rounded-lg text-xs font-black transition flex items-center gap-1 shadow-2xs"
                                     title="قبول الطالب"
                                   >
                                     {approvingId === st.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <Check className="w-3 h-3" />}
@@ -708,7 +696,7 @@ export default function GroupsManager() {
                                   </button>
                                   <button
                                     onClick={() => handleRejectStudent(st.id)}
-                                    className="bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 px-2 py-1 rounded-lg text-[11px] font-bold transition"
+                                    className="bg-pen-100 hover:bg-pen-100 text-pen border border-pen/30 px-2 py-1 rounded-lg text-xs font-bold transition"
                                     title="رفض وحذف الطلب"
                                   >
                                     رفض
@@ -720,16 +708,17 @@ export default function GroupsManager() {
                         </tbody>
                       </table>
                     </div>
+                    </>
                   )}
                 </div>
               )}
 
             </div>
           ) : (
-            <div className="text-center py-16 text-slate-400 space-y-2">
-              <Building2 className="w-10 h-10 mx-auto text-slate-300" />
-              <p className="text-sm font-bold text-[#03243F]">اختر مجموعة من القائمة الجانبية</p>
-              <p className="text-xs text-slate-400">ستظهر هنا تفاصيل الطلاب ورابط الانضمام الخاص بالمجموعة.</p>
+            <div className="text-center py-16 text-ink-500 space-y-2">
+              <Building2 className="w-10 h-10 mx-auto text-ink-300" />
+              <p className="text-sm font-bold text-ink">اختر مجموعة من القائمة الجانبية</p>
+              <p className="text-xs text-ink-500">ستظهر هنا تفاصيل الطلاب ورابط الانضمام الخاص بالمجموعة.</p>
             </div>
           )}
         </div>
@@ -740,31 +729,31 @@ export default function GroupsManager() {
           3. Modal إنشاء مجموعة جديدة
       ======================================================== */}
       {isAddGroupOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-3 sm:p-4">
-          <div className="bg-white rounded-3xl p-6 max-w-sm w-full space-y-4 shadow-2xl border border-slate-100 animate-in fade-in zoom-in-95">
-            <h3 className="text-base font-black text-[#03243F]">إنشاء مجموعة أو سنتر جديد</h3>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/60 backdrop-blur-sm p-3 sm:p-4">
+          <div className="bg-white rounded-sheet p-6 max-w-sm w-full space-y-4 shadow-lift border border-rule animate-in fade-in zoom-in-95">
+            <h3 className="text-base font-black text-ink">إنشاء مجموعة أو سنتر جديد</h3>
             
             <form onSubmit={handleCreateGroup} className="space-y-3.5">
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">اسم المجموعة *</label>
+                <label className="block text-xs font-bold text-ink-700 mb-1">اسم المجموعة *</label>
                 <input
                   type="text"
                   placeholder="مثال: سنتر الأوائل - فيزياء 3 ث"
                   value={newGroupName}
                   onChange={(e) => setNewGroupName(e.target.value)}
-                  className="w-full border border-slate-200 rounded-xl p-2.5 text-xs font-bold focus:border-[#02936C] focus:ring-2 focus:ring-[#02936C]/20 focus:outline-none"
+                  className="w-full border border-rule rounded-xl p-2.5 text-xs font-bold focus:border-grade focus:ring-2 focus:ring-grade/20 focus:outline-none"
                   required
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">المادة الدراسية</label>
+                <label className="block text-xs font-bold text-ink-700 mb-1">المادة الدراسية</label>
                 <input
                   type="text"
                   placeholder="مثال: الفيزياء"
                   value={newGroupSubject}
                   onChange={(e) => setNewGroupSubject(e.target.value)}
-                  className="w-full border border-slate-200 rounded-xl p-2.5 text-xs font-bold focus:border-[#02936C] focus:ring-2 focus:ring-[#02936C]/20 focus:outline-none"
+                  className="w-full border border-rule rounded-xl p-2.5 text-xs font-bold focus:border-grade focus:ring-2 focus:ring-grade/20 focus:outline-none"
                 />
               </div>
 
@@ -772,13 +761,13 @@ export default function GroupsManager() {
                 <button
                   type="button"
                   onClick={() => setIsAddGroupOpen(false)}
-                  className="px-4 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-xl flex-1 transition"
+                  className="px-4 py-2.5 text-xs font-bold text-ink-600 hover:bg-ink-100 rounded-xl flex-1 transition"
                 >
                   إلغاء
                 </button>
                 <button
                   type="submit"
-                  className="bg-[#02936C] hover:bg-[#027d5c] text-white px-4 py-2.5 rounded-xl text-xs font-black flex-1 shadow-md shadow-[#02936C]/20 transition"
+                  className="bg-grade hover:bg-grade-600 text-white px-4 py-2.5 rounded-xl text-sm font-black flex-1 shadow-xs transition"
                 >
                   إنشاء المجموعة
                 </button>
@@ -792,30 +781,30 @@ export default function GroupsManager() {
           4. Modal رابط و QR كود المجموعة (Shareable QR & Link)
       ======================================================== */}
       {isQrModalOpen && selectedGroup && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-3 sm:p-4">
-          <div className="bg-white rounded-3xl p-5 sm:p-7 max-w-sm w-full space-y-4 shadow-2xl border border-slate-100 text-center animate-in fade-in zoom-in-95">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/60 backdrop-blur-sm p-3 sm:p-4">
+          <div className="bg-white rounded-sheet p-5 sm:p-7 max-w-sm w-full space-y-4 shadow-lift border border-rule text-center animate-in fade-in zoom-in-95">
             
-            <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+            <div className="flex items-center justify-between pb-2 border-b border-rule">
               <div className="flex items-center gap-2">
-                <QrCode className="w-5 h-5 text-[#02936C]" />
-                <h3 className="text-sm font-black text-[#03243F]">
+                <QrCode className="w-5 h-5 text-grade" />
+                <h3 className="text-sm font-black text-ink">
                   رابط و QR كود: {selectedGroup.name}
                 </h3>
               </div>
               <button
                 onClick={() => setIsQrModalOpen(false)}
-                className="p-1 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition"
+                className="p-1 text-ink-500 hover:text-ink-600 rounded-lg hover:bg-ink-100 transition"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <p className="text-[11.5px] text-slate-500 font-bold leading-relaxed">
+            <p className="text-[11.5px] text-ink-500 font-bold leading-relaxed">
               اطلب من طلابك مسح رمز الـ QR أو إرسال الرابط لهم. سيقوم الطالب بإدخال اسمه ورقم ولي أمره وتوافق عليه أنت بضغطة زر واحدة.
             </p>
 
             {/* صورة الـ QR Code العالية الجودة */}
-            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 inline-block shadow-inner mx-auto">
+            <div className="bg-paper p-4 rounded-xl border border-rule inline-block shadow-inner mx-auto">
               <img
                 src={qrImageUrl}
                 alt="Group QR Code"
@@ -824,15 +813,15 @@ export default function GroupsManager() {
             </div>
 
             {/* صندوق الرابط مع النسخ المباشر */}
-            <div className="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-xl p-2 text-xs">
-              <span className="font-mono text-[11px] text-slate-600 truncate max-w-[200px]" dir="ltr">
+            <div className="flex items-center justify-between bg-paper border border-rule rounded-xl p-2 text-xs">
+              <span className="font-mono text-xs text-ink-600 truncate max-w-[200px]" dir="ltr">
                 {joinGroupUrl}
               </span>
               <button
                 onClick={handleCopyLink}
-                className="bg-white hover:bg-slate-100 text-[#02936C] border border-slate-200 px-3 py-1.5 rounded-lg font-black transition flex items-center gap-1 shadow-2xs shrink-0"
+                className="bg-white hover:bg-ink-100 text-grade border border-rule px-3 py-1.5 rounded-lg font-black transition flex items-center gap-1 shadow-2xs shrink-0"
               >
-                {copiedLink ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                {copiedLink ? <Check className="w-3.5 h-3.5 text-grade-700" /> : <Copy className="w-3.5 h-3.5" />}
                 <span>{copiedLink ? 'تم النسخ!' : 'نسخ'}</span>
               </button>
             </div>
@@ -840,7 +829,7 @@ export default function GroupsManager() {
             {/* زر المشاركة عبر واتساب */}
             <button
               onClick={handleShareGroupWhatsApp}
-              className="w-full bg-[#02936C] hover:bg-[#027d5c] text-white py-2.5 rounded-xl text-xs font-black shadow-md shadow-[#02936C]/20 transition flex items-center justify-center gap-2"
+              className="w-full bg-grade hover:bg-grade-600 text-white py-2.5 rounded-xl text-sm font-black shadow-xs transition flex items-center justify-center gap-2"
             >
               <Share2 className="w-4 h-4" />
               <span>مشاركة الرابط للطلاب على واتساب</span>
@@ -854,28 +843,28 @@ export default function GroupsManager() {
           5. Modal إضافة واستيراد الطلاب (طالب مفرد / إكسل / لصق / AI Scanner)
       ======================================================== */}
       {isAddStudentOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-3 sm:p-4">
-          <div className="bg-white rounded-3xl p-5 sm:p-6 max-w-lg w-full space-y-4 shadow-2xl border border-slate-100 animate-in fade-in zoom-in-95 max-h-[90vh] overflow-y-auto">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/60 backdrop-blur-sm p-3 sm:p-4">
+          <div className="bg-white rounded-sheet p-5 sm:p-6 max-w-lg w-full space-y-4 shadow-lift border border-rule animate-in fade-in zoom-in-95 max-h-[90vh] overflow-y-auto">
             
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <h3 className="text-sm sm:text-base font-black text-[#03243F]">
+            <div className="flex items-center justify-between pb-3 border-b border-rule">
+              <h3 className="text-sm sm:text-base font-black text-ink">
                 استيراد وإضافة طلاب إلى {selectedGroup?.name}
               </h3>
               <button
                 onClick={() => setIsAddStudentOpen(false)}
-                className="p-1 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition"
+                className="p-1 text-ink-500 hover:text-ink-600 rounded-lg hover:bg-ink-100 transition"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             {/* تبديل أوضاع الإضافة الأربعة */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 bg-slate-100 p-1.5 rounded-2xl text-[11px] font-black">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 bg-ink-100 p-1.5 rounded-xl text-xs font-black">
               <button
                 type="button"
                 onClick={() => setAddMode('single')}
                 className={`py-2 px-1 rounded-xl transition flex items-center justify-center gap-1 ${
-                  addMode === 'single' ? 'bg-white shadow-xs text-[#02936C]' : 'text-slate-600 hover:text-slate-900'
+                  addMode === 'single' ? 'bg-white shadow-xs text-grade' : 'text-ink-600 hover:text-ink'
                 }`}
               >
                 <UserPlus className="w-3.5 h-3.5" />
@@ -886,10 +875,10 @@ export default function GroupsManager() {
                 type="button"
                 onClick={() => setAddMode('excel')}
                 className={`py-2 px-1 rounded-xl transition flex items-center justify-center gap-1 ${
-                  addMode === 'excel' ? 'bg-white shadow-xs text-[#02936C]' : 'text-slate-600 hover:text-slate-900'
+                  addMode === 'excel' ? 'bg-white shadow-xs text-grade' : 'text-ink-600 hover:text-ink'
                 }`}
               >
-                <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
+                <FileSpreadsheet className="w-3.5 h-3.5 text-grade-700" />
                 <span>ملف Excel</span>
               </button>
 
@@ -897,7 +886,7 @@ export default function GroupsManager() {
                 type="button"
                 onClick={() => setAddMode('batch')}
                 className={`py-2 px-1 rounded-xl transition flex items-center justify-center gap-1 ${
-                  addMode === 'batch' ? 'bg-white shadow-xs text-[#02936C]' : 'text-slate-600 hover:text-slate-900'
+                  addMode === 'batch' ? 'bg-white shadow-xs text-grade' : 'text-ink-600 hover:text-ink'
                 }`}
               >
                 <Layers className="w-3.5 h-3.5 text-indigo-600" />
@@ -920,37 +909,37 @@ export default function GroupsManager() {
             {addMode === 'single' && (
               <form onSubmit={handleAddStudent} className="space-y-3.5">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">اسم الطالب *</label>
+                  <label className="block text-xs font-bold text-ink-700 mb-1">اسم الطالب *</label>
                   <input
                     type="text"
                     placeholder="مثال: حسام أحمد حسن"
                     value={studentName}
                     onChange={(e) => setStudentName(e.target.value)}
-                    className="w-full border border-slate-200 rounded-xl p-2.5 text-xs font-bold focus:border-[#02936C] focus:ring-2 focus:ring-[#02936C]/20 focus:outline-none"
+                    className="w-full border border-rule rounded-xl p-2.5 text-xs font-bold focus:border-grade focus:ring-2 focus:ring-grade/20 focus:outline-none"
                     required
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">رقم ولي الأمر (واتساب) *</label>
+                  <label className="block text-xs font-bold text-ink-700 mb-1">رقم ولي الأمر (واتساب) *</label>
                   <input
                     type="tel"
                     placeholder="010XXXXXXXX"
                     value={parentPhone}
                     onChange={(e) => setParentPhone(e.target.value)}
-                    className="w-full border border-slate-200 rounded-xl p-2.5 text-xs font-bold focus:border-[#02936C] focus:ring-2 focus:ring-[#02936C]/20 focus:outline-none text-left font-mono"
+                    className="w-full border border-rule rounded-xl p-2.5 text-xs font-bold focus:border-grade focus:ring-2 focus:ring-grade/20 focus:outline-none text-left font-mono"
                     required
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">رقم الطالب الشخصي (اختياري)</label>
+                  <label className="block text-xs font-bold text-ink-700 mb-1">رقم الطالب الشخصي (اختياري)</label>
                   <input
                     type="tel"
                     placeholder="01XXXXXXXXX"
                     value={studentPhone}
                     onChange={(e) => setStudentPhone(e.target.value)}
-                    className="w-full border border-slate-200 rounded-xl p-2.5 text-xs font-bold focus:border-[#02936C] focus:ring-2 focus:ring-[#02936C]/20 focus:outline-none text-left font-mono"
+                    className="w-full border border-rule rounded-xl p-2.5 text-xs font-bold focus:border-grade focus:ring-2 focus:ring-grade/20 focus:outline-none text-left font-mono"
                   />
                 </div>
 
@@ -958,13 +947,13 @@ export default function GroupsManager() {
                   <button
                     type="button"
                     onClick={() => setIsAddStudentOpen(false)}
-                    className="px-4 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-xl flex-1 transition"
+                    className="px-4 py-2.5 text-xs font-bold text-ink-600 hover:bg-ink-100 rounded-xl flex-1 transition"
                   >
                     إلغاء
                   </button>
                   <button
                     type="submit"
-                    className="bg-[#02936C] hover:bg-[#027d5c] text-white px-4 py-2.5 rounded-xl text-xs font-black flex-1 shadow-md shadow-[#02936C]/20 transition"
+                    className="bg-grade hover:bg-grade-600 text-white px-4 py-2.5 rounded-xl text-sm font-black flex-1 shadow-xs transition"
                   >
                     حفظ الطالب
                   </button>
@@ -975,23 +964,23 @@ export default function GroupsManager() {
             {/* النمط 2: استيراد ملف Excel */}
             {addMode === 'excel' && (
               <form onSubmit={handleExcelImport} className="space-y-4">
-                <div className="bg-emerald-50/70 border border-emerald-200/80 rounded-2xl p-3.5 space-y-1.5 text-xs text-slate-600">
-                  <p className="font-black text-[#02936C]">شروط ملف الإكسل المدعوم (.xlsx أو .csv):</p>
-                  <p className="text-[11px] leading-relaxed">
+                <div className="bg-grade-50/70 border border-grade-200 rounded-xl p-3.5 space-y-1.5 text-xs text-ink-600">
+                  <p className="font-black text-grade">شروط ملف الإكسل المدعوم (.xlsx أو .csv):</p>
+                  <p className="text-xs leading-relaxed">
                     يجب أن يحتوي الملف على عمود باسم الطالب، وعمود برقم هاتف ولي الأمر (أو رقم الطالب). النظام يتعرف على الأعمدة تلقائياً سواء بالعربية أو الإنجليزية.
                   </p>
                 </div>
 
                 <div 
                   onClick={() => excelInputRef.current?.click()}
-                  className="border-2 border-dashed border-slate-300 hover:border-[#02936C] rounded-2xl p-6 text-center cursor-pointer transition bg-slate-50/50 hover:bg-emerald-50/30 space-y-2"
+                  className="border-2 border-dashed border-rule-strong hover:border-grade rounded-xl p-6 text-center cursor-pointer transition bg-paper/50 hover:bg-grade-50/30 space-y-2"
                 >
-                  <FileSpreadsheet className="w-10 h-10 text-[#02936C] mx-auto" />
+                  <FileSpreadsheet className="w-10 h-10 text-grade mx-auto" />
                   <div>
-                    <p className="text-xs font-black text-slate-700">
+                    <p className="text-xs font-black text-ink-700">
                       {excelFile ? excelFile.name : 'اضغط لاختيار ملف Excel من جهازك'}
                     </p>
-                    <p className="text-[10.5px] text-slate-400 font-bold mt-0.5">
+                    <p className="text-[12px] text-ink-500 font-bold mt-0.5">
                       يدعم صيغ .xlsx أو .xls أو .csv
                     </p>
                   </div>
@@ -1012,14 +1001,14 @@ export default function GroupsManager() {
                   <button
                     type="button"
                     onClick={() => setIsAddStudentOpen(false)}
-                    className="px-4 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-xl flex-1 transition"
+                    className="px-4 py-2.5 text-xs font-bold text-ink-600 hover:bg-ink-100 rounded-xl flex-1 transition"
                   >
                     إلغاء
                   </button>
                   <button
                     type="submit"
                     disabled={!excelFile || excelLoading}
-                    className="bg-[#02936C] hover:bg-[#027d5c] text-white px-4 py-2.5 rounded-xl text-xs font-black flex-1 shadow-md shadow-[#02936C]/20 transition disabled:opacity-50 flex items-center justify-center gap-1.5"
+                    className="bg-grade hover:bg-grade-600 text-white px-4 py-2.5 rounded-xl text-sm font-black flex-1 shadow-xs transition disabled:opacity-50 flex items-center justify-center gap-1.5"
                   >
                     {excelLoading ? (
                       <>
@@ -1041,11 +1030,11 @@ export default function GroupsManager() {
             {addMode === 'batch' && (
               <form onSubmit={handleBatchAdd} className="space-y-3.5">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                  <label className="block text-xs font-bold text-ink-700 mb-1">
                     انسخ وألصق قائمة الطلاب (سطر لكل طالب من إكسل أو الواتساب)
                   </label>
-                  <p className="text-[11px] text-slate-400 mb-2">
-                    الصيغة: <span className="font-mono bg-slate-100 px-1 py-0.5 rounded text-[#03243F]">اسم الطالب، رقم ولي الأمر، رقم الطالب</span>
+                  <p className="text-xs text-ink-500 mb-2">
+                    الصيغة: <span className="font-mono bg-ink-100 px-1 py-0.5 rounded text-ink">اسم الطالب، رقم ولي الأمر، رقم الطالب</span>
                   </p>
                   <textarea
                     rows={6}
@@ -1054,7 +1043,7 @@ export default function GroupsManager() {
                     placeholder={`حسام أحمد، 01011112222، 01022223333
 محمد محمود، 01133334444
 علي إبراهيم، 01244445555`}
-                    className="w-full border border-slate-200 rounded-xl p-3 text-xs font-mono focus:border-[#02936C] focus:ring-2 focus:ring-[#02936C]/20 focus:outline-none leading-relaxed text-right"
+                    className="w-full border border-rule rounded-xl p-3 text-xs font-mono focus:border-grade focus:ring-2 focus:ring-grade/20 focus:outline-none leading-relaxed text-right"
                     required
                   />
                 </div>
@@ -1063,14 +1052,14 @@ export default function GroupsManager() {
                   <button
                     type="button"
                     onClick={() => setIsAddStudentOpen(false)}
-                    className="px-4 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-xl flex-1 transition"
+                    className="px-4 py-2.5 text-xs font-bold text-ink-600 hover:bg-ink-100 rounded-xl flex-1 transition"
                   >
                     إلغاء
                   </button>
                   <button
                     type="submit"
                     disabled={batchLoading}
-                    className="bg-[#02936C] hover:bg-[#027d5c] text-white px-4 py-2.5 rounded-xl text-xs font-black flex-1 shadow-md shadow-[#02936C]/20 transition disabled:opacity-50"
+                    className="bg-grade hover:bg-grade-600 text-white px-4 py-2.5 rounded-xl text-sm font-black flex-1 shadow-xs transition disabled:opacity-50"
                   >
                     {batchLoading ? 'جاري الاستيراد...' : 'استيراد الدفعة فوراً'}
                   </button>
@@ -1081,12 +1070,12 @@ export default function GroupsManager() {
             {/* النمط 4: تصوير كشف ورقي واستخراج الأسئلة بالذكاء الاصطناعي (AI OCR) */}
             {addMode === 'ai_paper' && (
               <div className="space-y-4">
-                <div className="bg-purple-50 border border-purple-200 rounded-2xl p-3.5 text-xs text-purple-900 space-y-1">
+                <div className="bg-purple-50 border border-purple-200 rounded-xl p-3.5 text-xs text-purple-900 space-y-1">
                   <p className="font-black flex items-center gap-1.5">
                     <Sparkles className="w-4 h-4 text-purple-600" />
                     <span>فاحص الكشوف الورقية بالذكاء الاصطناعي (Gemini Vision):</span>
                   </p>
-                  <p className="text-[11px] leading-relaxed">
+                  <p className="text-xs leading-relaxed">
                     التقط صورة بكاميرا هاتفك أو ارفع صورة كشف الحضور الورقي (مكتوب بخط اليد أو مطبوع)، وسيقوم الذكاء الاصطناعي باستخراج الأسماء والأرقام خلال ثوانٍ لمراجعتها واعتمادها.
                   </p>
                 </div>
@@ -1094,14 +1083,14 @@ export default function GroupsManager() {
                 {/* منطقة رفع وتصوير الكشف */}
                 <div 
                   onClick={() => paperInputRef.current?.click()}
-                  className="border-2 border-dashed border-purple-200 hover:border-purple-400 rounded-2xl p-5 text-center cursor-pointer transition bg-purple-50/30 hover:bg-purple-50/60 space-y-2"
+                  className="border-2 border-dashed border-purple-200 hover:border-purple-400 rounded-xl p-5 text-center cursor-pointer transition bg-purple-50/30 hover:bg-purple-50/60 space-y-2"
                 >
                   <Camera className="w-8 h-8 text-purple-600 mx-auto" />
                   <div>
-                    <p className="text-xs font-black text-slate-700">
+                    <p className="text-xs font-black text-ink-700">
                       {paperImage ? paperImage.name : 'اضغط لالتقاط أو اختيار صورة الكشف الورقي'}
                     </p>
-                    <p className="text-[10px] text-slate-400 font-bold">PNG, JPG, JPEG</p>
+                    <p className="text-[12px] text-ink-500 font-bold">PNG, JPG, JPEG</p>
                   </div>
                   <input
                     ref={paperInputRef}
@@ -1118,24 +1107,24 @@ export default function GroupsManager() {
 
                 {/* مؤشر الفحص بالذكاء الاصطناعي */}
                 {aiScanning && (
-                  <div className="p-4 bg-slate-50 border border-slate-200 rounded-2xl text-center space-y-2">
+                  <div className="p-4 bg-paper border border-rule rounded-xl text-center space-y-2">
                     <Loader2 className="w-6 h-6 text-purple-600 animate-spin mx-auto" />
-                    <p className="text-xs font-black text-slate-700">جاري قراءة خط اليد واستخراج الأسماء والأرقام بالـ AI...</p>
+                    <p className="text-xs font-black text-ink-700">جاري قراءة خط اليد واستخراج الأسماء والأرقام بالـ AI...</p>
                   </div>
                 )}
 
                 {/* معاينة وتعديل الأسماء المستخرجة قبل الحفظ */}
                 {scannedStudents.length > 0 && (
                   <div className="space-y-3">
-                    <div className="flex items-center justify-between text-xs font-black text-[#03243F]">
+                    <div className="flex items-center justify-between text-xs font-black text-ink">
                       <span>الطلاب المستخرجون ({scannedStudents.length} طالب):</span>
-                      <span className="text-[10.5px] text-slate-400 font-bold">يمكنك مراجعة وتعديل أي رقم أو اسم</span>
+                      <span className="text-[12px] text-ink-500 font-bold">يمكنك مراجعة وتعديل أي رقم أو اسم</span>
                     </div>
 
-                    <div className="max-h-48 overflow-y-auto space-y-2 p-1 border border-slate-200 rounded-2xl bg-slate-50">
+                    <div className="max-h-48 overflow-y-auto space-y-2 p-1 border border-rule rounded-xl bg-paper">
                       {scannedStudents.map((st, idx) => (
-                        <div key={idx} className="bg-white p-2.5 rounded-xl border border-slate-200 flex items-center gap-2 text-xs">
-                          <span className="w-5 h-5 rounded-md bg-purple-100 text-purple-800 font-black text-[10px] flex items-center justify-center shrink-0">
+                        <div key={idx} className="bg-white p-2.5 rounded-xl border border-rule flex items-center gap-2 text-xs">
+                          <span className="w-5 h-5 rounded-md bg-purple-100 text-purple-800 font-black text-[12px] flex items-center justify-center shrink-0">
                             {idx + 1}
                           </span>
                           <input
@@ -1143,19 +1132,19 @@ export default function GroupsManager() {
                             value={st.name}
                             onChange={(e) => handleUpdateScannedStudent(idx, 'name', e.target.value)}
                             placeholder="اسم الطالب"
-                            className="flex-1 border border-slate-200 rounded-lg p-1.5 text-xs font-bold focus:border-[#02936C] focus:outline-none"
+                            className="flex-1 border border-rule rounded-lg p-1.5 text-xs font-bold focus:border-grade focus:outline-none"
                           />
                           <input
                             type="tel"
                             value={st.parentPhone}
                             onChange={(e) => handleUpdateScannedStudent(idx, 'parentPhone', e.target.value)}
                             placeholder="رقم ولي الأمر"
-                            className="w-32 border border-slate-200 rounded-lg p-1.5 text-xs font-mono font-bold focus:border-[#02936C] focus:outline-none text-left"
+                            className="w-32 border border-rule rounded-lg p-1.5 text-xs font-mono font-bold focus:border-grade focus:outline-none text-left"
                           />
                           <button
                             type="button"
                             onClick={() => handleRemoveScannedStudent(idx)}
-                            className="p-1 text-slate-400 hover:text-red-600 transition"
+                            className="p-1 text-ink-500 hover:text-pen transition"
                             title="حذف هذا الطالب"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -1168,7 +1157,7 @@ export default function GroupsManager() {
                       <button
                         type="button"
                         onClick={() => setIsAddStudentOpen(false)}
-                        className="px-4 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-xl flex-1 transition"
+                        className="px-4 py-2.5 text-xs font-bold text-ink-600 hover:bg-ink-100 rounded-xl flex-1 transition"
                       >
                         إلغاء
                       </button>
@@ -1176,7 +1165,7 @@ export default function GroupsManager() {
                         type="button"
                         onClick={handleSaveScannedStudents}
                         disabled={savingScanned}
-                        className="bg-[#02936C] hover:bg-[#027d5c] text-white px-5 py-2.5 rounded-xl text-xs font-black flex-1 shadow-md shadow-[#02936C]/20 transition disabled:opacity-50 flex items-center justify-center gap-1.5"
+                        className="bg-grade hover:bg-grade-600 text-white px-5 py-2.5 rounded-xl text-sm font-black flex-1 shadow-xs transition disabled:opacity-50 flex items-center justify-center gap-1.5"
                       >
                         {savingScanned ? (
                           <>

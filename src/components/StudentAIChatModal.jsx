@@ -217,38 +217,38 @@ export default function StudentAIChatModal({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-900/60 backdrop-blur-xs font-cairo text-right selection:bg-[#02936C] selection:text-white">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-ink/60 backdrop-blur-xs font-cairo text-right selection:bg-grade selection:text-white">
       
       {/* Container */}
-      <div className={`bg-white w-full flex flex-col shadow-2xl transition-all duration-200 border border-slate-200 ${
+      <div className={`bg-white w-full flex flex-col shadow-lift transition-all duration-200 border border-rule ${
         isMaximized 
-          ? 'h-full sm:h-[95vh] sm:max-w-4xl sm:rounded-[2.5rem]' 
-          : 'h-[92vh] sm:h-[650px] sm:max-w-2xl sm:rounded-[2rem] rounded-t-[2rem]'
+          ? 'h-full sm:h-[95vh] sm:max-w-4xl sm:rounded-sheet' 
+          : 'h-[92vh] sm:h-[650px] sm:max-w-2xl sm:rounded-sheet rounded-t-[2rem]'
       } overflow-hidden`}>
         
         {/* ========================================================
             1. الهيدر العلوي للمحادثة (Tutor Chat Header)
         ======================================================== */}
-        <div className="px-5 py-3.5 bg-gradient-to-l from-[#03243F] via-[#063154] to-[#02936C] text-white flex items-center justify-between shrink-0 shadow-md">
+        <div className="px-5 py-3.5 bg-ink text-white flex items-center justify-between shrink-0 shadow-xs">
           
           <div className="flex items-center gap-3">
             <div className="relative">
-              <div className="w-10 h-10 rounded-2xl bg-white/10 backdrop-blur-md border border-white/20 flex items-center justify-center text-xl shadow-inner">
+              <div className="w-10 h-10 rounded-xl bg-white/10 backdrop-blur-md border border-white/20 flex items-center justify-center text-xl shadow-inner">
                 👨‍🏫
               </div>
-              <span className="w-3 h-3 bg-emerald-400 border-2 border-[#03243F] rounded-full absolute -bottom-0.5 -left-0.5 animate-pulse" title="متصل الآن ومتاح لمساعدتك" />
+              <span className="w-3 h-3 bg-emerald-400 border-2 border-ink rounded-full absolute -bottom-0.5 -left-0.5 animate-pulse" title="متصل الآن ومتاح لمساعدتك" />
             </div>
 
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="text-sm font-black text-white">مستر كَنترول الذكي</h3>
-                <span className="text-[10px] bg-emerald-500/25 border border-emerald-300/40 text-emerald-200 px-2 py-0.5 rounded-full font-bold">
+                <span className="text-[12px] bg-emerald-500/25 border border-grade-200 text-grade-400 px-2 py-0.5 rounded-full font-bold">
                   AI Tutor 24/7
                 </span>
               </div>
-              <p className="text-[11px] text-slate-200 font-bold flex items-center gap-1">
+              <p className="text-xs text-ink-200 font-bold flex items-center gap-1">
                 <span>معلمك الخصوصي الشامل لجميع المواد</span>
-                <span className="text-emerald-300">• Gemini AI 🧠</span>
+                <span className="text-grade-400">• Gemini AI 🧠</span>
               </p>
             </div>
           </div>
@@ -258,7 +258,7 @@ export default function StudentAIChatModal({
             <button
               onClick={handleClearChat}
               title="بدء جلسة مذاكرة جديدة ومسح الرسائل"
-              className="p-1.5 text-slate-200 hover:text-white hover:bg-white/10 rounded-xl transition"
+              className="p-1.5 text-ink-200 hover:text-white hover:bg-white/10 rounded-xl transition"
             >
               <RefreshCw className="w-4 h-4" />
             </button>
@@ -266,7 +266,7 @@ export default function StudentAIChatModal({
             <button
               onClick={() => setIsMaximized(!isMaximized)}
               title={isMaximized ? "تصغير النافذة" : "تكبير النافذة"}
-              className="p-1.5 text-slate-200 hover:text-white hover:bg-white/10 rounded-xl transition hidden sm:inline-block"
+              className="p-1.5 text-ink-200 hover:text-white hover:bg-white/10 rounded-xl transition hidden sm:inline-block"
             >
               {isMaximized ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
             </button>
@@ -274,7 +274,7 @@ export default function StudentAIChatModal({
             <button
               onClick={onClose}
               title="إغلاق الشات"
-              className="p-1.5 text-slate-200 hover:text-white hover:bg-red-500/30 rounded-xl transition"
+              className="p-1.5 text-ink-200 hover:text-white hover:bg-red-500/30 rounded-xl transition"
             >
               <X className="w-5 h-5" />
             </button>
@@ -285,16 +285,16 @@ export default function StudentAIChatModal({
         {/* ========================================================
             2. شريط الوضع الشامل وسياق السؤال المثبت
         ======================================================== */}
-        <div className="px-5 py-2.5 bg-slate-50 border-b border-slate-200/80 flex items-center justify-between gap-3 text-xs shrink-0">
+        <div className="px-5 py-2.5 bg-paper border-b border-rule flex items-center justify-between gap-3 text-xs shrink-0">
           <div className="flex items-center gap-2">
-            <span className="text-[11px] font-black text-[#03243F] bg-white border border-slate-200 px-2.5 py-1 rounded-xl flex items-center gap-1.5 shadow-2xs">
+            <span className="text-xs font-black text-ink bg-white border border-rule px-2.5 py-1 rounded-xl flex items-center gap-1.5 shadow-2xs">
               <span>🌐 معلم شامل لكافة المواد</span>
-              <span className="text-[10px] text-[#02936C] font-bold hidden sm:inline">• يتعرف على المادة تلقائياً</span>
+              <span className="text-[12px] text-grade font-bold hidden sm:inline">• يتعرف على المادة تلقائياً</span>
             </span>
           </div>
 
           {activeContext && (
-            <div className="flex items-center gap-1.5 bg-emerald-50 border border-emerald-200 text-[#02936C] px-2.5 py-1 rounded-xl text-[10px] font-black shrink-0">
+            <div className="flex items-center gap-1.5 bg-grade-50 border border-grade-200 text-grade px-2.5 py-1 rounded-xl text-[12px] font-black shrink-0">
               <span>سياق السؤال #{activeContext.questionIndex || 1} ({activeContext.examTitle || 'الامتحان'})</span>
               <button
                 onClick={() => {
@@ -302,7 +302,7 @@ export default function StudentAIChatModal({
                   lastProcessedContextRef.current = null;
                   if (onClearContext) onClearContext();
                 }}
-                className="hover:text-red-600 mr-1 font-bold text-slate-400 hover:bg-red-50 rounded px-1 transition"
+                className="hover:text-pen mr-1 font-bold text-ink-500 hover:bg-pen-100 rounded px-1 transition"
                 title="إلغاء ربط السؤال"
               >
                 ✕
@@ -316,18 +316,18 @@ export default function StudentAIChatModal({
           <div className="px-5 py-2.5 bg-amber-50/80 border-b border-amber-200/80 text-xs shrink-0 flex items-center justify-between gap-2">
             <div className="truncate flex items-center gap-1.5 text-right">
               <span className="text-amber-600 font-bold shrink-0">📌</span>
-              <span className="font-black text-[#03243F] shrink-0">
+              <span className="font-black text-ink shrink-0">
                 سؤال رقم ({activeContext.questionIndex || 1}):
               </span>
-              <span className="text-slate-700 truncate font-medium">
+              <span className="text-ink-700 truncate font-medium">
                 "{getCleanQuestionText(activeContext.questionText)}"
               </span>
             </div>
-            <div className="flex items-center gap-2 shrink-0 text-[10px] font-bold">
-              <span className="text-red-600 bg-red-50 border border-red-200 px-2 py-0.5 rounded-md">
+            <div className="flex items-center gap-2 shrink-0 text-[12px] font-bold">
+              <span className="text-pen bg-pen-100 border border-pen/30 px-2 py-0.5 rounded-md">
                 إجابتك: {activeContext.studentAnswer || 'فارغ'} ❌
               </span>
-              <span className="text-[#02936C] bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md">
+              <span className="text-grade bg-grade-50 border border-grade-200 px-2 py-0.5 rounded-md">
                 الصحيحة: {activeContext.correctAnswer || 'غير محدد'} ✅
               </span>
             </div>
@@ -337,7 +337,7 @@ export default function StudentAIChatModal({
         {/* ========================================================
             3. منطقة عرض رسائل المحادثة (Messages Stream)
         ======================================================== */}
-        <div className="flex-1 p-4 sm:p-6 overflow-y-auto space-y-4 bg-[#F8FAFC]">
+        <div className="flex-1 p-4 sm:p-6 overflow-y-auto space-y-4 bg-paper">
           
           {messages.map((msg) => {
             const isUser = msg.role === 'user';
@@ -349,35 +349,35 @@ export default function StudentAIChatModal({
                 {/* Avatar */}
                 <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 text-sm shadow-xs ${
                   isUser 
-                    ? 'bg-[#02936C] text-white' 
-                    : 'bg-gradient-to-tr from-[#03243F] to-[#063154] text-white'
+                    ? 'bg-grade text-white' 
+                    : 'bg-ink text-white'
                 }`}>
                   {isUser ? <User className="w-4 h-4" /> : '👨‍🏫'}
                 </div>
 
                 {/* Bubble */}
                 <div className="space-y-1">
-                  <div className={`p-4 rounded-3xl text-xs sm:text-sm leading-relaxed shadow-xs ${
+                  <div className={`p-4 rounded-sheet text-xs sm:text-sm leading-relaxed shadow-xs ${
                     isUser
-                      ? 'bg-[#02936C] text-white rounded-tl-xs font-bold'
-                      : 'bg-white text-slate-800 border border-slate-200 rounded-tr-xs font-medium space-y-2'
+                      ? 'bg-grade text-white rounded-tl-xs font-bold'
+                      : 'bg-white text-ink border border-rule rounded-tr-xs font-medium space-y-2'
                   }`}>
                     <div className="whitespace-pre-line">
                       {msg.content}
                     </div>
 
                     {!isUser && (
-                      <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[10px] text-slate-400 font-bold">
+                      <div className="pt-2 border-t border-rule flex items-center justify-between text-[12px] text-ink-500 font-bold">
                         <span>{msg.provider || 'Google Gemini AI'}</span>
                         <button
                           onClick={() => handleCopyText(msg.id, msg.content)}
-                          className="hover:text-[#02936C] flex items-center gap-1 transition p-1 rounded-lg hover:bg-slate-100"
+                          className="hover:text-grade flex items-center gap-1 transition p-1 rounded-lg hover:bg-ink-100"
                           title="نسخ الشرح"
                         >
                           {copiedId === msg.id ? (
                             <>
-                              <Check className="w-3 h-3 text-[#02936C]" />
-                              <span className="text-[#02936C]">تم النسخ</span>
+                              <Check className="w-3 h-3 text-grade" />
+                              <span className="text-grade">تم النسخ</span>
                             </>
                           ) : (
                             <>
@@ -391,7 +391,7 @@ export default function StudentAIChatModal({
                   </div>
 
                   {/* Timestamp */}
-                  <p className={`text-[10px] text-slate-400 font-bold px-1 ${isUser ? 'text-left' : 'text-right'}`}>
+                  <p className={`text-[12px] text-ink-500 font-bold px-1 ${isUser ? 'text-left' : 'text-right'}`}>
                     {msg.timestamp}
                   </p>
                 </div>
@@ -402,18 +402,18 @@ export default function StudentAIChatModal({
           {/* Loading Indicator */}
           {loading && (
             <div className="flex gap-3 max-w-[80%] ml-auto animate-in fade-in duration-150">
-              <div className="w-8 h-8 rounded-xl bg-[#03243F] text-white flex items-center justify-center text-sm shrink-0">
+              <div className="w-8 h-8 rounded-xl bg-ink text-white flex items-center justify-center text-sm shrink-0">
                 👨‍🏫
               </div>
-              <div className="p-4 bg-white border border-slate-200 rounded-3xl rounded-tr-xs shadow-xs space-y-2">
-                <div className="flex items-center gap-1.5 text-xs font-bold text-[#02936C]">
+              <div className="p-4 bg-white border border-rule rounded-sheet rounded-tr-xs shadow-xs space-y-2">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-grade">
                   <Sparkles className="w-3.5 h-3.5 animate-spin" />
                   <span>مستر كَنترول يحلل السؤال ويبسط الشرح لك بـ Google Gemini...</span>
                 </div>
                 <div className="flex items-center gap-1.5 py-1">
-                  <span className="w-2 h-2 rounded-full bg-[#02936C] animate-bounce" style={{ animationDelay: '0ms' }} />
-                  <span className="w-2 h-2 rounded-full bg-[#02936C] animate-bounce" style={{ animationDelay: '150ms' }} />
-                  <span className="w-2 h-2 rounded-full bg-[#02936C] animate-bounce" style={{ animationDelay: '300ms' }} />
+                  <span className="w-2 h-2 rounded-full bg-grade animate-bounce" style={{ animationDelay: '0ms' }} />
+                  <span className="w-2 h-2 rounded-full bg-grade animate-bounce" style={{ animationDelay: '150ms' }} />
+                  <span className="w-2 h-2 rounded-full bg-grade animate-bounce" style={{ animationDelay: '300ms' }} />
                 </div>
               </div>
             </div>
@@ -427,7 +427,7 @@ export default function StudentAIChatModal({
         {/* ========================================================
             5. حقل إدخال الرسالة (Chat Input Bar)
         ======================================================== */}
-        <div className="p-3.5 sm:p-4 bg-white border-t border-slate-200 shrink-0">
+        <div className="p-3.5 sm:p-4 bg-white border-t border-rule shrink-0">
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -442,20 +442,20 @@ export default function StudentAIChatModal({
               onChange={(e) => setInputMessage(e.target.value)}
               placeholder="اكتب أي سؤال أو مسألة في أي مادة (فيزياء، كيمياء، رياضيات، عربي، إنجليزي...)"
               disabled={loading}
-              className="flex-1 bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3 text-xs sm:text-sm font-bold text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#02936C] focus:ring-2 focus:ring-[#02936C]/20 transition"
+              className="flex-1 bg-paper border border-rule rounded-xl px-4 py-3 text-xs sm:text-sm font-bold text-ink placeholder:text-ink-500 focus:outline-none focus:border-grade focus:ring-2 focus:ring-grade/20 transition"
             />
 
             <button
               type="submit"
               disabled={loading || !inputMessage.trim()}
-              className="bg-[#02936C] hover:bg-[#027d5c] disabled:opacity-40 text-white p-3.5 rounded-2xl shadow-md shadow-[#02936C]/20 transition hover:scale-105 active:scale-95 flex items-center justify-center shrink-0"
+              className="bg-grade hover:bg-grade-600 disabled:opacity-40 text-white p-3.5 rounded-xl shadow-xs transition active:scale-95 flex items-center justify-center shrink-0"
               title="إرسال السؤال"
             >
               <Send className="w-4 h-4 rotate-180" />
             </button>
           </form>
 
-          <p className="text-[10px] text-slate-400 text-center font-bold mt-2">
+          <p className="text-[12px] text-ink-500 text-center font-bold mt-2">
             مستر كَنترول الذكي مدعوم بنماذج Google Gemini للتعليم الثانوي والإعدادي في مصر 🇪🇬
           </p>
         </div>
