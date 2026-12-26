@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { authAPI } from '../services/api';
 import AuthLayout, { FormError } from '../components/AuthLayout';
 
 export default function TeacherLoginPage() {
   const navigate = useNavigate();
-  const [isRegister, setIsRegister] = useState(false);
+  const [searchParams] = useSearchParams();
+  const [isRegister, setIsRegister] = useState(searchParams.has('register'));
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
@@ -37,10 +38,10 @@ export default function TeacherLoginPage() {
 
   return (
     <AuthLayout
-      title={isRegister ? 'أنشئ حساب معلم' : 'دخول المعلم'}
-      description={isRegister ? 'حساب واحد لإدارة امتحاناتك ومجموعاتك ونتائج طلابك.' : 'ادخل برقم موبايلك للوصول لامتحاناتك ونتائج طلابك.'}
+      title={isRegister ? 'أنشئ حساب معلم مجاناً' : 'دخول المعلم'}
+      description={isRegister ? 'صحّح أول ورقة بموبايلك دلوقتي، من غير دفع.' : 'ادخل برقم موبايلك للوصول لامتحاناتك ونتائج طلابك.'}
       aside={{
-        title: 'امتحان السنتر كله، متصحّح قبل ما تروّح.',
+        title: 'امتحان السنتر كله متصحّح قبل ما تروّح',
         points: [
           'مفتاح إجابة في سطر واحد',
           'تصحيح الأوراق بكاميرا الموبايل',
@@ -76,7 +77,7 @@ export default function TeacherLoginPage() {
             placeholder="010XXXXXXXX"
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
-            className="field font-mono text-left"
+            className="field tabular text-left"
             dir="ltr"
             autoComplete="tel"
             required
@@ -96,7 +97,7 @@ export default function TeacherLoginPage() {
           />
         </div>
 
-        <button type="submit" disabled={loading} className="btn-ink btn-lg w-full">
+        <button type="submit" disabled={loading} className="btn-primary btn-lg w-full">
           {loading ? 'جارٍ التحقق…' : isRegister ? 'أنشئ الحساب' : 'ادخل لوحة المعلم'}
         </button>
       </form>
@@ -106,7 +107,7 @@ export default function TeacherLoginPage() {
         <button
           type="button"
           onClick={() => { setIsRegister(!isRegister); setError(''); }}
-          className="font-semibold text-grade-700 hover:underline underline-offset-4"
+          className="font-semibold text-grade-700 underline underline-offset-4 py-2"
         >
           {isRegister ? 'سجّل الدخول' : 'أنشئ حساب معلم'}
         </button>

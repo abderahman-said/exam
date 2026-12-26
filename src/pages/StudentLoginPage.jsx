@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Hash } from 'lucide-react';
 import { authAPI } from '../services/api';
 import AuthLayout, { FormError } from '../components/AuthLayout';
 
@@ -49,24 +48,21 @@ export default function StudentLoginPage() {
       }}
     >
       {/* كود امتحان مباشر */}
-      <form onSubmit={handleDirectExamStart} className="sheet p-4">
+      <form onSubmit={handleDirectExamStart} className="rounded-lg bg-paper p-4">
         <label htmlFor="s-code" className="field-label">معاك كود امتحان؟ ادخل من غير حساب</label>
         <div className="flex gap-2">
-          <div className="relative flex-1">
-            <Hash className="w-4 h-4 text-ink-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               id="s-code"
               type="text"
               placeholder="PHY101"
               value={directExamCode}
               onChange={(e) => setDirectExamCode(e.target.value)}
-              className="field pr-10 font-mono uppercase tracking-[0.15em]"
+              className="field flex-1 min-w-0 uppercase tracking-[0.12em]"
               dir="ltr"
               autoComplete="off"
             />
-          </div>
-          <button type="submit" disabled={!directExamCode.trim()} className="btn-primary h-11">
-            ابدأ الحل
+          <button type="submit" disabled={!directExamCode.trim()} className="btn-outline">
+            ادخل الامتحان
           </button>
         </div>
       </form>
@@ -89,7 +85,7 @@ export default function StudentLoginPage() {
             placeholder="010XXXXXXXX"
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
-            className="field font-mono text-left"
+            className="field tabular text-left"
             dir="ltr"
             autoComplete="tel"
             required
@@ -111,7 +107,7 @@ export default function StudentLoginPage() {
           <span className="field-hint">لو المدرس هو اللي سجّلك، كلمة المرور الافتراضية 123456.</span>
         </div>
 
-        <button type="submit" disabled={loading} className="btn-ink btn-lg w-full">
+        <button type="submit" disabled={loading} className="btn-primary btn-lg w-full">
           {loading ? 'جارٍ التحقق…' : 'ادخل حسابي'}
         </button>
       </form>

@@ -1,111 +1,126 @@
 /** @type {import('tailwindcss').Config} */
 
-// كَنترول — Design tokens (v2 "Bubble sheet")
-// ink   : حبر الورقة (كحلي اللوجو)         — النصوص والشريط الجانبي
-// grade : لون التظليل الصحيح (أخضر اللوجو) — الإجراءات الأساسية والفقاعات المظللة
-// paper : خلفية الورقة الباردة              — خلفية التطبيق
-// rule  : خطوط الكراسة                      — الحدود والفواصل
+// كَنترول — نظام التصميم
+// ink   : حبر الورقة (كحلي اللوجو)         — النصوص والقائمة الجانبية
+// grade : لون التظليل الصحيح (أخضر اللوجو) — الإجراء الأساسي والإجابة الصح
 // pen   : قلم التصحيح الأحمر                 — الأخطاء والحذف فقط
-const bodyStack = ['"IBM Plex Sans Arabic"', 'system-ui', '-apple-system', '"Segoe UI"', 'sans-serif'];
+// warn  : قلم التحديد                        — محتاج انتباه أو مراجعة
+// paper / rule : خلفية الورقة وخطوط الكراسة — الخلفية والحدود
+const fontStack = ['"IBM Plex Sans Arabic"', 'system-ui', '-apple-system', '"Segoe UI"', 'Tahoma', 'sans-serif'];
 
 export default {
-  content: [
-    "./index.html",
-    "./src/**/*.{js,ts,jsx,tsx}",
-  ],
+  content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'],
   theme: {
+    // مقياس واحد من 8 درجات لكل المنصة. ما تستخدمش مقاس بالبكسل جوه الشاشات.
+    fontSize: {
+      xs: ['0.8125rem', { lineHeight: '1.25rem' }],    // 13 — تفاصيل ثانوية وشارات
+      sm: ['0.9375rem', { lineHeight: '1.5rem' }],     // 15 — النص الأساسي في اللوحات
+      base: ['1.0625rem', { lineHeight: '1.75rem' }],  // 17 — نص الموقع وعناوين الكروت
+      lg: ['1.25rem', { lineHeight: '1.875rem' }],     // 20 — عناوين الأقسام
+      xl: ['1.5rem', { lineHeight: '2.125rem' }],      // 24 — عنوان الصفحة على الموبايل
+      '2xl': ['1.875rem', { lineHeight: '2.5rem' }],   // 30 — عنوان الصفحة
+      '3xl': ['2.375rem', { lineHeight: '3.125rem' }], // 38 — عناوين الموقع
+      '4xl': ['3.25rem', { lineHeight: '4.125rem' }],  // 52 — العنوان الرئيسي
+    },
+    // 3 درجات بس: عنصر صغير، زرار وحقل، سطح
+    borderRadius: {
+      none: '0',
+      sm: '4px',
+      md: '6px',
+      DEFAULT: '6px',
+      lg: '10px',
+      xl: '10px',
+      '2xl': '16px',
+      '3xl': '16px',
+      sheet: '16px',
+      full: '9999px',
+    },
+    // الظل للحاجة اللي طايرة فوق الصفحة بس (نافذة، قائمة، ورقة الهيرو)
+    boxShadow: {
+      none: 'none',
+      lift: '0 2px 4px rgba(3, 36, 63, 0.06), 0 18px 40px -16px rgba(3, 36, 63, 0.28)',
+      bar: '0 -1px 0 #D9E2DF',
+    },
     extend: {
-      // الخط العربي يحتاج حجماً أكبر من اللاتيني ليبقى مقروءاً: أصغر نص ثانوي 13px
-      fontSize: {
-        xs: ['0.8125rem', { lineHeight: '1.25rem' }],
-      },
       fontFamily: {
-        sans: bodyStack,
-        // الاسم القديم محفوظ حتى تستفيد كل الشاشات الداخلية من الخط الجديد تلقائياً
-        cairo: bodyStack,
-        display: ['Alexandria', ...bodyStack],
+        sans: fontStack,
+        display: fontStack,
+        mono: fontStack,
       },
       colors: {
         ink: {
           DEFAULT: '#03243F',
           900: '#03243F',
-          800: '#0A3153',
-          700: '#183F63',
+          800: '#0D3557',
+          700: '#1D4468',
           600: '#3A5C7C',
-          500: '#62809B',
-          400: '#8FA6BA',
-          300: '#BCCAD6',
+          500: '#546F89',
+          400: '#7C94A9',
+          300: '#B4C4D2',
           200: '#DCE4EB',
           100: '#EEF2F6',
         },
         grade: {
-          DEFAULT: '#02936C',
-          700: '#01694D',
-          600: '#027D5C',
-          500: '#02936C',
+          DEFAULT: '#027F5E',
+          700: '#01543E',
+          600: '#026B4F',
+          500: '#027F5E',
           400: '#3DB592',
           300: '#7FD3B8',
           200: '#BFE6D8',
-          100: '#E3F4EE',
+          100: '#E0F3EC',
           50: '#F1FAF6',
+        },
+        pen: {
+          DEFAULT: '#C8372D',
+          700: '#9A251D',
+          200: '#F1C5C0',
+          100: '#FCEDEB',
+        },
+        warn: {
+          DEFAULT: '#A56C08',
+          700: '#74490A',
+          600: '#A56C08',
+          400: '#E0A72E',
+          300: '#EFC868',
+          200: '#F5DFA8',
+          100: '#FCF0D0',
+          50: '#FFFAEE',
         },
         paper: '#F4F7F6',
         rule: {
           DEFAULT: '#D9E2DF',
           strong: '#C3D0CC',
         },
-        pen: {
-          DEFAULT: '#C8372D',
-          100: '#FBE9E7',
-        },
-        brand: {
-          50: '#effbf7',
-          100: '#d6f5eb',
-          200: '#b0ecda',
-          300: '#79dec2',
-          400: '#3dc7a4',
-          500: '#02936c',
-          600: '#027d5c',
-          700: '#03644b',
-          800: '#05503d',
-          900: '#064234',
-        },
-        navy: {
-          50: '#f0f5fa',
-          100: '#dbe5f0',
-          200: '#bccfe3',
-          300: '#94b2d1',
-          400: '#648eb9',
-          500: '#4170a0',
-          600: '#305885',
-          700: '#27476c',
-          800: '#063154',
-          900: '#03243f',
-          950: '#02182b',
-        },
       },
-      boxShadow: {
-        // كانت مستخدمة في الكود دون تعريف في Tailwind 3
-        '2xs': '0 1px 0 rgba(3, 36, 63, 0.04)',
-        xs: '0 1px 2px rgba(3, 36, 63, 0.06)',
-        lift: '0 1px 2px rgba(3, 36, 63, 0.06), 0 8px 24px -12px rgba(3, 36, 63, 0.18)',
-        nav: '0 -10px 30px -14px rgba(3, 36, 63, 0.28)',
-        fab: '0 10px 22px -8px rgba(2, 147, 108, 0.65)',
-      },
-      borderRadius: {
-        sheet: '14px',
+      transitionTimingFunction: {
+        DEFAULT: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
       },
       keyframes: {
         'bubble-fill': {
-          '0%': { transform: 'scale(0.4)', opacity: '0' },
-          '70%': { transform: 'scale(1.08)', opacity: '1' },
-          '100%': { transform: 'scale(1)', opacity: '1' },
+          '0%': { transform: 'scale(0.7)' },
+          '70%': { transform: 'scale(1.08)' },
+          '100%': { transform: 'scale(1)' },
+        },
+        'fade-in': { from: { opacity: '0' }, to: { opacity: '1' } },
+        pop: {
+          from: { opacity: '0', transform: 'translateY(8px) scale(0.985)' },
+          to: { opacity: '1', transform: 'none' },
+        },
+        scan: { from: { transform: 'translateY(-100%)' }, to: { transform: 'translateY(0)' } },
+        stamp: {
+          '0%': { opacity: '0', transform: 'rotate(-6deg) scale(1.7)' },
+          '100%': { opacity: '1', transform: 'rotate(-6deg) scale(1)' },
         },
       },
       animation: {
-        'bubble-fill': 'bubble-fill 320ms cubic-bezier(0.2, 0.8, 0.2, 1) both',
+        'bubble-fill': 'bubble-fill 280ms cubic-bezier(0.2, 0.8, 0.2, 1) both',
+        'fade-in': 'fade-in 180ms ease-out backwards',
+        pop: 'pop 200ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards',
+        scan: 'scan 1300ms linear both',
+        stamp: 'stamp 260ms cubic-bezier(0.3, 1.3, 0.5, 1) both',
       },
     },
   },
   plugins: [],
-}
+};

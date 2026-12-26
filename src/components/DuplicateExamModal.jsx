@@ -1,8 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  Copy, X, Check, Users, Clock, Calendar, 
-  Sparkles, CheckCircle2, AlertCircle, Loader2, ArrowLeft, Layers
-} from 'lucide-react';
+import { questionsLabel } from '../utils/arabicCount';
+import { AlertCircle, CheckCircle2 } from 'lucide-react';
+import Modal, { ModalHeader } from './Modal';
 import { examsAPI, groupsAPI } from '../services/api';
 
 export default function DuplicateExamModal({ exam, onClose, onSuccess }) {
@@ -73,12 +72,12 @@ export default function DuplicateExamModal({ exam, onClose, onSuccess }) {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!title.trim()) {
-      setError('يرجى تحديد عنوان لنسخة الامتحان');
+      setError('اكتب اسم للنسخة الجديدة');
       return;
     }
 
     if (selectedGroupIds.length === 0) {
-      setError('يرجى اختيار مجموعة واحدة على الأقل لإسناد الامتحان لها');
+      setError('اختار مجموعة واحدة على الأقل');
       return;
     }
 
@@ -98,236 +97,101 @@ export default function DuplicateExamModal({ exam, onClose, onSuccess }) {
         onSuccess(res.data.exam);
       }
     } catch (err) {
-      setError(err.response?.data?.error || 'فشل تكرار الامتحان، يرجى المحاولة لاحقاً');
+      setError(err.response?.data?.error || 'مقدرناش نكرّر الامتحان. جرّب تاني.');
     } finally {
       setSubmitting(false);
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/60 backdrop-blur-sm p-3 sm:p-4 font-cairo text-right selection:bg-grade selection:text-white">
-      <div className="bg-white rounded-sheet p-5 sm:p-7 max-w-lg w-full space-y-4 shadow-lift border border-rule animate-in fade-in zoom-in-95 max-h-[90vh] overflow-y-auto">
-        
-        {/* Modal Header */}
-        <div className="flex items-center justify-between pb-3 border-b border-rule">
-          <div className="flex items-center gap-2">
-            <div className="w-9 h-9 rounded-xl bg-grade-50 text-grade flex items-center justify-center border border-grade-200">
-              <Copy className="w-4 h-4" />
-            </div>
-            <div>
-              <h3 className="text-sm sm:text-base font-black text-ink">
-                تكرار الامتحان وإسناده لمجموعات
-              </h3>
-              <p className="text-[12px] text-ink-500 font-bold">
-                نسخ كامل الأسئلة ونموذج الإجابة مع توليد كود دخول جديد
-              </p>
-            </div>
+    <Modal onClose={onClose} label="تكرار الامتحان" className="sm:max-w-lg">
+      {resultData ? (
+        <div className="space-y-5 text-center" role="status">
+          <CheckCircle2 className="w-10 h-10 text-grade mx-auto" strokeWidth={1.75} />
+          <div>
+            <h2 className="text-lg font-bold text-ink">الامتحان اتكرر</h2>
+            <p className="mt-1 text-sm text-ink-600">نفس الأسئلة، بكود جديد للمجموعات اللي اخترتها.</p>
           </div>
-
-          <button
-            onClick={onClose}
-            className="p-1.5 text-ink-500 hover:text-ink-600 rounded-xl hover:bg-ink-100 transition"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          <p className="rounded-lg bg-paper py-4">
+            <span className="block text-xs text-ink-500">كود الدخول الجديد</span>
+            <bdi dir="ltr" className="text-2xl font-bold text-ink tracking-[0.12em] tabular">{resultData.code}</bdi>
+          </p>
+          <button onClick={onClose} className="btn-primary w-full">تمام</button>
         </div>
+      ) : (
+        <form onSubmit={handleSubmit} className="space-y-5">
+          <ModalHeader
+            title="كرّر الامتحان"
+            description={`${questionsLabel(exam._count?.questions || exam.questions?.length || 0)} بمفتاح الإجابة، وكود دخول جديد.`}
+            onClose={onClose}
+          />
 
-        {resultData ? (
-          /* شاشة نجاح النسخ */
-          <div className="text-center py-4 space-y-4 animate-in fade-in">
-            <div className="w-14 h-14 rounded-sheet bg-grade-100 text-grade flex items-center justify-center mx-auto shadow-xs">
-              <CheckCircle2 className="w-8 h-8" />
-            </div>
+          {error && (
+            <p role="alert" className="note note-pen flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-1" />
+              {error}
+            </p>
+          )}
 
-            <div>
-              <h4 className="text-base font-black text-ink">تم تكرار الامتحان بنجاح! 🎉</h4>
-              <p className="text-xs text-ink-500 font-bold mt-1">
-                تم نسخ جميع الأسئلة وإسنادها للمجموعات المختارة بمواعيدها الجديدة.
-              </p>
-            </div>
-
-            <div className="bg-grade-50/80 border border-grade-200 rounded-xl p-4 text-center space-y-1">
-              <span className="text-xs font-bold text-ink-600 block">كود الدخول الجديد للامتحان:</span>
-              <span className="font-mono font-black text-xl text-grade tracking-wider block">
-                {resultData.code}
-              </span>
-            </div>
-
-            <button
-              onClick={onClose}
-              className="w-full bg-ink text-white py-3 rounded-xl text-sm font-black hover:bg-ink-800 transition shadow-xs"
-            >
-              تم وإغلاق النافذة
-            </button>
+          <div>
+            <label htmlFor="dup-title" className="field-label">اسم النسخة الجديدة</label>
+            <input id="dup-title" type="text" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="مثال: امتحان فيزياء، مجموعة الأحد" className="field" required />
           </div>
-        ) : (
-          /* نموذج التكرار */
-          <form onSubmit={handleSubmit} className="space-y-4">
-            
-            {error && (
-              <div className="bg-pen-100 border border-pen/30 text-pen p-3 rounded-xl text-xs font-bold flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 shrink-0" />
-                <span>{error}</span>
-              </div>
-            )}
 
-            {/* عنوان النسخة الجديدة */}
-            <div>
-              <label className="block text-xs font-black text-ink-700 mb-1">
-                عنوان النسخة الجديدة من الامتحان *
-              </label>
-              <input
-                type="text"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder="مثال: امتحان فيزياء - مجموعة الأحد (نسخة)"
-                className="w-full border border-rule rounded-xl p-2.5 text-xs font-bold focus:border-grade focus:ring-2 focus:ring-grade/20 focus:outline-none"
-                required
-              />
-            </div>
-
-            {/* اختيار المجموعات المسند إليها */}
-            <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <label className="text-xs font-black text-ink-700 flex items-center gap-1.5">
-                  <Users className="w-3.5 h-3.5 text-grade" />
-                  <span>المجموعات المسند إليها الامتحان *</span>
-                </label>
-                {groups.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={handleSelectAllGroups}
-                    className="text-xs font-black text-grade hover:underline"
-                  >
-                    {selectedGroupIds.length === groups.length ? 'إلغاء تحديد الكل' : 'تحديد كل المجموعات'}
-                  </button>
-                )}
-              </div>
-
-              {loadingGroups ? (
-                <div className="p-4 bg-paper rounded-xl text-center text-xs text-ink-500">
-                  جاري تحميل المجموعات...
-                </div>
-              ) : groups.length === 0 ? (
-                <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-800">
-                  لا توجد مجموعات مسجلة بعد. يرجى إنشاء مجموعة أولاً.
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-36 overflow-y-auto p-1 border border-rule rounded-xl bg-paper/50">
-                  {groups.map((g) => {
-                    const isSelected = selectedGroupIds.includes(g.id);
-                    return (
-                      <div
-                        key={g.id}
-                        onClick={() => handleToggleGroup(g.id)}
-                        className={`p-2.5 rounded-xl border cursor-pointer text-xs transition flex items-center justify-between ${
-                          isSelected
-                            ? 'bg-grade-50 border-grade text-ink font-black shadow-2xs'
-                            : 'bg-white border-rule hover:border-rule-strong text-ink-600 font-bold'
-                        }`}
-                      >
-                        <span className="truncate">{g.name}</span>
-                        <div className={`w-4 h-4 rounded-md border flex items-center justify-center shrink-0 ${
-                          isSelected ? 'bg-grade border-grade text-white' : 'border-rule-strong bg-white'
-                        }`}>
-                          {isSelected && <Check className="w-3 h-3 stroke-[3]" />}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
+          <fieldset>
+            <div className="flex items-center justify-between gap-3">
+              <legend className="field-label float-right">المجموعات</legend>
+              {groups.length > 1 && (
+                <button type="button" onClick={handleSelectAllGroups} className="btn-ghost btn-sm -ml-2">
+                  {selectedGroupIds.length === groups.length ? 'شيل الكل' : 'اختار الكل'}
+                </button>
               )}
             </div>
 
-            {/* مدة الامتحان والمواعيد */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
-              <div>
-                <label className="block text-xs font-black text-ink-700 mb-1">
-                  المدة (دقائق)
-                </label>
-                <div className="relative">
-                  <input
-                    type="number"
-                    min="5"
-                    max="300"
-                    value={durationMins}
-                    onChange={(e) => setDurationMins(e.target.value)}
-                    className="w-full border border-rule rounded-xl p-2 pl-7 text-xs font-bold focus:border-grade focus:outline-none"
-                    required
-                  />
-                  <Clock className="w-3.5 h-3.5 text-ink-500 absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none" />
-                </div>
+            {loadingGroups ? (
+              <div className="skeleton h-24 w-full" role="status" aria-label="جارٍ تحميل المجموعات" />
+            ) : groups.length === 0 ? (
+              <p className="note note-warn">لسه مفيش مجموعات. اعمل مجموعة الأول من صفحة المجموعات.</p>
+            ) : (
+              <div className="max-h-44 overflow-y-auto rounded-lg border border-rule divide-y divide-rule">
+                {groups.map((g) => (
+                  <label key={g.id} className="flex items-center gap-3 min-h-11 px-3 text-sm text-ink cursor-pointer hover:bg-paper">
+                    <input
+                      type="checkbox"
+                      checked={selectedGroupIds.includes(g.id)}
+                      onChange={() => handleToggleGroup(g.id)}
+                      className="w-4 h-4"
+                    />
+                    <span className="truncate">{g.name}</span>
+                  </label>
+                ))}
               </div>
+            )}
+          </fieldset>
 
-              <div>
-                <label className="block text-xs font-black text-ink-700 mb-1">
-                  موعد الفتح (اختياري)
-                </label>
-                <input
-                  type="datetime-local"
-                  value={startsAt}
-                  onChange={(e) => setStartsAt(e.target.value)}
-                  className="w-full border border-rule rounded-xl p-2 text-[12px] font-bold focus:border-grade focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-black text-ink-700 mb-1">
-                  آخر موعد للتسليم (اختياري)
-                </label>
-                <input
-                  type="datetime-local"
-                  value={endsAt}
-                  onChange={(e) => setEndsAt(e.target.value)}
-                  className="w-full border border-rule rounded-xl p-2 text-[12px] font-bold focus:border-grade focus:outline-none"
-                />
-              </div>
+          <div className="grid grid-cols-1 sm:grid-cols-[100px_1fr_1fr] gap-3">
+            <div>
+              <label htmlFor="dup-mins" className="field-label">المدة (دقيقة)</label>
+              <input id="dup-mins" type="number" min="5" max="300" value={durationMins} onChange={(e) => setDurationMins(e.target.value)} className="field" required />
             </div>
-
-            {/* تفاصيل الأسئلة المنسوخة تلقائياً */}
-            <div className="bg-paper border border-rule rounded-xl p-3 flex items-center justify-between text-xs text-ink-600">
-              <div className="flex items-center gap-2">
-                <Layers className="w-4 h-4 text-grade" />
-                <span className="font-bold">سيتم نسخ:</span>
-              </div>
-              <span className="font-black text-ink">
-                {exam._count?.questions || exam.questions?.length || 0} أسئلة بنماذج إجابتها كاملة
-              </span>
+            <div>
+              <label htmlFor="dup-start" className="field-label">يفتح (اختياري)</label>
+              <input id="dup-start" type="datetime-local" value={startsAt} onChange={(e) => setStartsAt(e.target.value)} className="field px-2" />
             </div>
-
-            {/* أزرار الإجراءات */}
-            <div className="flex items-center gap-2 pt-2">
-              <button
-                type="button"
-                onClick={onClose}
-                className="px-4 py-2.5 text-xs font-bold text-ink-600 hover:bg-ink-100 rounded-xl flex-1 transition"
-              >
-                إلغاء
-              </button>
-              
-              <button
-                type="submit"
-                disabled={submitting}
-                className="bg-grade hover:bg-grade-600 text-white px-5 py-2.5 rounded-xl text-sm font-black flex-1 shadow-xs transition disabled:opacity-50 flex items-center justify-center gap-1.5"
-              >
-                {submitting ? (
-                  <>
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    <span>جاري النسخ...</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy className="w-3.5 h-3.5" />
-                    <span>تأكيد النسخ وتوليد الكود</span>
-                  </>
-                )}
-              </button>
+            <div>
+              <label htmlFor="dup-end" className="field-label">يقفل (اختياري)</label>
+              <input id="dup-end" type="datetime-local" value={endsAt} onChange={(e) => setEndsAt(e.target.value)} className="field px-2" />
             </div>
+          </div>
 
-          </form>
-        )}
-
-      </div>
-    </div>
+          <div className="flex gap-2">
+            <button type="submit" disabled={submitting} className="btn-primary flex-1">
+              {submitting ? 'بنكرّر الامتحان…' : 'كرّر الامتحان'}
+            </button>
+            <button type="button" onClick={onClose} className="btn-outline">إلغاء</button>
+          </div>
+        </form>
+      )}
+    </Modal>
   );
 }

@@ -2,6 +2,64 @@
 @tailwind components;
 @tailwind utilities;
 
+/* خط واحد للمنصة كلها، متستضاف عندنا (من غير طلبات لجوجل) */
+@font-face {
+  font-family: 'IBM Plex Sans Arabic';
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/plex-arabic-400.woff2') format('woff2');
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFC, U+20, U+A0, U+2010;
+}
+@font-face {
+  font-family: 'IBM Plex Sans Arabic';
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/plex-latin-400.woff2') format('woff2');
+  unicode-range: U+21-9F, U+A1-FF, U+2013-2014, U+2018-201E, U+2022, U+2026, U+2190-2193, U+2212;
+}
+@font-face {
+  font-family: 'IBM Plex Sans Arabic';
+  font-weight: 500;
+  font-display: swap;
+  src: url('/fonts/plex-arabic-500.woff2') format('woff2');
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFC, U+20, U+A0, U+2010;
+}
+@font-face {
+  font-family: 'IBM Plex Sans Arabic';
+  font-weight: 500;
+  font-display: swap;
+  src: url('/fonts/plex-latin-500.woff2') format('woff2');
+  unicode-range: U+21-9F, U+A1-FF, U+2013-2014, U+2018-201E, U+2022, U+2026, U+2190-2193, U+2212;
+}
+@font-face {
+  font-family: 'IBM Plex Sans Arabic';
+  font-weight: 600;
+  font-display: swap;
+  src: url('/fonts/plex-arabic-600.woff2') format('woff2');
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFC, U+20, U+A0, U+2010;
+}
+@font-face {
+  font-family: 'IBM Plex Sans Arabic';
+  font-weight: 600;
+  font-display: swap;
+  src: url('/fonts/plex-latin-600.woff2') format('woff2');
+  unicode-range: U+21-9F, U+A1-FF, U+2013-2014, U+2018-201E, U+2022, U+2026, U+2190-2193, U+2212;
+}
+@font-face {
+  font-family: 'IBM Plex Sans Arabic';
+  font-weight: 700;
+  font-display: swap;
+  src: url('/fonts/plex-arabic-700.woff2') format('woff2');
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFC, U+20, U+A0, U+2010;
+}
+@font-face {
+  font-family: 'IBM Plex Sans Arabic';
+  font-weight: 700;
+  font-display: swap;
+  src: url('/fonts/plex-latin-700.woff2') format('woff2');
+  unicode-range: U+21-9F, U+A1-FF, U+2013-2014, U+2018-201E, U+2022, U+2026, U+2190-2193, U+2212;
+}
+
 /* =========================================================
    Base
 ========================================================= */
@@ -12,101 +70,129 @@
   }
 
   body {
-    @apply font-sans bg-paper text-ink;
+    @apply font-sans text-sm bg-paper text-ink;
     margin: 0;
-    font-feature-settings: "kern";
-    line-height: 1.6;
   }
 
-  h1, h2, h3 {
-    @apply font-display;
-    letter-spacing: -0.01em;
-  }
+  h1, h2, h3, h4 { text-wrap: balance; }
+  p { text-wrap: pretty; }
 
   :focus-visible {
     outline: 2px solid theme('colors.grade.DEFAULT');
     outline-offset: 2px;
   }
 
-  input, textarea, select, button {
-    font-family: inherit;
-  }
+  input, textarea, select, button { font-family: inherit; }
+  input::placeholder, textarea::placeholder { @apply text-ink-400 font-normal; opacity: 1; }
+  input[type="checkbox"], input[type="radio"] { accent-color: theme('colors.grade.DEFAULT'); }
 }
 
 /* =========================================================
    Components — نظام كَنترول
 ========================================================= */
 @layer components {
-  /* أزرار */
+  /* أزرار: 3 مقاسات (36 / 44 / 52) */
   .btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 h-10 text-sm font-semibold
-           transition-colors duration-150 select-none whitespace-nowrap
-           disabled:opacity-50 disabled:pointer-events-none;
+    @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 h-11 text-sm font-semibold
+           select-none whitespace-nowrap shrink-0 disabled:opacity-50 disabled:pointer-events-none;
+    transition: background-color 140ms, border-color 140ms, color 140ms, transform 140ms;
   }
-  .btn-sm { @apply h-8 px-3 text-[13px] rounded-lg; }
-  .btn-lg { @apply h-12 px-6 text-[15px]; }
+  .btn:active { transform: scale(0.98); }
+  .btn-sm { @apply h-9 px-3 text-xs; }
+  .btn-lg { @apply h-[52px] px-6 text-base; }
   .btn-primary { @apply btn bg-grade text-white hover:bg-grade-600 active:bg-grade-700; }
   .btn-ink { @apply btn bg-ink text-white hover:bg-ink-800; }
-  .btn-outline { @apply btn bg-white text-ink border border-rule-strong hover:border-ink-400 hover:bg-ink-100/40; }
+  .btn-danger { @apply btn bg-pen text-white hover:bg-pen-700; }
+  .btn-outline { @apply btn bg-white text-ink border border-rule-strong hover:border-ink-400 hover:bg-paper; }
   .btn-ghost { @apply btn text-ink-600 hover:text-ink hover:bg-ink-100; }
-  .btn-icon { @apply inline-flex items-center justify-center w-9 h-9 rounded-lg text-ink-500 hover:text-ink hover:bg-ink-100 transition-colors; }
+  .btn-icon {
+    @apply inline-flex items-center justify-center w-10 h-10 rounded-lg text-ink-500 shrink-0
+           hover:text-ink hover:bg-ink-100 transition-colors;
+  }
+  /* الأساس بيتعرّف قبل المقاسات، فالمقاس لازم يكسب */
+  .btn-primary.btn-sm, .btn-ink.btn-sm, .btn-danger.btn-sm, .btn-outline.btn-sm, .btn-ghost.btn-sm { @apply h-9 px-3 text-xs; }
+  .btn-primary.btn-lg, .btn-ink.btn-lg, .btn-danger.btn-lg, .btn-outline.btn-lg, .btn-ghost.btn-lg { @apply h-[52px] px-6 text-base; }
 
   /* حقول الإدخال */
-  .field-label { @apply block text-[13px] font-semibold text-ink-700 mb-1.5; }
+  .field-label { @apply block text-xs font-semibold text-ink-700 mb-1.5; }
   .field-hint { @apply block text-xs text-ink-500 mt-1.5; }
   .field {
-    @apply w-full h-11 rounded-xl border border-rule-strong bg-white px-3.5 text-[15px] text-ink
-           placeholder:text-ink-400 transition-colors
+    @apply w-full h-11 rounded-lg border border-rule-strong bg-white px-3.5 text-sm text-ink
            focus:outline-none focus:border-grade focus:ring-4 focus:ring-grade/15;
+    transition: border-color 140ms, box-shadow 140ms;
   }
+  textarea.field { @apply h-auto min-h-[88px] py-2.5; }
+  .field[aria-invalid="true"] { @apply border-pen; }
 
   /* أسطح */
   .sheet { @apply bg-white border border-rule rounded-sheet; }
   .sheet-pad { @apply p-4 sm:p-6; }
 
+  /* النوافذ: من تحت على الموبايل، وفي النص على الشاشة الكبيرة */
+  .overlay {
+    @apply fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-ink/60 text-right animate-fade-in;
+  }
+  .modal {
+    @apply bg-white w-full max-h-[92dvh] overflow-y-auto overscroll-contain rounded-t-sheet sm:rounded-sheet
+           p-5 sm:p-6 shadow-lift animate-pop;
+    padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
+  }
+
+  /* تنبيهات داخل الصفحة */
+  .note { @apply rounded-lg px-4 py-3 text-sm bg-ink-100 text-ink-700; }
+  .note-warn { @apply bg-warn-100 text-warn-700; }
+  .note-pen { @apply bg-pen-100 text-pen-700; }
+  .note-grade { @apply bg-grade-100 text-grade-700; }
+
   /* شارات */
-  .chip { @apply inline-flex items-center gap-1.5 h-6 px-2 rounded-md text-xs font-semibold whitespace-nowrap; }
+  .spinner { @apply inline-block w-4 h-4 rounded-full border-2 border-current border-t-transparent animate-spin; }
+
+  .chip { @apply inline-flex items-center gap-1.5 h-6 px-2 rounded-md text-xs font-medium whitespace-nowrap; }
   .chip-grade { @apply chip bg-grade-100 text-grade-700; }
   .chip-ink { @apply chip bg-ink-100 text-ink-700; }
-  .chip-pen { @apply chip bg-pen-100 text-pen; }
-  .chip-violet { @apply chip bg-violet-50 text-violet-700; }
+  .chip-pen { @apply chip bg-pen-100 text-pen-700; }
+  .chip-warn { @apply chip bg-warn-100 text-warn-700; }
+
+  /* تبديل بين اختيارات قليلة */
+  .segmented { @apply inline-flex p-1 rounded-lg bg-ink-100; }
+  .segmented > button {
+    @apply h-9 px-3.5 rounded-md text-xs font-semibold text-ink-600 inline-flex items-center justify-center gap-2 whitespace-nowrap transition-colors hover:text-ink;
+  }
+  .segmented > button[aria-selected="true"], .segmented > button[aria-pressed="true"] { @apply bg-white text-ink; }
+
+  /* جداول */
+  .table { @apply w-full text-right text-sm; }
+  .table th { @apply h-11 px-4 text-xs font-medium text-ink-500 whitespace-nowrap border-b border-rule; }
+  .table td { @apply px-4 py-3 border-b border-rule align-middle; }
+  .table tbody tr:last-child td { @apply border-b-0; }
+  .table tbody tr { transition: background-color 120ms; }
+  .table tbody tr:hover { @apply bg-paper; }
+
+  /* تحميل: نفس شكل المحتوى اللي جاي */
+  .skeleton { @apply rounded-md bg-ink-200/70 animate-pulse; }
 
   /* الفقاعة — العنصر المميز للهوية */
   .bubble {
-    @apply inline-flex items-center justify-center rounded-full border-[1.5px] border-ink-300 text-ink-500
-           font-display font-semibold leading-none;
+    @apply inline-flex items-center justify-center rounded-full border-[1.5px] border-ink-300 text-ink-500 font-semibold leading-none;
   }
   .bubble-filled { @apply bg-ink border-ink text-white; }
   .bubble-right { @apply bg-grade border-grade text-white; }
   .bubble-wrong { @apply bg-white border-pen text-pen; }
 
-  /* الكود (كود الامتحان) */
+  /* كود الامتحان */
   .code-tag {
-    @apply inline-flex items-center h-7 px-2.5 rounded-md bg-paper border border-rule font-mono text-[13px]
-           font-semibold tracking-[0.12em] text-ink;
+    @apply inline-flex items-center h-7 px-2.5 rounded-md bg-paper border border-rule text-xs font-semibold text-ink;
+    letter-spacing: 0.1em;
     direction: ltr;
   }
 
-  /* ===== عناصر داخل الرأس الكحلي (hero-band) ===== */
-  .hero-band .chip-ink { @apply bg-white/10 text-white; }
-  .hero-band .chip-grade { @apply bg-grade/25 text-grade-200; }
-  .hero-band .chip-pen { @apply bg-pen/25 text-[#FFC2BB]; }
-  .hero-band .chip-violet { @apply bg-violet-400/20 text-violet-200; }
-  .hero-band .btn-outline { @apply bg-white/10 border-white/15 text-white hover:bg-white/15 hover:border-white/25; }
-  .hero-band .btn-ghost { @apply text-ink-200 hover:text-white hover:bg-white/10; }
-  .hero-band .btn-ink { @apply bg-white text-ink hover:bg-ink-100; }
-  .hero-band .btn-icon { @apply text-ink-300 hover:text-white hover:bg-white/10; }
-  .hero-band .code-tag { @apply bg-white/10 border-white/15 text-white; }
+  /* أسطح كحلية: هيدر الموقع والهيرو وصفحات الدخول */
+  .on-ink .btn-outline { @apply bg-transparent border-white/30 text-white hover:bg-white/10 hover:border-white/50; }
+  .on-ink .btn-ghost { @apply text-ink-200 hover:text-white hover:bg-white/10; }
+  .on-ink .btn-icon { @apply text-ink-200 hover:text-white hover:bg-white/10; }
+  .on-ink :focus-visible, .on-ink:focus-visible { outline-color: #fff; }
 
-  /* عنوان قسم داخل الصفحات: خط عريض صغير مع رابط اختياري */
-  .section-title { @apply font-display font-semibold text-[17px] sm:text-lg text-ink; }
-
-  /* بلاطة إجراء سريع (موبايل أولاً) */
-  .action-tile {
-    @apply flex items-center gap-3 p-3.5 rounded-2xl bg-white border border-rule text-right
-           transition-colors hover:border-ink-300 active:bg-paper;
-  }
-  .action-tile-icon { @apply w-11 h-11 rounded-xl flex items-center justify-center shrink-0; }
+  .section-title { @apply font-bold text-lg text-ink; }
 }
 
 /* =========================================================
@@ -114,6 +200,8 @@
 ========================================================= */
 @layer utilities {
   .tabular { font-variant-numeric: tabular-nums; }
+  .reveal { opacity: 0; transform: translateY(14px); }
+  .reveal.is-in { opacity: 1; transform: none; transition: opacity 420ms ease-out, transform 420ms cubic-bezier(0.2, 0.8, 0.2, 1); }
   .scrollbar-none { scrollbar-width: none; }
   .scrollbar-none::-webkit-scrollbar { display: none; }
 
@@ -142,12 +230,42 @@
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+  .reveal { opacity: 1; transform: none; }
 }
 
 /* حماية مذكرات المعلمين ضد الطباعة والنسخ */
+.print-document {
+  display: none;
+}
+
+@page {
+  size: A4;
+  margin: 10mm;
+}
+
+/* الطباعة ممنوعة لحماية الامتحانات، إلا المحتوى الموجود داخل PrintDocument
+   (ورقة الإجابة الفارغة، تقرير ولي الأمر، شهادة التقدير) */
 @media print {
-  body {
+  body:not(.printing-document),
+  body.printing-document > :not(.print-document) {
     display: none !important;
+  }
+
+  body.printing-document {
+    background: #fff;
+  }
+
+  .print-document {
+    display: block;
+  }
+
+  .print-document li,
+  .print-document img {
+    break-inside: avoid;
+  }
+
+  .print-page + .print-page {
+    break-before: page;
   }
 }
 
@@ -158,18 +276,9 @@
   user-select: none;
 }
 
-/* ===== مقياس الخط =====
-   الحد الأدنى 12px لأي نص، و13px للنصوص الثانوية (text-xs في tailwind.config.js).
-   لوحات المعلم على الشاشات الواسعة تكبر النصوص الأساسية درجة لكثافة البيانات. */
-@media (min-width: 768px) {
-  .teacher-readable .text-sm { font-size: 15px; }
-  .teacher-readable .text-base { font-size: 17px; }
-  .teacher-readable .text-lg { font-size: 19px; }
-}
-
 /* على الموبايل: حقول الإدخال 16px على الأقل حتى لا يكبّر Safari الصفحة عند لمس الحقل */
 @media (max-width: 639px) {
-  :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]), select, textarea):not([class*="text-lg"]):not([class*="text-xl"]):not([class*="text-2xl"]):not([class*="text-3xl"]) {
-    font-size: 16px;
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]), select, textarea {
+    font-size: 1.0625rem !important;
   }
 }

@@ -75,7 +75,7 @@ export default function StudentDashboardPage() {
       <StudentAIChatModal
         isOpen={isChatOpen}
         onClose={() => setIsChatOpen(false)}
-        studentName={studentUser?.name || 'يا بطل'}
+        studentName={studentUser?.name || ''}
         contextQuestion={chatContextQuestion}
         onClearContext={() => setChatContextQuestion(null)}
       />
