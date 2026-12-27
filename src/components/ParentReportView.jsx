@@ -193,7 +193,9 @@ export default function ParentReportView({ attemptId, onBack }) {
                   )}
                 </div>
                 <span className={`shrink-0 text-sm font-semibold tabular ${ans.isCorrect ? 'text-grade-700' : 'text-ink-500'}`}>
-                  {ans.degreeEarned ? marksLabel(ans.degreeEarned) : '0'}
+                  {ans.degreeEarned > 0 && ans.degreeEarned < ans.maxDegree
+                    ? `${ans.degreeEarned} من ${ans.maxDegree}`
+                    : ans.degreeEarned ? marksLabel(ans.degreeEarned) : '0'}
                 </span>
               </li>
             );

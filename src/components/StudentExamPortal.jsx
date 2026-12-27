@@ -11,6 +11,7 @@ import MathText from './MathText';
 import { answersNote } from '../utils/examDates';
 import { fileToJpeg } from '../utils/image';
 import { countBlanks } from '../utils/extraction';
+import { joinBlanks, splitBlanks } from '../utils/answerText';
 
 const LETTERS = ['أ', 'ب', 'ج', 'د'];
 
@@ -638,6 +639,7 @@ function Watermark({ name, phone, count, className }) {
 function Question({ q, value, image, uploading, onAnswer, onPickPhoto, onUpload, onRemoveImage }) {
   const { type, title, options, image: diagram } = parseQuestion(q);
   const fieldId = `answer-${q.id}`;
+  const blankCount = countBlanks(title);
 
   return (
     <li className="p-4 sm:p-5">
@@ -696,9 +698,29 @@ function Question({ q, value, image, uploading, onAnswer, onPickPhoto, onUpload,
 
       {type === 'FILL_BLANK' && (
         <div className="mt-3">
-          <label htmlFor={fieldId} className="field-label">إجابتك</label>
-          <input id={fieldId} type="text" value={value} onChange={(e) => onAnswer(e.target.value)} className="field" autoComplete="off" />
-          {countBlanks(title) > 1 && <span className="field-hint">فيه أكتر من فراغ. اكتبهم بالترتيب، وافصل بينهم بفاصلة.</span>}
+          {blankCount > 1 ? (
+            <div className="grid sm:grid-cols-2 gap-3">
+              {splitBlanks(value, blankCount).map((part, i, parts) => (
+                <div key={i}>
+                  <label htmlFor={`${fieldId}-${i}`} className="field-label">الفراغ {i + 1}</label>
+                  <input
+                    id={`${fieldId}-${i}`}
+                    type="text"
+                    value={part}
+                    onChange={(e) => onAnswer(joinBlanks(parts.map((p, k) => (k === i ? e.target.value : p))))}
+                    dir={part ? 'auto' : undefined}
+                    className="field text-right"
+                    autoComplete="off"
+                  />
+                </div>
+              ))}
+            </div>
+          ) : (
+            <>
+              <label htmlFor={fieldId} className="field-label">إجابتك</label>
+              <input id={fieldId} type="text" value={value} onChange={(e) => onAnswer(e.target.value)} className="field" autoComplete="off" />
+            </>
+          )}
         </div>
       )}
 

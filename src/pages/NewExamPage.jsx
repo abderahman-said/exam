@@ -1080,15 +1080,15 @@ export default function NewExamPage() {
                             type="text"
                             value={q.correctAnswer}
                             onChange={(e) => handleUpdateQuestion(qIndex, 'correctAnswer', e.target.value)}
-                            placeholder="مثال: أوم، Ohm"
+                            placeholder="مثال: أوم أو Ohm"
                             dir={q.correctAnswer ? 'auto' : undefined}
                             className="field text-right"
                             required
                           />
                           <span className="field-hint">
                             {countBlanks(q.text) > 1
-                              ? `السؤال فيه ${countBlanks(q.text)} فراغات. اكتب إجابة كل فراغ بالترتيب وبينهم فاصلة، والطالب ياخد الدرجة لو كلهم صح.`
-                              : 'لو فيه أكتر من إجابة مقبولة افصلهم بفاصلة. المسافات والهمزات وشكل الأرقام مابتفرقش. لو الوحدة مهمة اكتبها.'}
+                              ? `السؤال فيه ${countBlanks(q.text)} فراغات. اكتب إجابة كل فراغ بالترتيب وبينهم فاصلة. الدرجة بتتقسم عليهم بالتساوي.`
+                              : 'لو أكتر من إجابة تنفع، اكتب بينهم «أو». ولو مطلوبين كلهم مع بعض، افصلهم بفاصلة. لو الوحدة مهمة اكتبها.'}
                           </span>
                         </div>
                       )}
