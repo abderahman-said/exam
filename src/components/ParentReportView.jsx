@@ -6,6 +6,7 @@ import Certificate from './Certificate';
 import Logo from './Logo';
 import PrintDocument from './PrintDocument';
 import { PrintableCertificate, PrintableReport } from './PrintableResults';
+import { answersNote } from '../utils/examDates';
 
 /** نص الاختيار جنب حرفه. متخزنة {أ: ...} أو [..., ...] بالترتيب */
 const optionText = (options, letter) => {
@@ -67,7 +68,7 @@ export default function ParentReportView({ attemptId, onBack }) {
 
   const { percentage, isHonored } = report;
   const passed = percentage >= 50;
-  const wrongCount = report.answers.filter((a) => !a.isCorrect).length;
+  const wrongCount = report.wrongCount ?? report.answers.filter((a) => !a.isCorrect).length;
   const level = percentage >= 85 ? 'ممتاز' : percentage >= 70 ? 'جيد جداً' : passed ? 'ناجح' : 'محتاج متابعة';
 
   return (
@@ -150,6 +151,7 @@ export default function ParentReportView({ attemptId, onBack }) {
       {/* الإجابات */}
       <section className="sheet mt-4" aria-labelledby="answers-title">
         <h2 id="answers-title" className="px-4 sm:px-6 py-4 text-base font-bold text-ink border-b border-rule">إجابات الأسئلة</h2>
+        {report.answersHidden && <p className="px-4 sm:px-6 py-5 text-sm text-ink-600">{answersNote(report.answersAt)}</p>}
         <ol className="divide-y divide-rule">
           {report.answers.map((ans) => {
             const isMcq = ans.questionType === 'MCQ';

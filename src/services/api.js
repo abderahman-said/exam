@@ -74,6 +74,7 @@ export const examsAPI = {
     headers: { 'Content-Type': 'multipart/form-data' }
   }),
   duplicate: (id, data) => api.post(`/exams/${id}/duplicate`, data),
+  updateSchedule: (id, data) => api.patch(`/exams/${id}/schedule`, data),
   exportExcelUrl: (id) => `${API_BASE}/exams/${id}/export-excel?token=${localStorage.getItem('teacher_token') || localStorage.getItem('auth_token') || ''}`,
   omrScanSubmit: (id, data) => api.post(`/exams/${id}/omr-scan`, data),
   aiGradeEssay: (data) => api.post('/exams/ai-grade-essay', data),

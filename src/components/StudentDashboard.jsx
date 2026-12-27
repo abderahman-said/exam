@@ -10,6 +10,7 @@ import Modal, { ModalHeader } from './Modal';
 import { notify } from './Feedback';
 import PrintDocument from './PrintDocument';
 import { PrintableCertificate } from './PrintableResults';
+import { answersNote, formatDeadline } from '../utils/examDates';
 
 export const TAB_TITLES = {
   available: 'امتحاناتك المفتوحة',
@@ -196,6 +197,7 @@ export default function StudentDashboard({ onStartExam, onLogout, onOpenChatWith
                     <span>{questionsLabel(exam.questionsCount)}</span>
                     <span>{marksLabel(exam.totalDegree)}</span>
                     <span>{exam.type === 'ANSWER_SHEET' ? 'ورقة إجابة (بابل شيت)' : 'أسئلة تفصيلية'}</span>
+                    {exam.endsAt && <span className="font-semibold text-ink-700">آخر موعد {formatDeadline(exam.endsAt)}</span>}
                   </p>
                 </div>
                 <button onClick={() => onStartExam(exam.code, student.name)} className="btn-primary">
@@ -221,6 +223,7 @@ export default function StudentDashboard({ onStartExam, onLogout, onOpenChatWith
                   <p className="text-xs text-ink-500">
                     {[att.subject, new Date(att.submittedAt).toLocaleString('ar-EG-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short' })].filter(Boolean).join('، ')}
                   </p>
+                  {att.answersHidden && <p className="mt-1 text-xs text-ink-600">{answersNote(att.answersAt)}</p>}
                 </div>
                 <p className="tabular text-sm text-ink-500">
                   <span className="text-lg font-bold text-ink">{att.score}</span> من {att.totalDegree}
@@ -243,7 +246,11 @@ export default function StudentDashboard({ onStartExam, onLogout, onOpenChatWith
       {/* ================= بنك الأخطاء ================= */}
       {activeTab === 'errors' && (
         errorBank.length === 0 ? (
-          <EmptyState title="بنك أخطائك فاضي">كل إجاباتك في الامتحانات اللي فاتت كانت صح.</EmptyState>
+          <EmptyState title="بنك أخطائك فاضي">
+            {completedExams.some((e) => e.answersHidden)
+              ? 'أسئلتك الغلط هتنزل هنا لما الإجابات الصح تظهر.'
+              : 'كل إجاباتك في الامتحانات اللي فاتت كانت صح.'}
+          </EmptyState>
         ) : (
           <div className="space-y-4">
             {availableSubjects.length > 2 && (

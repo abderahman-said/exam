@@ -1,5 +1,6 @@
 import React from 'react';
 import Logo, { LogoMark } from './Logo';
+import { answersNote } from '../utils/examDates';
 
 const formatDate = (date) => (date ? new Date(date).toLocaleDateString('ar-EG-u-nu-latn') : '-');
 
@@ -74,7 +75,11 @@ export function PrintableReport({ report }) {
 
       <div>
         <h2 className="text-[18px] leading-[28px] font-bold">نتيجة الأسئلة</h2>
-        <p className="text-[14px] leading-[20px] text-slate-600">{correctCount} إجابة صحيحة من {report.answers.length}. تفاصيل الأسئلة وشرحها على رابط التقرير.</p>
+        <p className="text-[14px] leading-[20px] text-slate-600">
+          {report.answersHidden
+            ? answersNote(report.answersAt)
+            : `${correctCount} إجابة صحيحة من ${report.answers.length}. تفاصيل الأسئلة وشرحها على رابط التقرير.`}
+        </p>
         <ol className="mt-3 grid grid-cols-5 gap-2 text-[14px] leading-[20px]">
           {report.answers.map((a) => (
             <li key={a.questionIndex} className="flex items-center justify-between border border-slate-300 rounded-lg px-2 py-1.5">
