@@ -1,8 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { 
-  MessageSquare, Send, X, Bot, Sparkles, User, RefreshCw, 
-  Copy, Check, BookOpen, HelpCircle, Lightbulb, Zap, Maximize2, Minimize2, Compass
-} from 'lucide-react';
+import { Check, Copy, Maximize2, Minimize2, RefreshCw, X } from 'lucide-react';
+import { confirmAction } from './Feedback';
+import Modal from './Modal';
 import { studentAPI } from '../services/api';
 
 // دالة مساعدة لفك نصوص الأسئلة المخزنة بتنسيق JSON إن وجدت
@@ -20,7 +19,7 @@ function getCleanQuestionText(raw) {
 export default function StudentAIChatModal({ 
   isOpen, 
   onClose, 
-  studentName = 'يا بطل',
+  studentName = '',
   contextQuestion = null,
   onClearContext = null
 }) {
@@ -28,12 +27,9 @@ export default function StudentAIChatModal({
     {
       id: 'welcome',
       role: 'assistant',
-      content: `أهلاً بك يا ${studentName}! 👨‍🏫✨
-أنا «مستر كَنترول» - معلمك الخصوصي الشامل لجميع المواد الدراسية في المناهج المصرية 🇪🇬 (فيزياء، كيمياء، أحياء، رياضيات، لغة عربية، لغة إنجليزية، فلسفة، تاريخ...).
-
-✨ **مش محتاج تحدد المادة!**
-اسألني عن أي سؤال أو مسألة في أي مادة، وهتعرف عليها بذكاء وهشرحهالك خطوة بخطوة بطريقة مبسطة مع أمثلة وتريكات امتحانات الثانوية العامة! 💪🎯`,
-      timestamp: new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })
+      content: `أهلاً، أنا مستر كَنترول.
+اكتب سؤالك أو المسألة زي ما هي في أي مادة، وهشرحهالك خطوة بخطوة.`,
+      timestamp: new Date().toLocaleTimeString('ar-EG-u-nu-latn', { hour: '2-digit', minute: '2-digit' })
     }
   ]);
 
@@ -67,11 +63,11 @@ export default function StudentAIChatModal({
         id: 'user-ask-' + Date.now(),
         role: 'user',
         content: `يا مستر، أخطأت في السؤال رقم (${qNum}) من امتحان "${examName}" ومحتاجك تشرحهولي:
-📌 **السؤال:** "${qText || 'سؤال في ' + (contextQuestion.subject || 'المادة')}"
-• إجابتي التي اخترتها: (${contextQuestion.studentAnswer || 'فارغ'}) ❌
-• الإجابة الصحيحة النموذجية: (${contextQuestion.correctAnswer || 'غير محدد'}) ✅
+**السؤال:** "${qText || 'سؤال في ' + (contextQuestion.subject || 'المادة')}"
+• إجابتي التي اخترتها: (${contextQuestion.studentAnswer || 'فارغ'})
+• الإجابة الصحيحة النموذجية: (${contextQuestion.correctAnswer || 'غير محدد'})
 ممكن تشرحلي الفكرة وازاي أحله وليه اختياري كان غلط؟`,
-        timestamp: new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })
+        timestamp: new Date().toLocaleTimeString('ar-EG-u-nu-latn', { hour: '2-digit', minute: '2-digit' })
       };
 
       setMessages(prev => [...prev, userAskMsg]);
@@ -91,7 +87,7 @@ export default function StudentAIChatModal({
             id: 'ai-reply-' + Date.now(),
             role: 'assistant',
             content: aiReply,
-            timestamp: new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }),
+            timestamp: new Date().toLocaleTimeString('ar-EG-u-nu-latn', { hour: '2-digit', minute: '2-digit' }),
             provider: res.data?.provider || 'Google Gemini AI Tutor'
           }
         ]);
@@ -102,8 +98,8 @@ export default function StudentAIChatModal({
           {
             id: 'ai-err-' + Date.now(),
             role: 'assistant',
-            content: `أهلاً بك يا ${studentName}! بخصوص السؤال رقم (${qNum}) من "${examName}": الإجابة الصحيحة هي (${contextQuestion.correctAnswer}). اكتب لي الجزئية اللي حسيتها مش واضحة في السؤال وهشرحهالك فوراً بمثال مبسط! 💡`,
-            timestamp: new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })
+            content: (err.response?.status === 429 && err.response.data?.error) || `بخصوص السؤال رقم (${qNum}) من "${examName}": الإجابة الصحيحة هي (${contextQuestion.correctAnswer}). اكتب لي الجزئية اللي حسيتها مش واضحة في السؤال وهشرحهالك فوراً بمثال مبسط!`,
+            timestamp: new Date().toLocaleTimeString('ar-EG-u-nu-latn', { hour: '2-digit', minute: '2-digit' })
           }
         ]);
       }).finally(() => {
@@ -132,7 +128,7 @@ export default function StudentAIChatModal({
       id: 'user-' + Date.now(),
       role: 'user',
       content: textToSend.trim(),
-      timestamp: new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })
+      timestamp: new Date().toLocaleTimeString('ar-EG-u-nu-latn', { hour: '2-digit', minute: '2-digit' })
     };
 
     const newMessages = [...messages, userMsg];
@@ -164,7 +160,7 @@ export default function StudentAIChatModal({
           id: 'ai-' + Date.now(),
           role: 'assistant',
           content: aiReply,
-          timestamp: new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }),
+          timestamp: new Date().toLocaleTimeString('ar-EG-u-nu-latn', { hour: '2-digit', minute: '2-digit' }),
           provider: res.data?.provider
         }
       ]);
@@ -175,8 +171,8 @@ export default function StudentAIChatModal({
         {
           id: 'err-' + Date.now(),
           role: 'assistant',
-          content: 'عذراً يا بطل، واجهت مشكلة في الاتصال بالخادم. يرجى التأكد من اتصال الإنترنت وإعادة المحاولة. مستر كَنترول في انتظارك! 👨‍🏫',
-          timestamp: new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })
+          content: (err.response?.status === 429 && err.response.data?.error) || 'عذراً يا بطل، واجهت مشكلة في الاتصال بالخادم. يرجى التأكد من اتصال الإنترنت وإعادة المحاولة. مستر كَنترول في انتظارك!',
+          timestamp: new Date().toLocaleTimeString('ar-EG-u-nu-latn', { hour: '2-digit', minute: '2-digit' })
         }
       ]);
     } finally {
@@ -190,14 +186,14 @@ export default function StudentAIChatModal({
     setTimeout(() => setCopiedId(null), 2000);
   };
 
-  const handleClearChat = () => {
-    if (confirm('هل تريد بدء جلسة مذاكرة جديدة ومسح الرسائل الحالية؟')) {
+  const handleClearChat = async () => {
+    if (await confirmAction({ title: 'تبدأ محادثة جديدة؟', body: 'الرسايل الحالية هتتمسح.', confirmLabel: 'ابدأ من جديد' })) {
       setMessages([
         {
           id: 'welcome-' + Date.now(),
           role: 'assistant',
-          content: `أهلاً بك من جديد يا ${studentName}! 👨‍🏫 مسحنا الرسائل السابقة وجاهز لأي سؤال جديد في أي مادة (فيزياء، كيمياء، أحياء، رياضيات، عربي، إنجليزي...). اسألني عن أي حاجة!`,
-          timestamp: new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })
+          content: `بدأنا من جديد. اكتب سؤالك في أي مادة.`,
+          timestamp: new Date().toLocaleTimeString('ar-EG-u-nu-latn', { hour: '2-digit', minute: '2-digit' })
         }
       ]);
       setActiveContext(null);
@@ -206,262 +202,104 @@ export default function StudentAIChatModal({
     }
   };
 
-  const quickPrompts = [
-    { label: '⚡ قاعدة لنز في الفيزياء', prompt: 'يا مستر، اشرح لي قاعدة لنز في الحث الكهرومغناطيسي بطريقة سهلة ومثال من الحياة اليومية' },
-    { label: '📐 مسائل كيرشوف والرياضيات', prompt: 'إزاي أحل أي مسألة كيرشوف أول وتاني بخطوات منظمة تضمن إني ما اتلخبطش في الإشارات؟' },
-    { label: '🧪 معادلات الكيمياء العضوية', prompt: 'اشرحلي ببساطة الفرق بين تفاعلات الإضافة والاستبدال في الكيمياء العضوية' },
-    { label: '📖 إعراب وقواعد النحو', prompt: 'اشرحلي الفرق بين لا النافية للجنس ولا النافية للفعل وإعراب الاسم بعد كل واحدة' },
-    { label: '🎯 اختبرني بسؤال ذكي', prompt: 'اسألني سؤال تطبيقي ذكي من أسئلة الامتحانات يختبر فهمي ويكون فيه فكرة غير تقليدية!' },
-  ];
-
   if (!isOpen) return null;
 
+  const dropContext = () => {
+    setActiveContext(null);
+    lastProcessedContextRef.current = null;
+    if (onClearContext) onClearContext();
+  };
+
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-ink/60 backdrop-blur-xs font-cairo text-right selection:bg-grade selection:text-white">
-      
-      {/* Container */}
-      <div className={`bg-white w-full flex flex-col shadow-lift transition-all duration-200 border border-rule ${
-        isMaximized 
-          ? 'h-full sm:h-[95vh] sm:max-w-4xl sm:rounded-sheet' 
-          : 'h-[92vh] sm:h-[650px] sm:max-w-2xl sm:rounded-sheet rounded-t-[2rem]'
-      } overflow-hidden`}>
-        
-        {/* ========================================================
-            1. الهيدر العلوي للمحادثة (Tutor Chat Header)
-        ======================================================== */}
-        <div className="px-5 py-3.5 bg-ink text-white flex items-center justify-between shrink-0 shadow-xs">
-          
-          <div className="flex items-center gap-3">
-            <div className="relative">
-              <div className="w-10 h-10 rounded-xl bg-white/10 backdrop-blur-md border border-white/20 flex items-center justify-center text-xl shadow-inner">
-                👨‍🏫
-              </div>
-              <span className="w-3 h-3 bg-emerald-400 border-2 border-ink rounded-full absolute -bottom-0.5 -left-0.5 animate-pulse" title="متصل الآن ومتاح لمساعدتك" />
-            </div>
-
-            <div>
-              <div className="flex items-center gap-2">
-                <h3 className="text-sm font-black text-white">مستر كَنترول الذكي</h3>
-                <span className="text-[12px] bg-emerald-500/25 border border-grade-200 text-grade-400 px-2 py-0.5 rounded-full font-bold">
-                  AI Tutor 24/7
-                </span>
-              </div>
-              <p className="text-xs text-ink-200 font-bold flex items-center gap-1">
-                <span>معلمك الخصوصي الشامل لجميع المواد</span>
-                <span className="text-grade-400">• Gemini AI 🧠</span>
-              </p>
-            </div>
-          </div>
-
-          {/* أزرار التحكم بالنافذة */}
-          <div className="flex items-center gap-1.5">
-            <button
-              onClick={handleClearChat}
-              title="بدء جلسة مذاكرة جديدة ومسح الرسائل"
-              className="p-1.5 text-ink-200 hover:text-white hover:bg-white/10 rounded-xl transition"
-            >
-              <RefreshCw className="w-4 h-4" />
-            </button>
-
-            <button
-              onClick={() => setIsMaximized(!isMaximized)}
-              title={isMaximized ? "تصغير النافذة" : "تكبير النافذة"}
-              className="p-1.5 text-ink-200 hover:text-white hover:bg-white/10 rounded-xl transition hidden sm:inline-block"
-            >
-              {isMaximized ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
-            </button>
-
-            <button
-              onClick={onClose}
-              title="إغلاق الشات"
-              className="p-1.5 text-ink-200 hover:text-white hover:bg-red-500/30 rounded-xl transition"
-            >
-              <X className="w-5 h-5" />
-            </button>
-          </div>
-
+    <Modal
+      onClose={onClose}
+      label="مستر كَنترول"
+      className={`!p-0 !overflow-hidden flex flex-col h-[92dvh] ${isMaximized ? 'sm:h-[94dvh] sm:max-w-4xl' : 'sm:h-[680px] sm:max-w-2xl'}`}
+    >
+      <header className="on-ink bg-ink text-white pr-5 pl-2 h-16 flex items-center justify-between shrink-0">
+        <div>
+          <h2 className="font-bold text-base">مستر كَنترول{studentName ? ` مع ${studentName.split(' ')[0]}` : ''}</h2>
+          <p className="text-xs text-ink-300">شرح بالذكاء الاصطناعي في كل المواد</p>
         </div>
-
-        {/* ========================================================
-            2. شريط الوضع الشامل وسياق السؤال المثبت
-        ======================================================== */}
-        <div className="px-5 py-2.5 bg-paper border-b border-rule flex items-center justify-between gap-3 text-xs shrink-0">
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-black text-ink bg-white border border-rule px-2.5 py-1 rounded-xl flex items-center gap-1.5 shadow-2xs">
-              <span>🌐 معلم شامل لكافة المواد</span>
-              <span className="text-[12px] text-grade font-bold hidden sm:inline">• يتعرف على المادة تلقائياً</span>
-            </span>
-          </div>
-
-          {activeContext && (
-            <div className="flex items-center gap-1.5 bg-grade-50 border border-grade-200 text-grade px-2.5 py-1 rounded-xl text-[12px] font-black shrink-0">
-              <span>سياق السؤال #{activeContext.questionIndex || 1} ({activeContext.examTitle || 'الامتحان'})</span>
-              <button
-                onClick={() => {
-                  setActiveContext(null);
-                  lastProcessedContextRef.current = null;
-                  if (onClearContext) onClearContext();
-                }}
-                className="hover:text-pen mr-1 font-bold text-ink-500 hover:bg-pen-100 rounded px-1 transition"
-                title="إلغاء ربط السؤال"
-              >
-                ✕
-              </button>
-            </div>
-          )}
+        <div className="flex items-center">
+          <button onClick={handleClearChat} className="btn-icon" aria-label="ابدأ محادثة جديدة" title="ابدأ محادثة جديدة"><RefreshCw className="w-4 h-4" /></button>
+          <button onClick={() => setIsMaximized(!isMaximized)} className="btn-icon hidden sm:inline-flex" aria-label={isMaximized ? 'صغّر النافذة' : 'كبّر النافذة'} title={isMaximized ? 'صغّر النافذة' : 'كبّر النافذة'}>
+            {isMaximized ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+          </button>
+          <button onClick={onClose} className="btn-icon" aria-label="إغلاق" title="إغلاق"><X className="w-5 h-5" /></button>
         </div>
+      </header>
 
-        {/* كارت السؤال المثبت بالتفصيل (في حال فتح الشات لسؤال محدد) */}
-        {activeContext && (
-          <div className="px-5 py-2.5 bg-amber-50/80 border-b border-amber-200/80 text-xs shrink-0 flex items-center justify-between gap-2">
-            <div className="truncate flex items-center gap-1.5 text-right">
-              <span className="text-amber-600 font-bold shrink-0">📌</span>
-              <span className="font-black text-ink shrink-0">
-                سؤال رقم ({activeContext.questionIndex || 1}):
-              </span>
-              <span className="text-ink-700 truncate font-medium">
-                "{getCleanQuestionText(activeContext.questionText)}"
-              </span>
-            </div>
-            <div className="flex items-center gap-2 shrink-0 text-[12px] font-bold">
-              <span className="text-pen bg-pen-100 border border-pen/30 px-2 py-0.5 rounded-md">
-                إجابتك: {activeContext.studentAnswer || 'فارغ'} ❌
-              </span>
-              <span className="text-grade bg-grade-50 border border-grade-200 px-2 py-0.5 rounded-md">
-                الصحيحة: {activeContext.correctAnswer || 'غير محدد'} ✅
-              </span>
-            </div>
+      {activeContext && (
+        <div className="px-5 py-3 border-b border-rule flex items-center gap-3 shrink-0">
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-semibold text-ink truncate">
+              سؤال {activeContext.questionIndex || 1}: {getCleanQuestionText(activeContext.questionText)}
+            </p>
+            <p className="text-xs">
+              <span className="text-pen">إجابتك {activeContext.studentAnswer || 'فاضية'}</span>
+              <span className="text-grade-700 mr-3">الصح {activeContext.correctAnswer || 'غير محدد'}</span>
+            </p>
           </div>
-        )}
+          <button onClick={dropContext} className="btn-ghost btn-sm">سؤال تاني</button>
+        </div>
+      )}
 
-        {/* ========================================================
-            3. منطقة عرض رسائل المحادثة (Messages Stream)
-        ======================================================== */}
-        <div className="flex-1 p-4 sm:p-6 overflow-y-auto space-y-4 bg-paper">
-          
-          {messages.map((msg) => {
-            const isUser = msg.role === 'user';
-            return (
-              <div
-                key={msg.id}
-                className={`flex gap-3 max-w-[88%] sm:max-w-[80%] ${isUser ? 'mr-auto flex-row-reverse' : 'ml-auto'}`}
-              >
-                {/* Avatar */}
-                <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 text-sm shadow-xs ${
-                  isUser 
-                    ? 'bg-grade text-white' 
-                    : 'bg-ink text-white'
-                }`}>
-                  {isUser ? <User className="w-4 h-4" /> : '👨‍🏫'}
-                </div>
-
-                {/* Bubble */}
-                <div className="space-y-1">
-                  <div className={`p-4 rounded-sheet text-xs sm:text-sm leading-relaxed shadow-xs ${
-                    isUser
-                      ? 'bg-grade text-white rounded-tl-xs font-bold'
-                      : 'bg-white text-ink border border-rule rounded-tr-xs font-medium space-y-2'
-                  }`}>
-                    <div className="whitespace-pre-line">
-                      {msg.content}
-                    </div>
-
-                    {!isUser && (
-                      <div className="pt-2 border-t border-rule flex items-center justify-between text-[12px] text-ink-500 font-bold">
-                        <span>{msg.provider || 'Google Gemini AI'}</span>
-                        <button
-                          onClick={() => handleCopyText(msg.id, msg.content)}
-                          className="hover:text-grade flex items-center gap-1 transition p-1 rounded-lg hover:bg-ink-100"
-                          title="نسخ الشرح"
-                        >
-                          {copiedId === msg.id ? (
-                            <>
-                              <Check className="w-3 h-3 text-grade" />
-                              <span className="text-grade">تم النسخ</span>
-                            </>
-                          ) : (
-                            <>
-                              <Copy className="w-3 h-3" />
-                              <span>نسخ</span>
-                            </>
-                          )}
-                        </button>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Timestamp */}
-                  <p className={`text-[12px] text-ink-500 font-bold px-1 ${isUser ? 'text-left' : 'text-right'}`}>
-                    {msg.timestamp}
-                  </p>
-                </div>
+      <div className="flex-1 p-4 sm:p-6 overflow-y-auto overscroll-contain space-y-4 bg-paper" aria-live="polite">
+        {messages.map((msg) => {
+          const isUser = msg.role === 'user';
+          return (
+            <div key={msg.id} className={`w-fit max-w-[88%] sm:max-w-[80%] ${isUser ? 'mr-auto' : ''}`}>
+              <div className={`px-4 py-3 rounded-sheet text-sm whitespace-pre-line break-words ${isUser ? 'bg-ink text-white rounded-bl-sm' : 'bg-white border border-rule rounded-br-sm'}`}>
+                <RichText text={msg.content} />
               </div>
-            );
-          })}
-
-          {/* Loading Indicator */}
-          {loading && (
-            <div className="flex gap-3 max-w-[80%] ml-auto animate-in fade-in duration-150">
-              <div className="w-8 h-8 rounded-xl bg-ink text-white flex items-center justify-center text-sm shrink-0">
-                👨‍🏫
-              </div>
-              <div className="p-4 bg-white border border-rule rounded-sheet rounded-tr-xs shadow-xs space-y-2">
-                <div className="flex items-center gap-1.5 text-xs font-bold text-grade">
-                  <Sparkles className="w-3.5 h-3.5 animate-spin" />
-                  <span>مستر كَنترول يحلل السؤال ويبسط الشرح لك بـ Google Gemini...</span>
-                </div>
-                <div className="flex items-center gap-1.5 py-1">
-                  <span className="w-2 h-2 rounded-full bg-grade animate-bounce" style={{ animationDelay: '0ms' }} />
-                  <span className="w-2 h-2 rounded-full bg-grade animate-bounce" style={{ animationDelay: '150ms' }} />
-                  <span className="w-2 h-2 rounded-full bg-grade animate-bounce" style={{ animationDelay: '300ms' }} />
-                </div>
+              <div className={`mt-1 flex items-center gap-2 px-1 text-xs text-ink-500 tabular ${isUser ? 'justify-end' : ''}`}>
+                {msg.timestamp}
+                {!isUser && !msg.id.startsWith('welcome') && (
+                  <button onClick={() => handleCopyText(msg.id, msg.content)} className="btn-ghost btn-sm px-2">
+                    {copiedId === msg.id ? <Check className="w-3.5 h-3.5 text-grade" /> : <Copy className="w-3.5 h-3.5" />}
+                    {copiedId === msg.id ? 'اتنسخ' : 'انسخ'}
+                  </button>
+                )}
               </div>
             </div>
-          )}
-
-          <div ref={messagesEndRef} />
-        </div>
-
-        
-
-        {/* ========================================================
-            5. حقل إدخال الرسالة (Chat Input Bar)
-        ======================================================== */}
-        <div className="p-3.5 sm:p-4 bg-white border-t border-rule shrink-0">
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              handleSendMessage();
-            }}
-            className="flex items-center gap-2"
-          >
-            <input
-              ref={inputRef}
-              type="text"
-              value={inputMessage}
-              onChange={(e) => setInputMessage(e.target.value)}
-              placeholder="اكتب أي سؤال أو مسألة في أي مادة (فيزياء، كيمياء، رياضيات، عربي، إنجليزي...)"
-              disabled={loading}
-              className="flex-1 bg-paper border border-rule rounded-xl px-4 py-3 text-xs sm:text-sm font-bold text-ink placeholder:text-ink-500 focus:outline-none focus:border-grade focus:ring-2 focus:ring-grade/20 transition"
-            />
-
-            <button
-              type="submit"
-              disabled={loading || !inputMessage.trim()}
-              className="bg-grade hover:bg-grade-600 disabled:opacity-40 text-white p-3.5 rounded-xl shadow-xs transition active:scale-95 flex items-center justify-center shrink-0"
-              title="إرسال السؤال"
-            >
-              <Send className="w-4 h-4 rotate-180" />
-            </button>
-          </form>
-
-          <p className="text-[12px] text-ink-500 text-center font-bold mt-2">
-            مستر كَنترول الذكي مدعوم بنماذج Google Gemini للتعليم الثانوي والإعدادي في مصر 🇪🇬
+          );
+        })}
+        {loading && (
+          <p role="status" className="w-fit flex items-center gap-3 px-4 py-3 rounded-sheet rounded-br-sm bg-white border border-rule text-sm text-ink-600">
+            <span className="spinner" aria-hidden="true" />
+            بيكتب الشرح…
           </p>
-        </div>
-
+        )}
+        <div ref={messagesEndRef} />
       </div>
 
-    </div>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          handleSendMessage();
+        }}
+        className="flex items-center gap-2 p-3 sm:p-4 border-t border-rule shrink-0 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+      >
+        <label htmlFor="ai-question" className="sr-only">سؤالك</label>
+        <input
+          id="ai-question"
+          ref={inputRef}
+          type="text"
+          value={inputMessage}
+          onChange={(e) => setInputMessage(e.target.value)}
+          placeholder="اكتب سؤالك في أي مادة"
+          disabled={loading}
+          autoComplete="off"
+          className="field flex-1 min-w-0"
+        />
+        <button type="submit" disabled={loading || !inputMessage.trim()} className="btn-primary">ابعت</button>
+      </form>
+    </Modal>
   );
+}
+
+/** الشرح بييجي بنجمتين حوالين الكلام المهم: بنعرضه خط تقيل بدل النجوم */
+function RichText({ text }) {
+  return String(text).split(/\*\*(.+?)\*\*/g).map((part, i) => (i % 2 ? <strong key={i} className="font-bold">{part}</strong> : part));
 }

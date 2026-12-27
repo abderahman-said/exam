@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { Suspense, lazy, useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BookOpen, Users, CreditCard, Plus, Sparkles } from 'lucide-react';
 import AppShell from '../components/AppShell';
@@ -6,8 +6,12 @@ import ExamsDashboard from '../components/ExamsDashboard';
 import ExamDetailsView from '../components/ExamDetailsView';
 import GroupsManager from '../components/GroupsManager';
 import TeacherSubscriptionView from '../components/TeacherSubscriptionView';
-import AIEssayGraderModal from '../components/AIEssayGraderModal';
+import RenewalNotice from '../components/RenewalNotice';
+import { confirmAction } from '../components/Feedback';
 import { examsAPI, groupsAPI } from '../services/api';
+
+// النوافذ والشاشات التقيلة بتتحمّل لما المعلم يفتحها
+const AIEssayGraderModal = lazy(() => import('../components/AIEssayGraderModal'));
 
 export default function TeacherDashboardPage() {
   const navigate = useNavigate();
@@ -55,8 +59,8 @@ export default function TeacherDashboardPage() {
     }
   };
 
-  const handleLogout = () => {
-    if (window.confirm('هل تريد تسجيل الخروج من حساب المعلم؟')) {
+  const handleLogout = async () => {
+    if (await confirmAction({ title: 'تسجّل خروج من حسابك؟', confirmLabel: 'تسجيل الخروج' })) {
       localStorage.removeItem('teacher_token');
       localStorage.removeItem('teacher_user');
       navigate('/teacher/login');
@@ -74,11 +78,11 @@ export default function TeacherDashboardPage() {
   const nav = [
     { id: 'exams', label: 'الامتحانات', icon: BookOpen, count: exams.length, active: activeTab === 'exams', onClick: () => goTo('exams') },
     { id: 'groups', label: 'المجموعات والطلاب', shortLabel: 'المجموعات', icon: Users, count: groups.length, active: activeTab === 'groups', onClick: () => goTo('groups') },
-    { id: 'subscription', label: 'الاشتراك والأكواد', shortLabel: 'الاشتراك', icon: CreditCard, active: activeTab === 'subscription', onClick: () => goTo('subscription') },
+    { id: 'subscription', label: 'الاشتراك', icon: CreditCard, active: activeTab === 'subscription', onClick: () => goTo('subscription') },
   ];
 
   const tools = [
-    { id: 'ai-grader', label: 'مصحح المقالي AI', shortLabel: 'مصحح AI', icon: Sparkles, onClick: () => setIsAiGraderOpen(true) },
+    { id: 'ai-grader', label: 'مصحح المقالي', shortLabel: 'المقالي', icon: Sparkles, onClick: () => setIsAiGraderOpen(true) },
   ];
 
   return (
@@ -90,8 +94,9 @@ export default function TeacherDashboardPage() {
       user={{ name: teacher?.name || 'المعلم', subtitle: teacher?.phone || 'حساب معلم' }}
       onLogout={handleLogout}
       onBrandClick={() => goTo('exams')}
-      contentClassName="teacher-readable"
     >
+      {activeTab !== 'subscription' && !selectedExamId && <RenewalNotice onRenew={() => goTo('subscription')} />}
+
       {activeTab === 'exams' && (
         selectedExamId ? (
           <ExamDetailsView
@@ -120,13 +125,14 @@ export default function TeacherDashboardPage() {
       {activeTab === 'groups' && <GroupsManager />}
 
       {activeTab === 'subscription' && (
-        <TeacherSubscriptionView onBack={() => goTo('exams')} />
+        <TeacherSubscriptionView />
       )}
 
-      <AIEssayGraderModal
-        isOpen={isAiGraderOpen}
-        onClose={() => setIsAiGraderOpen(false)}
-      />
+      {isAiGraderOpen && (
+        <Suspense fallback={null}>
+          <AIEssayGraderModal isOpen onClose={() => setIsAiGraderOpen(false)} />
+        </Suspense>
+      )}
     </AppShell>
   );
 }

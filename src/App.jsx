@@ -1,6 +1,7 @@
 import React, { Suspense, lazy } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import LandingPage from './pages/LandingPage';
+import FeedbackHost from './components/Feedback';
 
 // تحميل كل بوابة عند الحاجة فقط لتقليل حجم التحميل الأول
 const TeacherLoginPage = lazy(() => import('./pages/TeacherLoginPage'));
@@ -17,7 +18,7 @@ const GroupRegisterPage = lazy(() => import('./pages/GroupRegisterPage'));
 function PageLoader() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-paper" role="status" aria-label="جارٍ التحميل">
-      <div className="w-8 h-8 border-[3px] border-grade border-t-transparent rounded-full animate-spin" />
+      <span className="spinner w-8 h-8 border-[3px] text-grade" />
     </div>
   );
 }
@@ -54,6 +55,7 @@ export default function App() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Suspense>
+      <FeedbackHost />
     </BrowserRouter>
   );
 }

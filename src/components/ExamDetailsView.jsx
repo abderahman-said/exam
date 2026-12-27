@@ -1,15 +1,21 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { 
-  ArrowRight, Download, Share2, AlertTriangle, CheckCircle, 
-  Trophy, TrendingUp, Users, Clock, Copy, Check, MessageSquare,
-  Camera, Printer, Shuffle, Sparkles, X, RefreshCw, Send, CheckCircle2,
-  Gift, ShieldAlert, ThumbsUp, ThumbsDown
+import React, { Suspense, lazy, useState, useEffect, useRef } from 'react';
+import { marksLabel, minutesLabel, questionsLabel, timesLabel } from '../utils/arabicCount';
+import {
+  AlertTriangle, ArrowRight, Camera, Check, Copy, CopyPlus, Download, Image as ImageIcon,
+  MessageSquare, Printer, Share2, Shuffle, Sparkles,
 } from 'lucide-react';
 import { examsAPI, BACKEND_URL } from '../services/api';
 import { createParentResultWhatsAppLink, createExamShareWhatsAppLink } from '../utils/whatsapp';
-import AIEssayGraderModal from './AIEssayGraderModal';
 import DuplicateExamModal from './DuplicateExamModal';
-import { StatStrip, HeroBand } from './AppShell';
+import AnswerSheet from './AnswerSheet';
+import { fileToSheetImage } from '../utils/image';
+import { PageHeader } from './AppShell';
+import Modal, { ModalHeader } from './Modal';
+import { confirmAction, notify } from './Feedback';
+
+const AIEssayGraderModal = lazy(() => import('./AIEssayGraderModal'));
+
+const MODEL_LABELS = { A: 'أ', B: 'ب', C: 'ج', D: 'د' };
 
 export default function ExamDetailsView({ examId, onBack }) {
   const [data, setData] = useState(null);
@@ -36,6 +42,9 @@ export default function ExamDetailsView({ examId, onBack }) {
   const [scanSuccess, setScanSuccess] = useState(null);
   const [uploadedSheetBase64, setUploadedSheetBase64] = useState(null);
   const [scanBreakdown, setScanBreakdown] = useState([]);
+  const [scanReview, setScanReview] = useState(null); // قراءة مشكوك فيها تنتظر مراجعة المعلم
+  const [scanPages, setScanPages] = useState([]); // صور صفحات الورقة الحالية، مكان كل صفحة برقمها
+  const [printModel, setPrintModel] = useState('A');
 
   // حالات مراجعة إجابات الطالب بالذكاء الاصطناعي واعتماد درجات المعلم
   const [aiReviewLoading, setAiReviewLoading] = useState({});
@@ -77,16 +86,15 @@ export default function ExamDetailsView({ examId, onBack }) {
       }
     } catch (err) {
       console.error(err);
-      alert('تعذر مراجعة الإجابة بالذكاء الاصطناعي حالياً');
+      notify('مقدرناش نراجع الإجابة دلوقتي. جرّب تاني.', 'error');
     } finally {
       setAiReviewLoading(prev => ({ ...prev, [q.id]: false }));
     }
   };
 
-  const handleUpdateGrade = async (attemptId, answerId, maxDegree) => {
+  const handleUpdateGrade = async (attemptId, answerId, maxDegree, degree) => {
     try {
       setSavingGradeId(answerId);
-      const degree = gradingDegreeMap[answerId] !== undefined ? gradingDegreeMap[answerId] : 0;
       const res = await examsAPI.updateAnswerGrade(attemptId, answerId, {
         degreeEarned: degree,
         isCorrect: degree >= (maxDegree * 0.5)
@@ -99,23 +107,28 @@ export default function ExamDetailsView({ examId, onBack }) {
         }));
         await loadExamDetails();
       }
-      alert('تم اعتماد وتحديث درجة السؤال ومجموع الطالب بنجاح! 🎓');
+      notify('الدرجة اتحفظت ومجموع الطالب اتحدّث');
     } catch (err) {
-      alert(err.response?.data?.error || 'فشل تحديث الدرجة');
+      notify(err.response?.data?.error || 'فشل تحديث الدرجة', 'error');
     } finally {
       setSavingGradeId(null);
     }
   };
 
   const handleBonusDegree = async (questionId, qIndex) => {
-    if (!window.confirm(`هل أنت متأكد من منح درجة السؤال رقم (${qIndex}) كاملة لجميع الطلاب الذين خاضوا هذا الامتحان وإعادة احتساب الدرجات تلقائياً؟`)) return;
+    const ok = await confirmAction({
+      title: `تدّي درجة سؤال ${qIndex} لكل الطلبة؟`,
+      body: 'الدرجة هتتضاف لكل اللي دخلوا الامتحان، والمجاميع هتتحسب من جديد.',
+      confirmLabel: 'ادّي الدرجة للكل',
+    });
+    if (!ok) return;
     try {
       setDistributingBonusId(questionId);
       const res = await examsAPI.distributeBonusDegree(exam.id, questionId);
-      alert(res.data.message || 'تم منح الدرجة بنجاح!');
+      notify(res.data.message || 'الدرجة اتضافت لكل الطلبة');
       await loadExamDetails();
     } catch (err) {
-      alert(err.response?.data?.error || 'فشل منح الدرجة');
+      notify(err.response?.data?.error || 'فشل منح الدرجة', 'error');
     } finally {
       setDistributingBonusId(null);
     }
@@ -130,10 +143,10 @@ export default function ExamDetailsView({ examId, onBack }) {
         appealStatus: status,
         teacherFeedback: status === 'APPROVED' ? 'تم اعتماد الدرجة المستحقة من قِبل المعلم ✓' : 'تم تأكيد التقييم الأصلي.'
       });
-      alert('تم اتخاذ القرار واعتماد الدرجة بنجاح! 🎓');
+      notify('قرارك اتسجل');
       await loadExamDetails();
     } catch (err) {
-      alert(err.response?.data?.error || 'فشل اعتماد القرار');
+      notify(err.response?.data?.error || 'فشل اعتماد القرار', 'error');
     } finally {
       setSavingGradeId(null);
     }
@@ -150,25 +163,73 @@ export default function ExamDetailsView({ examId, onBack }) {
       setData(res.data);
     } catch (err) {
       console.error(err);
-      alert('فشل تحميل تفاصيل الامتحان');
+      notify('مقدرناش نحمّل الامتحان. جرّب تاني.', 'error');
     } finally {
       setLoading(false);
     }
   };
 
-  if (loading) {
+  // نقفل الكاميرا لو المعلم ساب الصفحة وهي شغالة
+  useEffect(() => () => streamRef.current?.getTracks().forEach((t) => t.stop()), []);
+
+  if (loading && !data) {
     return (
-      <div className="flex flex-col items-center justify-center p-12 space-y-4">
-        <div className="w-10 h-10 border-[3px] border-grade border-t-transparent rounded-full animate-spin"></div>
-        <p className="text-sm font-bold text-ink-600">جاري تحليل النتائج والتقارير...</p>
+      <div role="status" aria-label="جارٍ تحميل النتائج" className="space-y-6">
+        <div className="space-y-3">
+          <div className="skeleton h-8 w-64" />
+          <div className="skeleton h-4 w-48" />
+        </div>
+        <div className="skeleton h-24 w-full rounded-sheet" />
+        <div className="skeleton h-80 w-full rounded-sheet" />
       </div>
     );
   }
 
-  if (!data || !data.exam) return null;
+  if (!data || !data.exam) {
+    return (
+      <div className="sheet px-6 py-14 text-center">
+        <h2 className="text-base font-bold">الامتحان مش ظاهر</h2>
+        <p className="mt-1 text-sm text-ink-600">راجع اتصال الإنترنت وجرّب تاني.</p>
+        <div className="mt-5 flex justify-center gap-2">
+          <button onClick={loadExamDetails} className="btn-primary">حاول تاني</button>
+          <button onClick={onBack} className="btn-outline">كل الامتحانات</button>
+        </div>
+      </div>
+    );
+  }
 
   const { exam, analytics, models, triageQueue = [], examAnomalies = [] } = data;
   const attempts = exam.attempts || [];
+  const questionsCount = exam.questions?.length || 0;
+  const sheetPageSize = data.sheetPageSize || 40;
+  const sheetPagesCount = Math.max(1, Math.ceil(questionsCount / sheetPageSize));
+  const pageNumbers = Array.from({ length: sheetPagesCount }, (_, i) => i);
+  // أول صفحة لسه ماتصورتش، أو -1 لو كلهم جاهزين
+  const nextScanPage = pageNumbers.findIndex((i) => !scanPages[i]);
+  const rows = attempts.map((att, idx) => ({
+    att,
+    rank: idx + 1,
+    percentage: exam.totalDegree > 0 ? Math.round((att.score / exam.totalDegree) * 100) : 0,
+    waLink: createParentResultWhatsAppLink(
+      att.parentPhone,
+      att.studentName,
+      exam.title,
+      att.score,
+      exam.totalDegree,
+      att.tabSwitchCount,
+      att.id
+    ),
+  }));
+  // الأسئلة اللي نسبة الغلط فيها عالية جداً + أصعب الأسئلة، في قايمة واحدة من غير تكرار
+  const hardQuestions = [
+    ...examAnomalies.map((a) => ({
+      index: a.questionIndex,
+      wrongRate: a.wrongRate,
+      correctAnswer: analytics?.hardestQuestions?.find((q) => q.index === a.questionIndex)?.correctAnswer,
+      anomaly: a,
+    })),
+    ...(analytics?.hardestQuestions || []).filter((q) => !examAnomalies.some((a) => a.questionIndex === q.index)),
+  ].filter((q) => q.wrongRate > 0).sort((a, b) => b.wrongRate - a.wrongRate);
   const generalCode = exam.accessCodes?.[0]?.code || 'EXAM-CODE';
 
   const copyCode = () => {
@@ -193,6 +254,12 @@ export default function ExamDetailsView({ examId, onBack }) {
     }
   };
 
+  // عنصر الفيديو بيتشال ويرجع لما المعلم يختار صورة، فبنوصّل البث بيه كل مرة
+  const attachVideo = (el) => {
+    videoRef.current = el;
+    if (el && streamRef.current && el.srcObject !== streamRef.current) el.srcObject = streamRef.current;
+  };
+
   const stopCamera = () => {
     if (streamRef.current) {
       streamRef.current.getTracks().forEach(t => t.stop());
@@ -203,6 +270,8 @@ export default function ExamDetailsView({ examId, onBack }) {
 
   const handleOpenScanner = () => {
     setScanSuccess(null);
+    setScanReview(null);
+    setScanPages([]);
     setShowScannerModal(true);
     startCamera();
   };
@@ -212,46 +281,90 @@ export default function ExamDetailsView({ examId, onBack }) {
     setShowScannerModal(false);
   };
 
-  const handleExecuteScan = async () => {
-    setScanSubmitting(true);
-    try {
-      // التقاط فريم حقيقي من كاميرا البابل شيت
-      let imageBase64 = null;
-      if (uploadedSheetBase64) {
-        imageBase64 = uploadedSheetBase64;
-      } else if (videoRef.current && videoRef.current.videoWidth > 0) {
-        const canvas = document.createElement('canvas');
-        canvas.width = videoRef.current.videoWidth || 1280;
-        canvas.height = videoRef.current.videoHeight || 720;
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(videoRef.current, 0, 0, canvas.width, canvas.height);
-        imageBase64 = canvas.toDataURL('image/jpeg', 0.88);
-      }
+  // الصورة المختارة، أو فريم حالي من الكاميرا
+  const captureSheetImage = () => {
+    if (uploadedSheetBase64) return uploadedSheetBase64;
+    const video = videoRef.current;
+    if (!video || !video.videoWidth) return null;
+    const canvas = document.createElement('canvas');
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL('image/jpeg', 0.88);
+  };
 
-      if (!imageBase64 && !scannedName.trim()) {
-        alert('يرجى توجيه الكاميرا نحو ورقة البابل شيت، أو اختيار صورة الورقة من جهازك');
-        setScanSubmitting(false);
+  const handleExecuteScan = async () => {
+    const pages = pageNumbers.map((i) => scanPages[i] || null);
+    if (nextScanPage !== -1) {
+      const image = captureSheetImage();
+      if (!image) {
+        notify('وجّه الكاميرا على الورقة، أو اختار صورتها من جهازك', 'error');
         return;
       }
+      pages[nextScanPage] = image;
+    }
 
+    if (sheetPagesCount > 1) {
+      setScanSuccess(null);
+      setScanPages(pages);
+      setUploadedSheetBase64(null);
+      if (pages.some((p) => !p)) return; // لسه فيه صفحات
+    }
+
+    setScanSubmitting(true);
+    try {
       const res = await examsAPI.omrScanSubmit(exam.id, {
         studentName: scannedName.trim(),
         parentPhone: scannedParentPhone.trim(),
         modelCode: scanModel,
-        imageBase64
+        images: pages
       });
 
-      setScanSuccess(res.data.attempt);
-      setScanBreakdown(res.data.answersBreakdown || []);
-      setScannedName('');
-      setScannedParentPhone('');
-      setUploadedSheetBase64(null);
-      await loadExamDetails();
+      if (res.data.needsConfirmation) {
+        setScanSuccess(null);
+        setScanReview({ reasons: res.data.reasons, readingId: res.data.readingId, ...res.data.reading });
+        return;
+      }
+      await finishScan(res);
     } catch (err) {
-      alert(err.response?.data?.error || 'فشل مسح ورقة البابل شيت');
+      // نشيل الصفحة اللي فيها المشكلة بس، والباقي يفضل متصور
+      const failedPage = err.response?.data?.failedPage;
+      if (failedPage) setScanPages((prev) => prev.map((p, i) => (i === failedPage - 1 ? null : p)));
+      notify(err.response?.data?.error || 'فشل مسح ورقة البابل شيت. الورقة لم تُسجل.', 'error');
     } finally {
       setScanSubmitting(false);
     }
+  };
+
+  // تسجيل القراءة بعد مراجعة المعلم لها، بدون إرسال الصورة مرة تانية
+  const handleConfirmReview = async () => {
+    setScanSubmitting(true);
+    try {
+      const { studentName, parentPhone, modelCode, answers, readingId } = scanReview;
+      await finishScan(await examsAPI.omrScanSubmit(exam.id, {
+        studentName: studentName.trim(),
+        parentPhone: parentPhone.trim(),
+        modelCode,
+        answers,
+        readingId,
+        confirmed: true
+      }));
+    } catch (err) {
+      notify(err.response?.data?.error || 'فشل تسجيل الورقة', 'error');
+    } finally {
+      setScanSubmitting(false);
+    }
+  };
+
+  const finishScan = async (res) => {
+    setScanReview(null);
+    setScanSuccess(res.data.attempt);
+    setScanBreakdown(res.data.answersBreakdown || []);
+    setScannedName('');
+    setScannedParentPhone('');
+    setUploadedSheetBase64(null);
+    setScanPages([]);
+    await loadExamDetails();
   };
 
   const copyModelKey = (modelKey, modelName) => {
@@ -270,1142 +383,687 @@ export default function ExamDetailsView({ examId, onBack }) {
     window.open(link, '_blank');
   };
 
+  const showScanForm = !scanReview && !scanSuccess;
+
   return (
-    <div className="max-w-6xl space-y-5 sm:space-y-6 text-right pb-6">
-
-      {/* ===== الرأس الكحلي: الامتحان + الكود + الإجراءات الأساسية + المؤشرات ===== */}
-      <HeroBand>
-        <button onClick={onBack} className="btn-ghost btn-sm -mr-3 mb-2">
-          <ArrowRight className="w-4 h-4" />
-          كل الامتحانات
-        </button>
-
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-5">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2 mb-2.5">
-              <span className={exam.type === 'ANSWER_SHEET' ? 'chip-grade' : 'chip-violet'}>
-                {exam.type === 'ANSWER_SHEET' ? 'بابل شيت' : 'أسئلة كاملة'}
-              </span>
-              {exam.groups?.map((g, i) => g.group?.name && (
-                <span key={g.group.id || i} className="chip-ink">{g.group.name}</span>
-              ))}
-            </div>
-            <h1 className="font-display font-bold text-[24px] sm:text-[30px] leading-tight text-white">{exam.title}</h1>
-            <p className="mt-1.5 text-[15px] text-ink-300 tabular">
-              {exam.questions?.length || 0} سؤال · {exam.durationMins} دقيقة · {exam.totalDegree} درجة
-            </p>
-          </div>
-
-          {/* كود الدخول */}
-          <div className="rounded-2xl bg-white/[0.07] border border-white/10 px-4 py-3 flex items-center justify-between gap-4">
-            <div>
-              <p className="text-xs text-ink-300">كود دخول الطلاب</p>
-              <p className="mt-0.5 font-mono font-semibold text-xl tracking-[0.2em] text-white" dir="ltr">{generalCode}</p>
-            </div>
-            <div className="flex items-center gap-1">
-              <button onClick={copyCode} className="btn-icon" aria-label="انسخ الكود" title="انسخ الكود">
-                {copiedCode ? <Check className="w-4 h-4 text-grade-300" /> : <Copy className="w-4 h-4" />}
-              </button>
-              <button onClick={handleShareGroupWhatsApp} className="btn-icon" aria-label="شارك الكود على واتساب" title="شارك الكود على واتساب">
-                <Share2 className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/* الإجراءات الأساسية */}
-        <div className="mt-5 grid grid-cols-2 sm:flex gap-2">
-          <button onClick={handleOpenScanner} className="btn-primary h-12 sm:h-10 rounded-2xl sm:rounded-xl">
+    <div className="space-y-6 text-right">
+      <PageHeader
+        meta={
+          <button onClick={onBack} className="btn-ghost btn-sm -mr-3">
+            <ArrowRight className="w-4 h-4" />
+            كل الامتحانات
+          </button>
+        }
+        title={exam.title}
+        description={[
+          ...(exam.groups || []).map((g) => g.group?.name),
+          questionsLabel(questionsCount),
+          minutesLabel(exam.durationMins),
+          marksLabel(exam.totalDegree),
+        ].filter(Boolean).join('، ')}
+        stats={analytics && [
+          { label: 'سلّموا الامتحان', value: analytics.totalAttempts, unit: 'طالب' },
+          { label: 'متوسط الدرجات', value: analytics.avgScore, unit: `من ${exam.totalDegree}`, tone: 'text-grade' },
+          { label: 'أعلى درجة', value: analytics.maxScore, hint: `أقل درجة ${analytics.minScore}` },
+          { label: 'نسبة النجاح', value: `${analytics.passRate}%`, hint: 'فوق نصف الدرجة' },
+        ]}
+      >
+        <div className="mt-5 flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-3">
+          <button onClick={handleOpenScanner} className="btn-primary">
             <Camera className="w-4 h-4" />
             صحّح بالكاميرا
           </button>
-          <button onClick={() => setShowAiGrader(true)} className="btn-outline h-12 sm:h-10 rounded-2xl sm:rounded-xl">
-            <Sparkles className="w-4 h-4 text-violet-300" />
-            مقالي بالـ AI
+          <button onClick={() => setShowAiGrader(true)} className="btn-outline">
+            <Sparkles className="w-4 h-4" />
+            صحّح مقالي
           </button>
-        </div>
 
-        {analytics && (
-          <div className="mt-5">
-            <StatStrip
-              dark
-              items={[
-                { label: 'سلّموا الامتحان', value: analytics.totalAttempts, unit: 'طالب' },
-                { label: 'متوسط الدرجات', value: analytics.avgScore, unit: `/ ${exam.totalDegree}`, tone: 'grade' },
-                { label: 'أعلى درجة', value: analytics.maxScore, hint: `أقل درجة ${analytics.minScore}` },
-                { label: 'نسبة النجاح', value: `${analytics.passRate}%`, hint: 'فوق نصف الدرجة' },
-              ]}
-            />
+          <div className="flex items-center gap-1 h-11 rounded-lg border border-rule bg-white pr-4 pl-1">
+            <span className="text-xs text-ink-500">كود الطلاب</span>
+            <bdi dir="ltr" className="mx-2 font-bold text-ink tracking-[0.12em] tabular">{generalCode}</bdi>
+            <button onClick={copyCode} className="btn-icon w-9 h-9 mr-auto" aria-label="انسخ الكود" title="انسخ الكود">
+              {copiedCode ? <Check className="w-4 h-4 text-grade" /> : <Copy className="w-4 h-4" />}
+            </button>
+            <button onClick={handleShareGroupWhatsApp} className="btn-icon w-9 h-9" aria-label="شارك الكود على واتساب" title="شارك الكود على واتساب">
+              <Share2 className="w-4 h-4" />
+            </button>
           </div>
-        )}
-      </HeroBand>
 
-      {/* ===== أدوات ثانوية: بلاطات أيقونات على الموبايل ===== */}
-      <div className="grid grid-cols-4 gap-2 sm:flex sm:flex-wrap">
-        {[
-          { id: 'print', label: 'اطبع A4', icon: Printer, onClick: () => setShowPrintModal(true) },
-          { id: 'models', label: 'النماذج', icon: Shuffle, onClick: () => setShowModels(!showModels), pressed: showModels },
-          { id: 'excel', label: 'Excel', icon: Download, href: examsAPI.exportExcelUrl(exam.id) },
-          { id: 'dup', label: 'كرّر', icon: Copy, onClick: () => setShowDuplicateModal(true), title: 'انسخ الامتحان لمجموعات بمواعيد جديدة' },
-        ].map((t) => {
-          const cls = `flex flex-col sm:flex-row items-center justify-center gap-1.5 sm:gap-2 h-[70px] sm:h-10 sm:px-4 rounded-2xl sm:rounded-xl border text-xs sm:text-sm font-semibold transition-colors ${
-            t.pressed ? 'bg-ink border-ink text-white' : 'bg-white border-rule text-ink-700 hover:border-ink-300'
-          }`;
-          return t.href ? (
-            <a key={t.id} href={t.href} download className={cls}>
-              <t.icon className="w-5 h-5 sm:w-4 sm:h-4" />
-              {t.label}
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 sm:mr-auto">
+            <button onClick={() => setShowPrintModal(true)} className="btn-outline">
+              <Printer className="w-4 h-4" />
+              اطبع الورقة
+            </button>
+            <button onClick={() => setShowModels(!showModels)} aria-pressed={showModels} className={showModels ? 'btn-ink' : 'btn-outline'}>
+              <Shuffle className="w-4 h-4" />
+              النماذج
+            </button>
+            <a href={examsAPI.exportExcelUrl(exam.id)} download className="btn-outline">
+              <Download className="w-4 h-4" />
+              Excel
             </a>
-          ) : (
-            <button key={t.id} onClick={t.onClick} aria-pressed={t.pressed} title={t.title} className={cls}>
-              <t.icon className="w-5 h-5 sm:w-4 sm:h-4" />
-              {t.label}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* قسم النماذج الأربعة (أ، ب، ج، د) ومفاتيح الحل التلقائية */}
-      {showModels && data.models && (
-        <div className="bg-purple-50/70 border border-purple-200 rounded-sheet p-6 space-y-4 shadow-sm">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-xl bg-purple-600 text-white flex items-center justify-center font-bold">
-                <Shuffle className="w-4 h-4" />
-              </div>
-              <div>
-                <h3 className="text-sm font-bold text-purple-950">مفاتيح النماذج الأربعة المولدة تلقائياً (منع الغش في السنتر)</h3>
-                <p className="text-xs text-purple-700">ترتيب متبدل للأسئلة لكل نموذج لتوزيعها على الطلاب المتجاورين</p>
-              </div>
-            </div>
-            <button
-              onClick={() => setShowModels(false)}
-              className="text-xs font-bold text-purple-600 hover:text-purple-800"
-            >
-              إغلاق ✕
+            <button onClick={() => setShowDuplicateModal(true)} className="btn-outline" title="انسخ الامتحان لمجموعات تانية بمواعيد جديدة">
+              <CopyPlus className="w-4 h-4" />
+              كرّر
             </button>
           </div>
+        </div>
+      </PageHeader>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {['modelA', 'modelB', 'modelC', 'modelD'].map((mKey) => {
-              const m = data.models[mKey];
+      {/* ===== مفاتيح النماذج الأربعة ===== */}
+      {showModels && models && (
+        <section className="sheet animate-fade-in">
+          <SectionHead
+            title="مفاتيح النماذج الأربعة"
+            description="نفس الأسئلة بترتيب مختلف، علشان الطلبة اللي جنب بعض ماياخدوش نفس الورقة."
+          />
+          <div className="grid sm:grid-cols-2 border-t border-rule">
+            {['modelA', 'modelB', 'modelC', 'modelD'].map((mKey, i) => {
+              const m = models[mKey];
               if (!m) return null;
               const isCopied = copiedModel === m.label;
-
               return (
-                <div key={mKey} className="bg-white p-4 rounded-xl border border-purple-200 shadow-xs space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="font-extrabold text-sm text-purple-900">{m.label}</span>
-                    <button
-                      onClick={() => copyModelKey(m.key, m.label)}
-                      className="text-xs bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 px-2 py-1 rounded-lg font-bold flex items-center gap-1 transition"
-                    >
-                      {isCopied ? <Check className="w-3 h-3 text-grade-700" /> : <Copy className="w-3 h-3" />}
-                      <span>{isCopied ? 'تم النسخ!' : 'نسخ المفتاح'}</span>
+                <div key={mKey} className={`p-4 sm:p-5 space-y-3 border-rule ${i ? 'border-t' : ''} ${i === 1 ? 'sm:border-t-0' : ''} ${i % 2 ? 'sm:border-r' : ''}`}>
+                  <div className="flex items-center justify-between gap-3">
+                    <h3 className="text-sm font-semibold text-ink">{m.label}</h3>
+                    <button onClick={() => copyModelKey(m.key, m.label)} className="btn-outline btn-sm">
+                      {isCopied ? <Check className="w-4 h-4 text-grade" /> : <Copy className="w-4 h-4" />}
+                      {isCopied ? 'اتنسخ' : 'انسخ المفتاح'}
                     </button>
                   </div>
-
                   <div>
-                    <label className="block text-[12px] text-ink-500 font-bold mb-1">مفتاح الحل الكامل:</label>
-                    <div className="p-2.5 bg-paper rounded-xl font-mono text-xs font-bold text-ink leading-relaxed border border-rule break-words select-all">
-                      {m.key || 'لا توجد إجابات'}
-                    </div>
+                    <p className="text-xs text-ink-500">مفتاح الحل</p>
+                    <p className="text-sm font-medium text-ink break-words select-all">{m.key || 'لسه مفيش إجابات'}</p>
                   </div>
-
-                  <p className="text-[12px] text-ink-500">
-                    عدد الأسئلة: {m.items?.length || 0} سؤال
-                  </p>
+                  <div>
+                    <p className="text-xs text-ink-500">رتّب أسئلة الامتحان الأصلي كده</p>
+                    <p className="text-sm tabular text-ink-700 break-words">{m.items?.map((it) => it.originalIndex).join('، ')}</p>
+                  </div>
                 </div>
               );
             })}
           </div>
-        </div>
+        </section>
       )}
 
-      {/* ===== مؤشرات النتائج ===== */}
-
-      {/* 1. كاشف الخلل الإحصائي في الأسئلة (Statistical Exam Anomaly Detection) */}
-      {examAnomalies && examAnomalies.length > 0 && (
-        <div className="bg-amber-50 border-2 border-rose-300/80 rounded-sheet p-4 sm:p-6 shadow-sm space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-pen text-white flex items-center justify-center shrink-0 shadow-sm">
-                <ShieldAlert className="w-5 h-5 text-rose-100" />
-              </div>
-              <div>
-                <h3 className="text-sm sm:text-base font-black text-rose-950 flex items-center gap-2">
-                  <span>🚨 تنبيه خلل إحصائي في الامتحان (Statistical Anomaly)</span>
-                  <span className="bg-rose-200 text-pen text-[12px] font-black px-2 py-0.5 rounded-full">
-                    {examAnomalies.length} {examAnomalies.length === 1 ? 'سؤال حرج' : 'أسئلة حرجة'}
-                  </span>
-                </h3>
-                <p className="text-xs text-rose-800/90 font-medium">
-                  اكتشف نظام الرقابة الذكي أن الأسئلة التالية تجاوزت نسبة الخطأ فيها 70%، مما يشير لاحتمال وجود لبس في الصياغة أو صعوبة غير متوقعة.
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
-            {examAnomalies.map((anom) => (
-              <div key={anom.questionId} className="bg-white p-4 rounded-xl border border-rose-200/90 shadow-xs flex flex-col justify-between space-y-3">
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <span className="text-xs font-black text-ink block">
-                      السؤال رقم ({anom.questionIndex}) — درجة السؤال: {anom.degree}
+      {/* ===== طلبات المراجعة ===== */}
+      {triageQueue.length > 0 && (
+        <section className="sheet">
+          <SectionHead
+            title="إجابات مستنية قرارك"
+            count={triageQueue.length}
+            description="طلبة طلبوا مراجعة، أو إجابات التصحيح التلقائي مش متأكد منها."
+          />
+          <ul className="divide-y divide-rule border-t border-rule">
+            {triageQueue.map((item) => {
+              const half = Math.max(1, Math.round(item.maxDegree / 2));
+              const saving = savingGradeId === item.answerId;
+              return (
+                <li key={item.answerId} className="p-4 sm:p-5 space-y-3">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                    <h3 className="text-sm font-semibold text-ink">{item.studentName}</h3>
+                    <span className="text-xs text-ink-500">
+                      سؤال {item.questionIndex} {item.questionType === 'ESSAY' ? '(مقالي)' : '(أكمل)'}
                     </span>
-                    <span className="text-xs text-pen font-bold">
-                      نسبة الخطأ: {anom.wrongRate}% ({anom.wrongCount} من إجمالي {anom.totalAttempts} طلاب أخطأوا)
-                    </span>
-                  </div>
-                  <span className="bg-pen-100 text-pen text-[12px] font-black px-2 py-1 rounded-lg">
-                    صعوبة حرجة ⚠️
-                  </span>
-                </div>
-
-                {anom.explanation && (
-                  <p className="text-xs text-ink-600 bg-paper p-2 rounded-xl border border-slate-150 line-clamp-2">
-                    💡 <strong>توضيح الإجابة:</strong> {anom.explanation}
-                  </p>
-                )}
-
-                <button
-                  onClick={() => handleBonusDegree(anom.questionId, anom.questionIndex)}
-                  disabled={distributingBonusId === anom.questionId}
-                  className="w-full bg-amber-500 hover:opacity-95 text-white py-2 px-3 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 shadow-sm transition disabled:opacity-50"
-                >
-                  <Gift className="w-4 h-4 text-amber-200" />
-                  <span>
-                    {distributingBonusId === anom.questionId 
-                      ? 'جاري توزيع الدرجة لجميع الطلاب...' 
-                      : `منح درجة السؤال (${anom.degree} درجات) كبونص لجميع الطلاب 🎁`}
-                  </span>
-                </button>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* 2. طابور الحالات الحرجة وتظلمات الطلاب (AI Triage & Student Appeals Queue) */}
-      <div className="bg-white rounded-sheet border border-rule shadow-xs overflow-hidden">
-        <div className="p-4 sm:p-5 border-b border-rule flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-paper">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-ink text-white flex items-center justify-center font-black">
-              <ShieldAlert className="w-4 h-4 text-grade-400" />
-            </div>
-            <div>
-              <h2 className="text-sm sm:text-base font-black text-ink flex items-center gap-2">
-                <span>طابور المراجعة الذكية وتظلمات الطلاب (AI Triage Queue)</span>
-                <span className={`text-[12px] font-black px-2 py-0.5 rounded-full ${
-                  triageQueue.length > 0 ? 'bg-amber-100 text-amber-900 border border-amber-300' : 'bg-grade-100 text-grade-700'
-                }`}>
-                  {triageQueue.length} {triageQueue.length === 1 ? 'حالة معلقة' : 'حالات معلقة'}
-                </span>
-              </h2>
-              <p className="text-xs text-ink-500 font-medium">
-                الحالات الاستثنائية التي رصد فيها الذكاء الاصطناعي اشتباهاً في الإجابة أو تقدّم فيها الطالب بطلب تظلم
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {triageQueue.length === 0 ? (
-          <div className="p-6 text-center text-ink-500 space-y-1">
-            <p className="text-xs sm:text-sm font-bold text-grade-700 flex items-center justify-center gap-1.5">
-              <CheckCircle2 className="w-4 h-4 text-grade-700" />
-              <span>جميع الإجابات مستقرة ومعتمدة بنسبة 100% ولا توجد أي حالات حرجة أو تظلمات معلقة.</span>
-            </p>
-            <p className="text-xs text-ink-500">
-              الذكاء الاصطناعي يقوم بالتصحيح الروتيني بدقة، وأي تظلم يرسله طالب يظهر هنا فوراً لتحسمه بنقرة واحدة.
-            </p>
-          </div>
-        ) : (
-          <div className="divide-y divide-rule">
-            {triageQueue.map((item) => (
-              <div key={item.answerId} className="p-4 sm:p-5 space-y-3 hover:bg-paper/50 transition">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="font-black text-xs sm:text-sm text-ink">
-                      طالب: {item.studentName}
-                    </span>
-                    <span className="text-[12px] bg-ink-100 text-ink-700 px-2 py-0.5 rounded-md font-bold">
-                      سؤال ({item.questionIndex}) • {item.questionType === 'ESSAY' ? 'مقالي' : 'أكمل الفراغ'}
-                    </span>
-                    {item.appealStatus === 'PENDING' && (
-                      <span className="text-[12px] bg-amber-500 text-white font-black px-2 py-0.5 rounded-full shadow-2xs">
-                        📩 تظلم من الطالب
-                      </span>
-                    )}
-                    {item.reviewReason && (
-                      <span className="text-[12px] bg-pen-100 text-pen border border-pen/30 px-2 py-0.5 rounded-md font-medium">
-                        {item.reviewReason}
-                      </span>
-                    )}
+                    {item.appealStatus === 'PENDING' && <span className="chip-warn">الطالب طلب مراجعة</span>}
+                    {item.reviewReason && <span className="chip-ink whitespace-normal h-auto py-0.5">{item.reviewReason}</span>}
+                    <span className="mr-auto text-sm text-ink-600 tabular">الدرجة الحالية {item.degreeEarned} من {item.maxDegree}</span>
                   </div>
 
-                  <div className="flex items-center gap-1.5 text-xs font-bold text-ink-600">
-                    <span>الدرجة الحالية:</span>
-                    <span className="font-black text-ink bg-ink-100 px-2 py-0.5 rounded-md">
-                      {item.degreeEarned} / {item.maxDegree}
-                    </span>
-                  </div>
-                </div>
+                  <dl className="grid md:grid-cols-2 gap-3 text-sm">
+                    <div>
+                      <dt className="text-xs text-ink-500">إجابة الطالب</dt>
+                      <dd className="text-ink break-words">{item.studentAnswer || 'فارغ'}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs text-ink-500">الإجابة النموذجية</dt>
+                      <dd className="text-grade-700 break-words">{item.correctAnswer || item.explanation || 'غير محددة'}</dd>
+                    </div>
+                  </dl>
 
-                {/* مقارنة الإجابة والنموذج */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs">
-                  <div className="bg-paper p-2.5 rounded-xl border border-rule">
-                    <span className="block text-[12px] font-bold text-ink-500 mb-0.5">إجابة الطالب:</span>
-                    <p className="font-bold text-ink break-words">{item.studentAnswer || '(فارغ)'}</p>
-                  </div>
-                  <div className="bg-grade-50/60 p-2.5 rounded-xl border border-grade-200">
-                    <span className="block text-[12px] font-bold text-grade-700 mb-0.5">نموذج الإجابة المعتمد:</span>
-                    <p className="font-bold text-emerald-950 break-words">{item.correctAnswer || item.explanation || '(غير محدد)'}</p>
-                  </div>
-                </div>
+                  {item.appealNote && <p className="note note-warn">كلام الطالب: «{item.appealNote}»</p>}
 
-                {/* ملاحظة تظلم الطالب إن وجدت */}
-                {item.appealNote && (
-                  <div className="bg-amber-50/80 border border-amber-200 p-2.5 rounded-xl text-xs text-amber-950">
-                    💬 <strong>ملاحظة الطالب في التظلم:</strong> "{item.appealNote}"
-                  </div>
-                )}
-
-                {/* أزرار الحسم السريع للمعلم */}
-                <div className="flex flex-wrap items-center gap-2 pt-1">
-                  <span className="text-xs font-bold text-ink-500">قرار المعلم:</span>
-                  
-                  <button
-                    onClick={() => handleResolveTriage(item, item.maxDegree, 'APPROVED')}
-                    disabled={savingGradeId === item.answerId}
-                    className="bg-grade hover:bg-grade-700 text-white text-xs font-black px-3 py-1.5 rounded-xl transition flex items-center gap-1 shadow-2xs disabled:opacity-50"
-                  >
-                    <Check className="w-3.5 h-3.5" />
-                    <span>اعتماد الدرجة كاملة ({item.maxDegree})</span>
-                  </button>
-
-                  {item.maxDegree > 1 && (
-                    <button
-                      onClick={() => handleResolveTriage(item, Math.max(1, Math.round(item.maxDegree / 2)), 'APPROVED')}
-                      disabled={savingGradeId === item.answerId}
-                      className="bg-teal-600 hover:bg-teal-700 text-white text-xs font-black px-3 py-1.5 rounded-xl transition flex items-center gap-1 shadow-2xs disabled:opacity-50"
-                    >
-                      <Sparkles className="w-3.5 h-3.5" />
-                      <span>اعتماد نصف الدرجة ({Math.max(1, Math.round(item.maxDegree / 2))})</span>
+                  <div className="flex flex-wrap gap-2">
+                    <button onClick={() => handleResolveTriage(item, item.maxDegree, 'APPROVED')} disabled={saving} className="btn-primary btn-sm">
+                      الدرجة كاملة ({item.maxDegree})
                     </button>
-                  )}
-
-                  <button
-                    onClick={() => handleResolveTriage(item, item.degreeEarned, 'REJECTED')}
-                    disabled={savingGradeId === item.answerId}
-                    className="bg-ink-100 hover:bg-ink-200 text-ink-700 text-xs font-bold px-3 py-1.5 rounded-xl transition flex items-center gap-1 border border-rule disabled:opacity-50"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                    <span>تثبيت التقييم الأصلي (رفض التظلم)</span>
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {/* ميزة ذكية: أكثر الأسئلة التي أخطأ فيها الطلاب */}
-      {analytics.hardestQuestions && analytics.hardestQuestions.length > 0 && (
-        <div className="bg-amber-50/50 border border-amber-200/80 rounded-sheet p-5">
-          <div className="flex items-center gap-2 mb-3">
-            <AlertTriangle className="w-5 h-5 text-amber-600" />
-            <h3 className="text-sm font-bold text-amber-900">
-              أكثر الأسئلة التي أخطأ فيها الطلاب (توجيه تربوي لإعادة الشرح):
-            </h3>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-3">
-            {analytics.hardestQuestions.map(q => (
-              <div key={q.id} className="bg-white p-3.5 rounded-xl border border-amber-200 text-center shadow-xs">
-                <p className="text-xs font-bold text-ink-700">السؤال رقم ({q.index})</p>
-                <p className="text-lg font-extrabold text-pen mt-1">{q.wrongRate}% خطأ</p>
-                <div className="mt-1 flex items-center justify-center gap-2 text-xs text-ink-500">
-                  <span>الإجابة الصح:</span>
-                  <span className="w-5 h-5 rounded-full bg-grade-100 text-grade-700 font-bold inline-flex items-center justify-center">
-                    {q.correctAnswer}
-                  </span>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
+                    {item.maxDegree > 1 && (
+                      <button onClick={() => handleResolveTriage(item, half, 'APPROVED')} disabled={saving} className="btn-outline btn-sm">
+                        نص الدرجة ({half})
+                      </button>
+                    )}
+                    <button onClick={() => handleResolveTriage(item, item.degreeEarned, 'REJECTED')} disabled={saving} className="btn-ghost btn-sm">
+                      سيب الدرجة زي ما هي
+                    </button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
       )}
 
-      {/* جدول نتائج الطلاب مع مكافحة الغش وإرسال واتساب */}
-      <div className="bg-white rounded-sheet border border-rule shadow-xs overflow-hidden">
-        <div className="p-5 border-b border-rule flex items-center justify-between">
-          <h2 className="text-sm font-bold text-ink">
-            كشف درجات الطلاب وترتيبهم ({attempts.length} طالب)
-          </h2>
-          <span className="text-xs text-ink-500">مرتبين حسب أعلى درجة</span>
-        </div>
+      {/* ===== أكتر الأسئلة اللي الطلبة غلطوا فيها ===== */}
+      {hardQuestions.length > 0 && (
+        <section className="sheet">
+          <SectionHead title="أكتر أسئلة الطلبة غلطوا فيها" description="اشرحها تاني، ولو السؤال نفسه فيه مشكلة ادّي درجته للكل." />
+          <ul className="divide-y divide-rule border-t border-rule">
+            {hardQuestions.map((q) => (
+              <li key={q.index} className="px-4 sm:px-5 py-3 flex flex-wrap items-center gap-x-5 gap-y-2">
+                <span className="w-16 shrink-0 text-sm font-semibold text-ink">سؤال {q.index}</span>
+                <div className="flex-1 min-w-[140px] flex items-center gap-3">
+                  <span className="relative flex-1 h-2 rounded-full bg-ink-100 overflow-hidden" aria-hidden="true">
+                    <span className="absolute inset-y-0 right-0 rounded-full bg-pen" style={{ width: `${Math.min(100, q.wrongRate)}%` }} />
+                  </span>
+                  <span className="w-20 shrink-0 text-xs text-ink-600 tabular">{q.wrongRate}% غلط</span>
+                </div>
+                {q.correctAnswer && <span className="text-xs text-ink-500 truncate max-w-[220px]">الصح: <span className="font-semibold text-grade">{q.correctAnswer}</span></span>}
+                {q.anomaly && (
+                  <button
+                    onClick={() => handleBonusDegree(q.anomaly.questionId, q.index)}
+                    disabled={distributingBonusId === q.anomaly.questionId}
+                    className="btn-outline btn-sm"
+                  >
+                    {distributingBonusId === q.anomaly.questionId ? 'بنضيف الدرجة…' : `ادّي درجته للكل (${q.anomaly.degree})`}
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {/* ===== كشف الدرجات ===== */}
+      <section className="sheet overflow-hidden">
+        <SectionHead title="كشف الدرجات" count={attempts.length} description={attempts.length ? 'مرتب من أعلى درجة.' : undefined} />
 
         {attempts.length === 0 ? (
-          <div className="text-center py-12 text-ink-500">
-            <p className="text-sm font-medium">لم يقم أي طالب بتسليم الامتحان حتى الآن.</p>
-            <p className="text-xs mt-1">شارك الكود أو الرابط في جروب الواتساب لتبدأ النتائج بالظهور هنا فوراً.</p>
+          <div className="border-t border-rule px-6 py-12 text-center">
+            <h3 className="text-base font-bold text-ink">لسه محدش سلّم</h3>
+            <p className="mt-1 text-sm text-ink-600">ابعت الكود للطلبة على واتساب، أو صحّح ورقهم بالكاميرا.</p>
+            <button onClick={handleShareGroupWhatsApp} className="btn-outline mt-5">
+              <Share2 className="w-4 h-4" />
+              ابعت الكود على واتساب
+            </button>
           </div>
         ) : (
           <>
-            {/* عرض كروت النتائج المخصص لشاشات الموبايل (Mobile Cards View) */}
-            <div className="sm:hidden divide-y divide-rule">
-              {attempts.map((att, idx) => {
-                const percentage = exam.totalDegree > 0 ? Math.round((att.score / exam.totalDegree) * 100) : 0;
-                const waLink = createParentResultWhatsAppLink(
-                  att.parentPhone,
-                  att.studentName,
-                  exam.title,
-                  att.score,
-                  exam.totalDegree,
-                  att.tabSwitchCount,
-                  att.id
-                );
-
-                return (
-                  <div key={att.id} className="p-3 space-y-2.5">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <span className="font-bold text-[12px] bg-ink-100 px-1.5 py-0.5 rounded-lg text-ink">
-                          {idx === 0 ? '🥇 الأول' : idx === 1 ? '🥈 الثاني' : idx === 2 ? '🥉 الثالث' : `#${idx + 1}`}
-                        </span>
-                        <div>
-                          <p className="font-black text-xs text-ink">{att.studentName}</p>
-                          {att.parentPhone && <p className="text-[12px] text-ink-500 font-mono">{att.parentPhone}</p>}
-                        </div>
-                      </div>
-
-                      <div className="text-left">
-                        <span className="font-black text-sm text-grade">{att.score}</span>
-                        <span className="text-[12px] text-ink-500"> / {exam.totalDegree}</span>
-                        <span className={`mr-1 px-1.5 py-0.5 rounded-full text-[12px] font-bold ${
-                          percentage >= 85
-                            ? 'bg-grade-100 text-grade-700'
-                            : percentage >= 50
-                            ? 'bg-amber-100 text-amber-800'
-                            : 'bg-pen-100 text-pen'
-                        }`}>
-                          {percentage}%
-                        </span>
-                      </div>
+            <ul className="sm:hidden divide-y divide-rule border-t border-rule">
+              {rows.map(({ att, rank, percentage, waLink }) => (
+                <li key={att.id} className="p-4">
+                  <div className="flex items-start gap-3">
+                    <span className="w-6 text-sm text-ink-500 tabular">{rank}</span>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-semibold text-ink">{att.studentName}</p>
+                      {att.parentPhone && <p className="text-xs text-ink-500 tabular">{att.parentPhone}</p>}
+                      <TabSwitch count={att.tabSwitchCount} />
                     </div>
-
-                    {att.tabSwitchCount > 0 ? (
-                      <div className="text-[12px] bg-pen-100 text-pen border border-pen/30 px-2 py-0.5 rounded-lg font-bold flex items-center gap-1.5">
-                        <AlertTriangle className="w-3 h-3 text-pen shrink-0" />
-                        <span>رُصدت مغادرة التاب {att.tabSwitchCount} مرات أثناء الامتحان</span>
-                      </div>
-                    ) : (
-                      <div className="text-[12px] text-grade-700 font-bold flex items-center gap-1">
-                        <CheckCircle className="w-3 h-3 text-grade" />
-                        <span>ملتزم تماماً (لم يخرج من الامتحان)</span>
-                      </div>
-                    )}
-
-                    <div className="flex items-center gap-2 pt-0.5">
-                      <button
-                        type="button"
-                        onClick={() => setSelectedAttemptForDetails(att)}
-                        className="flex-1 text-center py-1.5 bg-ink-100 hover:bg-ink-200 text-ink rounded-xl font-bold text-xs transition"
-                      >
-                        الإجابات التفصيلية 📑
-                      </button>
-                      <a
-                        href={waLink}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex-1 flex items-center justify-center gap-1.5 py-1.5 bg-grade hover:bg-grade-600 text-white rounded-xl font-bold text-xs transition shadow-2xs"
-                      >
-                        <MessageSquare className="w-3 h-3" />
-                        <span>تقرير واتساب</span>
-                      </a>
-                    </div>
+                    <p className="text-left tabular shrink-0">
+                      <span className="text-lg font-bold text-ink">{att.score}</span>
+                      <span className="text-xs text-ink-500"> من {exam.totalDegree}</span>
+                      <span className="block"><Percent value={percentage} /></span>
+                    </p>
                   </div>
-                );
-              })}
-            </div>
+                  <div className="mt-3 grid grid-cols-2 gap-2">
+                    <button type="button" onClick={() => setSelectedAttemptForDetails(att)} className="btn-outline btn-sm">الإجابات</button>
+                    <a href={waLink} target="_blank" rel="noopener noreferrer" className="btn-outline btn-sm">
+                      <MessageSquare className="w-4 h-4 text-grade" />
+                      واتساب
+                    </a>
+                  </div>
+                </li>
+              ))}
+            </ul>
 
-            {/* عرض جدول النتائج لسطح المكتب (Desktop Table View) */}
-            <div className="hidden sm:block overflow-x-auto">
-              <table className="w-full text-right text-xs">
-                <thead className="bg-paper text-ink-500 font-bold border-b border-rule">
+            <div className="hidden sm:block overflow-x-auto border-t border-rule">
+              <table className="table">
+                <thead>
                   <tr>
-                    <th className="p-4">الترتيب</th>
-                    <th className="p-4">اسم الطالب</th>
-                    <th className="p-4">الدرجة</th>
-                    <th className="p-4">النسبة</th>
-                    <th className="p-4">مكافحة الغش (مغادرة التاب)</th>
-                    <th className="p-4">وقت التسليم</th>
-                    <th className="p-4 text-center">الإجابات التفصيلية</th>
-                    <th className="p-4 text-center">ولي الأمر (واتساب)</th>
+                    <th className="w-12">#</th>
+                    <th>الطالب</th>
+                    <th>الدرجة</th>
+                    <th>النسبة</th>
+                    <th>الالتزام</th>
+                    <th>وقت التسليم</th>
+                    <th><span className="sr-only">إجراءات</span></th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-rule text-ink-700">
-                  {attempts.map((att, idx) => {
-                    const percentage = exam.totalDegree > 0 ? Math.round((att.score / exam.totalDegree) * 100) : 0;
-                    const waLink = createParentResultWhatsAppLink(
-                      att.parentPhone,
-                      att.studentName,
-                      exam.title,
-                      att.score,
-                      exam.totalDegree,
-                      att.tabSwitchCount,
-                      att.id
-                    );
-
-                    return (
-                      <tr key={att.id} className="hover:bg-paper/80 transition">
-                        
-                        {/* الترتيب والميداليات */}
-                        <td className="p-4 font-bold text-ink">
-                          {idx === 0 ? '🥇 الأول' : idx === 1 ? '🥈 الثاني' : idx === 2 ? '🥉 الثالث' : `#${idx + 1}`}
-                        </td>
-
-                        {/* اسم الطالب */}
-                        <td className="p-4 font-bold text-ink">
-                          {att.studentName}
-                          {att.parentPhone && (
-                            <span className="block text-[12px] text-ink-500 font-normal">{att.parentPhone}</span>
-                          )}
-                        </td>
-
-                        {/* الدرجة */}
-                        <td className="p-4">
-                          <span className="font-extrabold text-ink text-sm">{att.score}</span>
-                          <span className="text-ink-500"> / {exam.totalDegree}</span>
-                        </td>
-
-                        {/* النسبة */}
-                        <td className="p-4">
-                          <span className={`px-2.5 py-1 rounded-full text-xs font-bold ${
-                            percentage >= 85
-                              ? 'bg-grade-100 text-grade-700'
-                              : percentage >= 50
-                              ? 'bg-amber-100 text-amber-800'
-                              : 'bg-pen-100 text-pen'
-                          }`}>
-                            {percentage}%
-                          </span>
-                        </td>
-
-                        {/* مؤشر الغش (عدد مرات مغادرة التاب) */}
-                        <td className="p-4">
-                          {att.tabSwitchCount > 0 ? (
-                            <span className="inline-flex items-center gap-1 bg-pen-100 text-pen border border-pen/30 px-2 py-0.5 rounded-lg text-[12px] font-bold">
-                              <AlertTriangle className="w-3 h-3 text-pen" />
-                              خرج {att.tabSwitchCount} مرات من الامتحان
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center gap-1 text-grade-700 text-[12px] font-semibold">
-                              <CheckCircle className="w-3 h-3 text-grade" />
-                              ملتزم تماماً (لم يخرج)
-                            </span>
-                          )}
-                        </td>
-
-                        {/* وقت التسليم */}
-                        <td className="p-4 text-ink-500 text-xs">
-                          {att.submittedAt ? new Date(att.submittedAt).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }) : '-'}
-                        </td>
-
-                        {/* زر استعراض الإجابات */}
-                        <td className="p-4 text-center">
-                          <button
-                            type="button"
-                            onClick={() => setSelectedAttemptForDetails(att)}
-                            className="inline-flex items-center gap-1 bg-ink-100 hover:bg-ink-200 text-ink px-3 py-1.5 rounded-xl font-bold transition text-xs"
-                            title="عرض إجابات الطالب وخطوات الحل"
-                          >
-                            <span>الإجابات 📑</span>
-                          </button>
-                        </td>
-
-                        {/* زر إرسال واتساب لولي الأمر */}
-                        <td className="p-4 text-center">
+                <tbody>
+                  {rows.map(({ att, rank, percentage, waLink }) => (
+                    <tr key={att.id}>
+                      <td className="text-ink-500 tabular">{rank}</td>
+                      <td>
+                        <span className="font-semibold text-ink">{att.studentName}</span>
+                        {att.parentPhone && <span className="block text-xs text-ink-500 tabular">{att.parentPhone}</span>}
+                      </td>
+                      <td className="whitespace-nowrap tabular">
+                        <span className="font-bold text-ink">{att.score}</span>
+                        <span className="text-ink-500"> من {exam.totalDegree}</span>
+                      </td>
+                      <td><Percent value={percentage} /></td>
+                      <td><TabSwitch count={att.tabSwitchCount} /></td>
+                      <td className="text-ink-600 whitespace-nowrap tabular">
+                        {att.submittedAt ? new Date(att.submittedAt).toLocaleTimeString('ar-EG-u-nu-latn', { hour: '2-digit', minute: '2-digit' }) : '-'}
+                      </td>
+                      <td>
+                        <div className="flex items-center justify-end gap-1">
+                          <button type="button" onClick={() => setSelectedAttemptForDetails(att)} className="btn-outline btn-sm">الإجابات</button>
                           <a
                             href={waLink}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1.5 bg-grade-50 hover:bg-grade-100 text-grade-700 border border-grade-200 px-3 py-1.5 rounded-xl font-bold transition"
-                            title="إرسال تقرير النتيجة لولي الأمر"
+                            className="btn-icon"
+                            aria-label={`ابعت تقرير ${att.studentName} لولي الأمر على واتساب`}
+                            title="ابعت التقرير لولي الأمر"
                           >
-                            <MessageSquare className="w-3.5 h-3.5 text-grade-700" />
-                            <span>إرسال واتساب</span>
+                            <MessageSquare className="w-4 h-4" />
                           </a>
-                        </td>
-
-                      </tr>
-                    );
-                  })}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             </div>
           </>
         )}
-      </div>
+      </section>
 
-      {/* نافذة ماسح البابل شيت بالكاميرا (OMR Camera Scanner) */}
+      {/* ===== تصحيح الورق بالكاميرا ===== */}
       {showScannerModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/80 backdrop-blur-md p-4">
-          <div className="bg-white rounded-sheet p-6 max-w-lg w-full space-y-4 shadow-lift max-h-[95vh] overflow-y-auto text-right">
-            
-            <div className="flex items-center justify-between pb-3 border-b border-rule">
-              <div className="flex items-center gap-2.5">
-                <div className="w-10 h-10 rounded-xl bg-grade text-white flex items-center justify-center shadow-xs">
-                  <Camera className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="text-sm font-bold text-ink">ماسح البابل شيت الذكي (OMR)</h3>
-                  <p className="text-[12px] text-ink-500">وجه الكاميرا نحو ورقة إجابة الطالب للتصحيح الفوري</p>
-                </div>
-              </div>
-              <button
-                onClick={handleCloseScanner}
-                className="w-8 h-8 rounded-full bg-ink-100 hover:bg-ink-200 text-ink-500 flex items-center justify-center text-xs font-bold transition"
-              >
-                ✕
-              </button>
-            </div>
+        <Modal onClose={handleCloseScanner} label="تصحيح ورقة بالكاميرا" className="sm:max-w-lg space-y-4">
+          <ModalHeader title="تصحيح ورقة بالكاميرا" onClose={handleCloseScanner} />
 
-            {/* نافذة الكاميرا وإطار التوجيه أو معاينة الصورة المرفوعة */}
-            <div className="relative w-full h-56 bg-ink rounded-xl overflow-hidden flex items-center justify-center border-2 border-dashed border-teal-500/50">
-              {uploadedSheetBase64 ? (
-                <img
-                  src={uploadedSheetBase64}
-                  alt="ورقة البابل شيت"
-                  className="w-full h-full object-contain bg-ink"
-                />
-              ) : (
-                <video
-                  ref={videoRef}
-                  autoPlay
-                  playsInline
-                  className="w-full h-full object-cover"
-                />
-              )}
-
-              {/* إطار التوجيه البصري (OMR Optical Guide Reticle) */}
-              <div className="absolute inset-4 border-2 border-teal-400/80 rounded-xl pointer-events-none flex flex-col justify-between p-2">
-                <div className="flex justify-between items-center text-[12px] font-mono text-teal-300 font-bold bg-ink/60 px-2 py-0.5 rounded">
-                  <span>OMR ALIGN: {uploadedSheetBase64 ? 'PHOTO' : 'LIVE'}</span>
-                  <span>نموذج: {scanModel}</span>
-                </div>
-                {!uploadedSheetBase64 && (
-                  <div className="w-full h-0.5 bg-gradient-to-r from-transparent via-teal-400 to-transparent animate-pulse"></div>
+          {!scanSuccess && (
+            <>
+              <div className="relative w-full h-60 bg-ink rounded-lg overflow-hidden">
+                {uploadedSheetBase64 ? (
+                  <img src={uploadedSheetBase64} alt="ورقة الإجابة" className="w-full h-full object-contain" />
+                ) : (
+                  <video ref={attachVideo} autoPlay playsInline muted className="w-full h-full object-cover" />
                 )}
-                <div className="text-center text-[12px] text-teal-200 bg-ink/60 py-0.5 rounded font-bold">
-                  {uploadedSheetBase64 ? 'تم تحميل صورة الورقة بنجاح' : 'وجه الكاميرا نحو دوائر التظليل بدقة'}
-                </div>
-              </div>
-            </div>
-
-            {/* خيار رفع صورة من الأستوديو أو التبديل للكاميرا */}
-            <div className="flex items-center justify-between text-xs">
-              {uploadedSheetBase64 ? (
-                <button
-                  type="button"
-                  onClick={() => setUploadedSheetBase64(null)}
-                  className="text-xs font-bold text-ink-600 hover:text-ink underline"
-                >
-                  ← العودة لبث الكاميرا المباشر
-                </button>
-              ) : (
-                <label className="text-xs font-bold text-teal-700 bg-teal-50 hover:bg-teal-100 border border-teal-200 px-3 py-1.5 rounded-xl cursor-pointer flex items-center gap-1.5 transition">
-                  <Printer className="w-3.5 h-3.5" />
-                  <span>📁 أو اختر صورة ورقة البابل شيت من جهازك</span>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    onChange={(e) => {
-                      const f = e.target.files?.[0];
-                      if (f) {
-                        const reader = new FileReader();
-                        reader.onload = () => setUploadedSheetBase64(reader.result);
-                        reader.readAsDataURL(f);
-                      }
-                    }}
-                  />
-                </label>
-              )}
-              <span className="text-[12px] text-ink-500">يدعم كاميرات الموبايل والصور عالية الدقة</span>
-            </div>
-
-            {/* إشعار النجاح الفوري عند الرصد */}
-            {scanSuccess && (
-              <div className="p-4 bg-grade-50 border border-grade-200 rounded-xl space-y-3 text-xs animate-in zoom-in-95">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 className="w-5 h-5 text-grade-700 shrink-0" />
-                    <div>
-                      <p className="font-bold text-emerald-950">تم رصد ورقة: {scanSuccess.studentName}</p>
-                      <p className="text-grade-700 font-bold">
-                        الدرجة: {scanSuccess.score} من {scanSuccess.totalDegree} ({scanSuccess.percentage}%)
-                      </p>
-                    </div>
-                  </div>
-                  <span className="text-xs bg-grade text-white font-black px-2.5 py-1 rounded-xl shadow-2xs">
-                    رُصدت بنجاح ✓
-                  </span>
-                </div>
-
-                {/* شبكة التظليلات المقروءة بصرياً */}
-                {scanBreakdown.length > 0 && (
-                  <div className="p-2.5 bg-white/90 border border-grade-200 rounded-xl space-y-1.5">
-                    <p className="text-xs font-black text-ink-700">التظليلات المقروءة بصرياً (OMR):</p>
-                    <div className="grid grid-cols-4 sm:grid-cols-5 gap-1.5 text-[12px]">
-                      {scanBreakdown.map((b) => (
-                        <span
-                          key={b.questionIndex}
-                          className={`p-1 rounded-lg border text-center font-bold ${
-                            b.isCorrect
-                              ? 'bg-grade-50 text-grade-700 border-grade-200'
-                              : 'bg-pen-100 text-pen border-pen/30'
-                          }`}
-                        >
-                          ({b.questionIndex}) {b.studentAnswer || '—'} {b.isCorrect ? '✓' : `✗ (${b.correctAnswer})`}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {/* أزرار الإجراء السريع */}
-                <div className="flex items-center gap-2 pt-1">
-                  {scanSuccess.parentPhone && (
-                    <a
-                      href={createParentResultWhatsAppLink(
-                        scanSuccess.parentPhone,
-                        scanSuccess.studentName,
-                        exam.title,
-                        scanSuccess.score,
-                        exam.totalDegree,
-                        0,
-                        scanSuccess.id
-                      )}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex-1 bg-grade hover:bg-grade-700 text-white font-bold py-2 px-3 rounded-xl flex items-center justify-center gap-1.5 text-xs transition shadow-2xs"
-                    >
-                      <MessageSquare className="w-3.5 h-3.5" />
-                      <span>إرسال تقرير واتساب</span>
-                    </a>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setScanSuccess(null);
-                      setScanBreakdown([]);
-                    }}
-                    className="flex-1 bg-ink-100 hover:bg-ink-200 text-ink font-bold py-2 px-3 rounded-xl text-xs transition flex items-center justify-center gap-1"
-                  >
-                    <RefreshCw className="w-3.5 h-3.5" />
-                    <span>مسح الورقة التالية 📸</span>
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {/* بيانات الطالب ونموذج الورقة */}
-            <div className="grid grid-cols-2 gap-3 text-xs">
-              <div className="col-span-2 sm:col-span-1">
-                <label className="block text-xs font-bold text-ink-700 mb-1">اسم الطالب *</label>
-                <input
-                  type="text"
-                  placeholder="مثال: أحمد محمود علي"
-                  value={scannedName}
-                  onChange={(e) => setScannedName(e.target.value)}
-                  className="w-full border border-rule-strong rounded-xl p-2.5 text-xs focus:ring-2 focus:ring-brand-500 focus:outline-none"
-                  required
-                />
-              </div>
-
-              <div className="col-span-2 sm:col-span-1">
-                <label className="block text-xs font-bold text-ink-700 mb-1">رقم ولي الأمر (لواتساب)</label>
-                <input
-                  type="tel"
-                  placeholder="010XXXXXXXX"
-                  value={scannedParentPhone}
-                  onChange={(e) => setScannedParentPhone(e.target.value)}
-                  className="w-full border border-rule-strong rounded-xl p-2.5 text-xs focus:ring-2 focus:ring-brand-500 focus:outline-none"
-                />
-              </div>
-
-              <div className="col-span-2">
-                <label className="block text-xs font-bold text-ink-700 mb-1">نموذج الورقة الممسوحة</label>
-                <div className="grid grid-cols-4 gap-2">
-                  {['A', 'B', 'C', 'D'].map((m) => (
-                    <button
-                      key={m}
-                      type="button"
-                      onClick={() => setScanModel(m)}
-                      className={`p-2 rounded-xl font-bold text-xs border transition ${
-                        scanModel === m
-                          ? 'bg-purple-600 text-white border-purple-600 shadow-xs'
-                          : 'bg-paper text-ink-700 border-rule hover:bg-ink-100'
-                      }`}
-                    >
-                      نموذج ({m === 'A' ? 'أ' : m === 'B' ? 'ب' : m === 'C' ? 'ج' : 'د'})
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            <button
-              onClick={handleExecuteScan}
-              disabled={scanSubmitting}
-              className="w-full bg-grade hover:from-teal-700 hover:to-brand-700 text-white py-3 rounded-xl text-sm font-bold shadow-xs flex items-center justify-center gap-2 transition"
-            >
-              <Camera className="w-4 h-4" />
-              <span>{scanSubmitting ? 'جاري قراءة الدوائر والتصحيح...' : '⚡ التقاط الورقة وتصحيحها فوراً'}</span>
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* نافذة طباعة ورقة البابل شيت الرسمية A4 */}
-      {showPrintModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/80 backdrop-blur-md p-4">
-          <div className="bg-white rounded-sheet p-6 sm:p-8 max-w-2xl w-full space-y-6 shadow-lift max-h-[90vh] overflow-y-auto text-right">
-            
-            <div className="flex items-center justify-between pb-3 border-b border-rule">
-              <div>
-                <h3 className="text-base font-extrabold text-ink">ورقة إجابة البابل شيت الرسمية (A4 Sheet)</h3>
-                <p className="text-xs text-ink-500">جاهزة للطباعة والتوزيع على طلاب السنتر في الامتحانات الشهرية</p>
-              </div>
-              <button
-                onClick={() => setShowPrintModal(false)}
-                className="w-8 h-8 rounded-full bg-ink-100 hover:bg-ink-200 text-ink-500 flex items-center justify-center text-xs font-bold"
-              >
-                ✕
-              </button>
-            </div>
-
-            {/* قالب الورقة المطبوعة A4 بتنسيق كَنترول الرسمي */}
-            <div className="border-2 border-slate-900 p-6 rounded-xl bg-white space-y-4 font-cairo">
-              {/* Header */}
-              <div className="flex items-center justify-between border-b-2 border-slate-900 pb-3">
-                <div className="text-right">
-                  <h4 className="font-black text-lg text-ink">منظومة كَنترول | KONTROL</h4>
-                  <p className="text-[12px] leading-4 text-ink-600">ورقة إجابة وتصحيح إلكتروني (بابل شيت)</p>
-                </div>
-                <div className="text-left font-mono text-[12px] leading-4 border border-rule-strong p-2 rounded-lg">
-                  <p className="font-bold">EXAM: {generalCode}</p>
-                  <p className="text-[10px] text-ink-500">A4 OMR SHEET</p>
-                </div>
-              </div>
-
-              {/* بيانات الطالب */}
-              <div className="grid grid-cols-3 gap-3 text-[12px] leading-4 bg-paper p-3 rounded-xl border border-rule">
-                <div>
-                  <span className="block text-ink-500 font-bold mb-1">اسم الطالب:</span>
-                  <div className="border-b border-dotted border-slate-400 h-5"></div>
-                </div>
-                <div>
-                  <span className="block text-ink-500 font-bold mb-1">المجموعة / السنتر:</span>
-                  <div className="border-b border-dotted border-slate-400 h-5"></div>
-                </div>
-                <div>
-                  <span className="block text-ink-500 font-bold mb-1">رقم الجلوس:</span>
-                  <div className="border-b border-dotted border-slate-400 h-5"></div>
-                </div>
-              </div>
-
-              {/* مصفوفة دوائر التظليل (أ ب ج د) */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-[12px] leading-4 pt-2">
-                {Array.from({ length: Math.min(40, exam.questions?.length || 20) }).map((_, i) => (
-                  <div key={i} className="flex items-center justify-between p-1.5 border border-rule rounded-lg bg-paper/50">
-                    <span className="font-bold text-ink-700 text-[12px] leading-4 w-5">({i + 1})</span>
-                    <div className="flex items-center gap-1.5">
-                      {['أ', 'ب', 'ج', 'د'].map((opt) => (
-                        <div key={opt} className="w-5 h-5 rounded-full border border-slate-400 flex items-center justify-center font-bold text-[10px] text-ink-600">
-                          {opt}
-                        </div>
-                      ))}
-                    </div>
-                  </div>
+                {!uploadedSheetBase64 && (cameraActive ? (
+                  <div className="absolute inset-4 border-2 border-white/60 rounded-md pointer-events-none" aria-hidden="true" />
+                ) : (
+                  <p className="absolute inset-0 flex items-center justify-center px-8 text-center text-sm text-ink-200">
+                    الكاميرا مش متاحة. اختار صورة الورقة من جهازك.
+                  </p>
                 ))}
               </div>
 
-              {/* باركود توجيه وملاحظة */}
-              <div className="border-t border-rule pt-3 flex items-center justify-between text-[11px] text-ink-500">
-                <span>تعليمات: ظلل الدائرة بالكامل بالقلم الجاف أو الرصاص بدون شطب.</span>
-                <span className="font-mono font-bold tracking-widest bg-ink-100 px-2 py-0.5 rounded">||| | |||| | |||</span>
+              {!scanReview && (
+                <div className="flex items-center justify-between gap-3">
+                  <p className="text-xs text-ink-500">خلّي الورقة كلها جوه الإطار والإضاءة كويسة.</p>
+                  {uploadedSheetBase64 ? (
+                    <button type="button" onClick={() => setUploadedSheetBase64(null)} className="btn-ghost btn-sm">ارجع للكاميرا</button>
+                  ) : (
+                    <label className="btn-outline btn-sm cursor-pointer focus-within:ring-2 focus-within:ring-grade">
+                      <ImageIcon className="w-4 h-4" />
+                      اختار صورة
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="sr-only"
+                        onChange={(e) => {
+                          const f = e.target.files?.[0];
+                          e.target.value = '';
+                          if (f) {
+                            fileToSheetImage(f)
+                              .then(setUploadedSheetBase64)
+                              .catch(() => notify('مقدرناش نفتح الصورة. جرّب صورة JPG أو PNG.', 'error'));
+                          }
+                        }}
+                      />
+                    </label>
+                  )}
+                </div>
+              )}
+            </>
+          )}
+
+          {/* صفحات الورقة الواحدة */}
+          {sheetPagesCount > 1 && !scanSuccess && (
+            <div className="space-y-2">
+              <p className="text-sm text-ink-700">ورقة الامتحان ده {sheetPagesCount} صفحات. صوّر صفحات نفس الطالب بالترتيب.</p>
+              <div className="flex flex-wrap gap-2">
+                {pageNumbers.map((i) => (
+                  <button
+                    key={i}
+                    type="button"
+                    disabled={!scanPages[i] || scanSubmitting || Boolean(scanReview)}
+                    onClick={() => setScanPages((prev) => prev.map((p, idx) => (idx === i ? null : p)))}
+                    aria-label={scanPages[i] ? `صوّر صفحة ${i + 1} تاني` : `صفحة ${i + 1} لسه ماتصورتش`}
+                    className={`btn-outline btn-sm ${scanPages[i] ? 'text-grade-700 border-grade-200' : i === nextScanPage ? 'border-ink text-ink disabled:opacity-100' : ''}`}
+                  >
+                    {scanPages[i] && <Check className="w-4 h-4" />}
+                    صفحة {i + 1}{scanPages[i] ? '، صوّرها تاني' : ''}
+                  </button>
+                ))}
               </div>
             </div>
+          )}
 
-            {/* أزرار الإجراء */}
-            <div className="flex items-center gap-3">
-              <button
-                onClick={() => window.print()}
-                className="flex-1 bg-ink hover:bg-ink-800 text-white py-3 rounded-xl text-sm font-bold shadow-xs flex items-center justify-center gap-2 transition"
-              >
-                <Printer className="w-4 h-4" />
-                <span>طباعة ورقة البابل شيت الآن (Print)</span>
-              </button>
-              <button
-                onClick={() => setShowPrintModal(false)}
-                className="px-5 py-3 rounded-xl text-xs font-bold text-ink-600 hover:bg-ink-100"
-              >
-                إغلاق
-              </button>
-            </div>
-
-          </div>
-        </div>
-      )}
-
-      {/* نافذة تفاصيل إجابات الطالب للأسئلة وخطوات الحل */}
-      {selectedAttemptForDetails && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/80 backdrop-blur-md p-4">
-          <div className="bg-white rounded-sheet p-6 sm:p-8 max-w-2xl w-full space-y-5 shadow-lift max-h-[90vh] overflow-y-auto text-right">
-            <div className="flex items-center justify-between pb-3 border-b border-rule">
-              <div>
-                <h3 className="text-base font-extrabold text-ink">
-                  كشف إجابات الطالب: {selectedAttemptForDetails.studentName}
-                </h3>
-                <p className="text-xs text-ink-500">
-                  الدرجة: <strong className="text-grade">{selectedAttemptForDetails.score}</strong> من {exam.totalDegree} • مرات مغادرة الشاشة: {selectedAttemptForDetails.tabSwitchCount}
+          {/* الورقة اتسجلت */}
+          {scanSuccess && (
+            <div className="space-y-4" role="status">
+              <div className="note note-grade flex items-center justify-between gap-4">
+                <p className="min-w-0">
+                  <span className="block font-semibold">{scanSuccess.studentName}</span>
+                  <span className="text-xs">الورقة اتصححت واتسجلت</span>
+                </p>
+                <p className="shrink-0 tabular">
+                  <span className="text-xl font-bold">{scanSuccess.score}</span> من {scanSuccess.totalDegree} ({scanSuccess.percentage}%)
                 </p>
               </div>
-              <button
-                onClick={() => setSelectedAttemptForDetails(null)}
-                className="w-8 h-8 rounded-full bg-ink-100 hover:bg-ink-200 text-ink-500 flex items-center justify-center text-xs font-bold"
-              >
-                ✕
-              </button>
-            </div>
 
-            <div className="space-y-3">
-              {exam.questions.map((q) => {
-                const ans = selectedAttemptForDetails.answers?.find(a => a.questionId === q.id);
-                let qDetails = null;
-                try {
-                  if (q.text && q.text.startsWith('{')) {
-                    qDetails = JSON.parse(q.text);
-                  }
-                } catch(e) {}
+              {scanBreakdown.length > 0 && (
+                <div>
+                  <p className="text-xs text-ink-500">الإجابات اللي اتقرت من الورقة</p>
+                  <ol className="mt-2 grid grid-cols-4 sm:grid-cols-5 gap-2 text-sm">
+                    {scanBreakdown.map((b) => (
+                      <li key={b.questionIndex} className="flex items-center gap-1.5 tabular" title={b.isCorrect ? 'صح' : `الصح ${b.correctAnswer}`}>
+                        <span className="w-5 text-left text-xs text-ink-500">{b.questionIndex}</span>
+                        <span className={`bubble w-7 h-7 text-xs ${b.isCorrect ? 'bubble-right' : 'bubble-wrong'}`}>{b.studentAnswer || '-'}</span>
+                        {!b.isCorrect && <span className="text-xs text-grade-700 font-semibold">{b.correctAnswer}</span>}
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              )}
 
-                const qType = qDetails?.type || 'MCQ';
-                const isEssay = qType === 'ESSAY';
-                const isFill = qType === 'FILL_BLANK';
-                const isCorrect = ans ? ans.isCorrect : false;
-
-                return (
-                  <div
-                    key={q.id}
-                    className={`p-4 rounded-xl border transition space-y-2 ${
-                      isCorrect ? 'bg-grade-50/40 border-grade-200' : 'bg-pen-100 border-pen/30'
-                    }`}
+              <div className="flex flex-col sm:flex-row gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setScanSuccess(null);
+                    setScanBreakdown([]);
+                  }}
+                  className="btn-primary flex-1"
+                >
+                  <Camera className="w-4 h-4" />
+                  الورقة اللي بعدها
+                </button>
+                {scanSuccess.parentPhone && (
+                  <a
+                    href={createParentResultWhatsAppLink(
+                      scanSuccess.parentPhone,
+                      scanSuccess.studentName,
+                      exam.title,
+                      scanSuccess.score,
+                      exam.totalDegree,
+                      0,
+                      scanSuccess.id
+                    )}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="btn-outline flex-1"
                   >
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <span className="w-7 h-7 rounded-xl bg-ink text-white text-xs font-black inline-flex items-center justify-center">
-                          #{q.questionIndex}
-                        </span>
-                        <span className={`text-[12px] font-black px-2 py-0.5 rounded-full ${
-                          qType === 'MCQ' ? 'bg-grade-100 text-grade' : isFill ? 'bg-blue-100 text-blue-700' : 'bg-purple-100 text-purple-700'
-                        }`}>
-                          {qType === 'MCQ' ? 'اختياري' : isFill ? 'أكمل' : 'مسألة خطوات / مقالي'}
-                        </span>
-                        <span className="text-xs font-bold text-ink">
-                          {qDetails?.question || q.text || `السؤال ${q.questionIndex}`}
-                        </span>
-                      </div>
-                      <span className={`text-xs font-black px-2 py-0.5 rounded-lg ${
-                        isCorrect ? 'bg-grade-100 text-grade' : 'bg-pen-100 text-pen'
-                      }`}>
-                        {ans ? (isCorrect ? `+${ans.degreeEarned} درجة` : '0 درجة') : 'لم يجب'}
+                    <MessageSquare className="w-4 h-4" />
+                    ابعت النتيجة على واتساب
+                  </a>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* مراجعة قراءة مشكوك فيها قبل تسجيل الدرجة */}
+          {scanReview && (
+            <div className="space-y-4">
+              <div className="note note-warn">
+                <p className="font-semibold">راجع القراءة قبل التسجيل</p>
+                <ul className="mt-1 list-disc pr-5">
+                  {scanReview.reasons.map((r) => <li key={r}>{r}</li>)}
+                </ul>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <label className="field-label">
+                  اسم الطالب
+                  <input
+                    type="text"
+                    value={scanReview.studentName}
+                    onChange={(e) => setScanReview((r) => ({ ...r, studentName: e.target.value }))}
+                    className="field mt-1.5"
+                  />
+                </label>
+                <label className="field-label">
+                  نموذج الورقة
+                  <select
+                    value={scanReview.modelCode}
+                    onChange={(e) => setScanReview((r) => ({ ...r, modelCode: e.target.value }))}
+                    className="field mt-1.5"
+                  >
+                    {Object.entries(MODEL_LABELS).map(([c, l]) => <option key={c} value={c}>نموذج ({l})</option>)}
+                  </select>
+                </label>
+              </div>
+              <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 max-h-56 overflow-y-auto">
+                {scanReview.answers.map((ans, i) => (
+                  <label key={i} className="flex items-center gap-1.5 text-sm tabular">
+                    <span className="w-5 shrink-0 text-ink-500">{i + 1}</span>
+                    <select
+                      value={ans}
+                      aria-label={`إجابة السؤال ${i + 1}`}
+                      onChange={(e) => setScanReview((r) => ({
+                        ...r,
+                        answers: r.answers.map((a, idx) => (idx === i ? e.target.value : a))
+                      }))}
+                      className="field px-2 flex-1 min-w-0"
+                    >
+                      <option value="">فارغ</option>
+                      {Object.values(MODEL_LABELS).map((l) => <option key={l} value={l}>{l}</option>)}
+                    </select>
+                  </label>
+                ))}
+              </div>
+              <div className="flex gap-2">
+                <button type="button" onClick={handleConfirmReview} disabled={scanSubmitting} className="btn-primary flex-1">
+                  سجّل الورقة
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setScanReview(null); setUploadedSheetBase64(null); setScanPages([]); }}
+                  className="btn-outline flex-1"
+                >
+                  صوّرها تاني
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* بيانات الطالب ونموذج الورقة */}
+          {showScanForm && (
+            <>
+              <div className="grid sm:grid-cols-2 gap-3">
+                <div>
+                  <label htmlFor="scan-name" className="field-label">اسم الطالب</label>
+                  <input id="scan-name" type="text" placeholder="مثال: أحمد محمود علي" value={scannedName} onChange={(e) => setScannedName(e.target.value)} className="field" />
+                </div>
+                <div>
+                  <label htmlFor="scan-phone" className="field-label">واتساب ولي الأمر</label>
+                  <input id="scan-phone" type="tel" placeholder="010XXXXXXXX" value={scannedParentPhone} onChange={(e) => setScannedParentPhone(e.target.value)} className="field" />
+                </div>
+              </div>
+              <ModelPicker label="نموذج الورقة" value={scanModel} onChange={setScanModel} />
+              <button onClick={handleExecuteScan} disabled={scanSubmitting} className="btn-primary btn-lg w-full">
+                {scanSubmitting ? <span className="spinner" aria-hidden="true" /> : <Camera className="w-5 h-5" />}
+                {scanSubmitting
+                  ? 'بنقرا الورقة ونصححها…'
+                  : sheetPagesCount === 1
+                  ? 'صوّر وصحّح'
+                  : nextScanPage === -1
+                  ? 'صحّح الورقة'
+                  : `صوّر صفحة ${nextScanPage + 1} من ${sheetPagesCount}`}
+              </button>
+            </>
+          )}
+        </Modal>
+      )}
+
+      {/* ===== طباعة ورقة الإجابة ===== */}
+      {showPrintModal && (
+        <Modal onClose={() => setShowPrintModal(false)} label="طباعة ورقة الإجابة" className="sm:max-w-2xl space-y-5">
+          <ModalHeader title="ورقة الإجابة (A4)" description="اطبعها ووزعها على الطلبة، وبعدين صحّحها بالكاميرا." onClose={() => setShowPrintModal(false)} />
+          <ModelPicker label="اطبع نموذج" value={printModel} onChange={setPrintModel} />
+          <AnswerSheet
+            examCode={generalCode}
+            modelLabel={MODEL_LABELS[printModel]}
+            questionsCount={questionsCount}
+            pageSize={sheetPageSize}
+          />
+          <div className="flex gap-2">
+            <button onClick={() => window.print()} className="btn-primary flex-1">
+              <Printer className="w-4 h-4" />
+              اطبع
+            </button>
+            <button onClick={() => setShowPrintModal(false)} className="btn-outline">إغلاق</button>
+          </div>
+        </Modal>
+      )}
+
+      {/* ===== إجابات طالب ===== */}
+      {selectedAttemptForDetails && (
+        <Modal onClose={() => setSelectedAttemptForDetails(null)} label="إجابات الطالب" className="sm:max-w-2xl">
+          <ModalHeader
+            title={selectedAttemptForDetails.studentName}
+            description={`${selectedAttemptForDetails.score} من ${exam.totalDegree}${selectedAttemptForDetails.tabSwitchCount ? `، خرج من الشاشة ${selectedAttemptForDetails.tabSwitchCount} مرات` : ''}`}
+            onClose={() => setSelectedAttemptForDetails(null)}
+          />
+          <ol className="mt-5 border-t border-rule divide-y divide-rule">
+            {exam.questions.map((q) => {
+              const ans = selectedAttemptForDetails.answers?.find(a => a.questionId === q.id);
+              let qDetails = null;
+              try {
+                if (q.text && q.text.startsWith('{')) {
+                  qDetails = JSON.parse(q.text);
+                }
+              } catch { /* سؤال نصي عادي */ }
+
+              const qType = qDetails?.type || 'MCQ';
+              const isEssay = qType === 'ESSAY';
+              const isFill = qType === 'FILL_BLANK';
+              const isCorrect = ans ? ans.isCorrect : false;
+              const image = qDetails && (qDetails.imageUrl || qDetails.diagramUrl);
+              const modelSteps = qDetails?.steps || q.explanation;
+              const review = aiReviewResults[q.id];
+              const shownDegree = ans && (gradingDegreeMap[ans.id] !== undefined ? gradingDegreeMap[ans.id] : ans.degreeEarned);
+
+              return (
+                <li key={q.id} className="py-4 flex gap-3">
+                  <span className={`bubble w-8 h-8 text-sm shrink-0 ${isCorrect ? 'bubble-right' : 'bubble-wrong'}`}>{q.questionIndex}</span>
+                  <div className="min-w-0 flex-1 space-y-2 text-sm">
+                    <div className="flex items-start justify-between gap-3">
+                      <h3 className="font-semibold text-ink">{qDetails?.question || q.text || `السؤال ${q.questionIndex}`}</h3>
+                      <span className={`shrink-0 text-xs font-semibold tabular ${isCorrect ? 'text-grade' : 'text-pen'}`}>
+                        {ans ? `${ans.degreeEarned ?? 0} من ${q.degree}` : 'لم يجب'}
                       </span>
                     </div>
 
-                    {/* رسمة السؤال التوضيحية إن وجدت */}
-                    {qDetails && (qDetails.imageUrl || qDetails.diagramUrl) && (
-                      <div className="my-1.5 p-1 bg-white rounded-xl border border-rule inline-block max-w-xs shadow-2xs mr-9">
-                        <img
-                          src={
-                            (qDetails.imageUrl || qDetails.diagramUrl).startsWith('http') || (qDetails.imageUrl || qDetails.diagramUrl).startsWith('data:')
-                              ? (qDetails.imageUrl || qDetails.diagramUrl)
-                              : `${BACKEND_URL}${qDetails.imageUrl || qDetails.diagramUrl}`
-                          }
-                          alt="الشكل التوضيحي للسؤال"
-                          className="max-h-36 w-auto rounded-lg object-contain mx-auto"
-                        />
-                      </div>
+                    {image && (
+                      <img
+                        src={image.startsWith('http') || image.startsWith('data:') ? image : `${BACKEND_URL}${image}`}
+                        alt="الشكل التوضيحي للسؤال"
+                        loading="lazy"
+                        className="max-h-40 w-auto rounded-lg border border-rule object-contain"
+                      />
                     )}
 
-                    <div className="text-xs space-y-1 pr-9">
-                      <div>
-                        <span className="font-bold text-ink-500">إجابة الطالب: </span>
-                        <span className="font-bold text-ink bg-white px-2 py-0.5 rounded-md border border-rule">
-                          {ans?.answerGiven || 'فارغ'}
-                        </span>
+                    <p>
+                      <span className="text-ink-500">إجابة الطالب: </span>
+                      <span className="font-medium text-ink">{ans?.answerGiven || 'فارغ'}</span>
+                    </p>
+
+                    {ans?.answerImageUrl && (
+                      <a href={`${BACKEND_URL}${ans.answerImageUrl}`} target="_blank" rel="noopener noreferrer" className="inline-block" title="افتح الصورة بالحجم الكامل">
+                        <img src={`${BACKEND_URL}${ans.answerImageUrl}`} alt="ورقة حل الطالب" loading="lazy" className="max-h-56 w-auto rounded-lg border border-rule object-contain" />
+                      </a>
+                    )}
+
+                    {q.correctAnswer && !isCorrect && (
+                      <p><span className="text-ink-500">الإجابة الصحيحة: </span><span className="font-medium text-grade-700">{q.correctAnswer}</span></p>
+                    )}
+                    {isEssay && modelSteps && (
+                      <p><span className="text-ink-500">خطوات الحل: </span><span className="text-ink-700">{modelSteps}</span></p>
+                    )}
+                    {ans?.aiFeedback && !review && (
+                      <p><span className="text-ink-500">ملاحظة التصحيح التلقائي: </span><span className="text-ink-700">{ans.aiFeedback}</span></p>
+                    )}
+
+                    {(isEssay || isFill) && (ans?.answerGiven || ans?.answerImageUrl) && (
+                      !review ? (
+                        <button
+                          type="button"
+                          disabled={aiReviewLoading[q.id]}
+                          onClick={() => handleAiReviewQuestion(q, ans, selectedAttemptForDetails.studentName)}
+                          className="btn-outline btn-sm"
+                        >
+                          <Sparkles className="w-4 h-4" />
+                          {aiReviewLoading[q.id] ? 'بيراجع الإجابة…' : 'راجعها بالذكاء الاصطناعي'}
+                        </button>
+                      ) : (
+                        <div className="note space-y-1.5">
+                          <p className="font-semibold text-ink">
+                            الدرجة المقترحة {review.score} من {review.maxDegree} ({review.percentage}%)
+                          </p>
+                          <p>{review.verdict}</p>
+                          {review.strengths?.length > 0 && <p><span className="font-semibold text-grade-700">صح: </span>{review.strengths.join('، ')}</p>}
+                          {review.missedPoints?.length > 0 && <p><span className="font-semibold text-pen">ناقص: </span>{review.missedPoints.join('، ')}</p>}
+                          {review.constructiveFeedback && <p><span className="font-semibold text-ink">نصيحة للطالب: </span>{review.constructiveFeedback}</p>}
+                        </div>
+                      )
+                    )}
+
+                    {isEssay && ans && (
+                      <div className="flex flex-wrap items-center gap-2 pt-1">
+                        <label htmlFor={`grade-${ans.id}`} className="text-ink-600">درجتك للسؤال</label>
+                        <input
+                          id={`grade-${ans.id}`}
+                          type="number"
+                          min="0"
+                          max={q.degree}
+                          step="0.5"
+                          value={shownDegree}
+                          onChange={(e) => setGradingDegreeMap(prev => ({ ...prev, [ans.id]: parseFloat(e.target.value) || 0 }))}
+                          className="field h-9 w-20 px-2 text-center"
+                        />
+                        <span className="text-ink-500">من {q.degree}</span>
+                        <button
+                          type="button"
+                          disabled={savingGradeId === ans.id}
+                          onClick={() => handleUpdateGrade(selectedAttemptForDetails.id, ans.id, q.degree, shownDegree)}
+                          className="btn-primary btn-sm"
+                        >
+                          {savingGradeId === ans.id ? 'بنحفظ…' : 'اعتمد الدرجة'}
+                        </button>
+                        {review?.score !== undefined && (
+                          <button
+                            type="button"
+                            onClick={() => setGradingDegreeMap(prev => ({ ...prev, [ans.id]: review.score }))}
+                            className="btn-ghost btn-sm"
+                          >
+                            خد الدرجة المقترحة ({review.score})
+                          </button>
+                        )}
                       </div>
-
-                      {/* صورة ورقة حل الطالب المرفقة باليد */}
-                      {ans?.answerImageUrl && (
-                        <div className="my-2 p-2.5 bg-purple-50/60 rounded-xl border border-purple-200 space-y-1.5">
-                          <div className="flex items-center justify-between">
-                            <span className="text-xs font-bold text-purple-900 flex items-center gap-1">
-                              📷 صورة ورقة حل الطالب الملتقطة بكاميرا الموبايل:
-                            </span>
-                            <a
-                              href={`${BACKEND_URL}${ans.answerImageUrl}`}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="text-[12px] text-purple-700 hover:underline font-bold"
-                            >
-                              عرض بالحجم الكامل ↗
-                            </a>
-                          </div>
-                          <img
-                            src={`${BACKEND_URL}${ans.answerImageUrl}`}
-                            alt="ورقة حل الطالب"
-                            className="max-h-56 w-auto rounded-lg border border-purple-200 object-contain shadow-2xs cursor-pointer bg-white"
-                            onClick={() => window.open(`${BACKEND_URL}${ans.answerImageUrl}`, '_blank')}
-                          />
-                        </div>
-                      )}
-
-                      {q.correctAnswer && !isCorrect && (
-                        <div>
-                          <span className="font-bold text-grade-700">الإجابة الصحيحة: </span>
-                          <span className="font-bold text-grade-700">{q.correctAnswer}</span>
-                        </div>
-                      )}
-
-                      {isEssay && (qDetails?.steps || q.explanation) && (
-                        <div className="p-2 bg-purple-50 rounded-xl text-xs text-purple-900 font-bold border border-purple-200">
-                          📐 خطوات الحل النموذجية: {qDetails?.steps || q.explanation}
-                        </div>
-                      )}
-
-                      {/* تقييم الذكاء الاصطناعي إن وُجد مسبقاً في الداتابيز */}
-                      {ans?.aiFeedback && !aiReviewResults[q.id] && (
-                        <div className="p-2.5 bg-violet-50 border border-purple-200 rounded-xl text-xs space-y-1">
-                          <span className="font-bold text-purple-950 flex items-center gap-1.5">
-                            <Sparkles className="w-3.5 h-3.5 text-purple-600" />
-                            <span>تقييم الذكاء الاصطناعي المسجل عند التسليم:</span>
-                          </span>
-                          <p className="text-xs text-purple-900 font-medium">{ans.aiFeedback}</p>
-                        </div>
-                      )}
-
-                      {/* مراجعة وتقييم بالذكاء الاصطناعي لسؤال المقالي أو أكمل */}
-                      {(isEssay || isFill) && (ans?.answerGiven || ans?.answerImageUrl) && (
-                        <div className="pt-2">
-                          {!aiReviewResults[q.id] ? (
-                            <button
-                              type="button"
-                              disabled={aiReviewLoading[q.id]}
-                              onClick={() => handleAiReviewQuestion(q, ans, selectedAttemptForDetails.studentName)}
-                              className="inline-flex items-center gap-1.5 text-xs font-black text-purple-700 bg-purple-50 hover:bg-purple-100 border border-purple-200 px-3 py-1.5 rounded-xl transition shadow-2xs"
-                            >
-                              <Sparkles className="w-3.5 h-3.5 text-purple-600" />
-                              <span>{aiReviewLoading[q.id] ? 'جاري تقييم الـ AI...' : 'مراجعة الإجابة بالذكاء الاصطناعي 🤖'}</span>
-                            </button>
-                          ) : (
-                            <div className="p-3.5 bg-violet-50 border border-purple-200 rounded-xl space-y-2 text-xs">
-                              <div className="flex items-center justify-between">
-                                <span className="font-black text-purple-950 flex items-center gap-1.5">
-                                  <Sparkles className="w-4 h-4 text-purple-600" />
-                                  <span>تقييم الذكاء الاصطناعي (Gemini):</span>
-                                </span>
-                                <span className="font-black text-xs bg-purple-600 text-white px-2.5 py-0.5 rounded-lg shadow-2xs">
-                                  الدرجة المقترحة: {aiReviewResults[q.id].score} / {aiReviewResults[q.id].maxDegree} ({aiReviewResults[q.id].percentage}%)
-                                </span>
-                              </div>
-                              <p className="font-bold text-purple-900">{aiReviewResults[q.id].verdict}</p>
-                              {aiReviewResults[q.id].strengths?.length > 0 && (
-                                <p className="text-xs text-grade-700 font-semibold">
-                                  ✓ نقاط القوة: {aiReviewResults[q.id].strengths.join(' • ')}
-                                </p>
-                              )}
-                              {aiReviewResults[q.id].missedPoints?.length > 0 && (
-                                <p className="text-xs text-pen font-semibold">
-                                  ✗ النقاط الناقصة: {aiReviewResults[q.id].missedPoints.join(' • ')}
-                                </p>
-                              )}
-                              {aiReviewResults[q.id].constructiveFeedback && (
-                                <p className="text-xs text-ink-700 bg-white/90 p-2.5 rounded-xl border border-purple-100">
-                                  💡 <strong>توجيه للطالب:</strong> {aiReviewResults[q.id].constructiveFeedback}
-                                </p>
-                              )}
-                            </div>
-                          )}
-                        </div>
-                      )}
-
-                      {/* اعتماد وتعديل درجة المعلم للمسائل المقالية */}
-                      {isEssay && ans && (
-                        <div className="mt-2.5 pt-2 border-t border-rule flex items-center justify-between flex-wrap gap-2 bg-paper p-2.5 rounded-xl border border-rule">
-                          <div className="flex items-center gap-2">
-                            <span className="text-xs font-bold text-ink-700">اعتماد وتعديل درجة السؤال:</span>
-                            <input
-                              type="number"
-                              min="0"
-                              max={q.degree}
-                              step="0.5"
-                              value={gradingDegreeMap[ans.id] !== undefined ? gradingDegreeMap[ans.id] : ans.degreeEarned}
-                              onChange={(e) => setGradingDegreeMap(prev => ({ ...prev, [ans.id]: parseFloat(e.target.value) || 0 }))}
-                              className="w-16 border border-rule-strong rounded-lg py-1 px-2 text-center text-xs font-black text-ink focus:border-grade focus:outline-none bg-white"
-                            />
-                            <span className="text-xs text-ink-500 font-bold">/ {q.degree}</span>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            {aiReviewResults[q.id]?.score !== undefined && (
-                              <button
-                                type="button"
-                                onClick={() => setGradingDegreeMap(prev => ({ ...prev, [ans.id]: aiReviewResults[q.id].score }))}
-                                className="text-[12px] bg-purple-100 hover:bg-purple-200 text-purple-800 px-2 py-1 rounded-lg font-bold transition"
-                              >
-                                نسخ درجة الـ AI ({aiReviewResults[q.id].score})
-                              </button>
-                            )}
-                            <button
-                              type="button"
-                              disabled={savingGradeId === ans.id}
-                              onClick={() => handleUpdateGrade(selectedAttemptForDetails.id, ans.id, q.degree)}
-                              className="bg-grade hover:bg-grade-600 disabled:opacity-50 text-white px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1 shadow-2xs"
-                            >
-                              <Check className="w-3.5 h-3.5" />
-                              <span>{savingGradeId === ans.id ? 'جاري الحفظ...' : 'اعتماد الدرجة'}</span>
-                            </button>
-                          </div>
-                        </div>
-                      )}
-                    </div>
+                    )}
                   </div>
-                );
-              })}
-            </div>
-
-            <div className="pt-3 border-t border-rule flex justify-end">
-              <button
-                onClick={() => setSelectedAttemptForDetails(null)}
-                className="bg-ink text-white px-5 py-2.5 rounded-xl text-sm font-bold"
-              >
-                إغلاق النافذة
-              </button>
-            </div>
-          </div>
-        </div>
+                </li>
+              );
+            })}
+          </ol>
+        </Modal>
       )}
 
-      {/* نافذة مصحح الأسئلة المقالية بالذكاء الاصطناعي */}
-      <AIEssayGraderModal
-        isOpen={showAiGrader}
-        onClose={() => setShowAiGrader(false)}
-        defaultSubject={exam.groups?.[0]?.group?.subject || 'الفيزياء'}
-        defaultExamTitle={exam.title}
-      />
+      {showAiGrader && (
+        <Suspense fallback={null}>
+          <AIEssayGraderModal
+            isOpen
+            onClose={() => setShowAiGrader(false)}
+            defaultSubject={exam.groups?.[0]?.group?.subject || 'الفيزياء'}
+            defaultExamTitle={exam.title}
+          />
+        </Suspense>
+      )}
 
-      {/* نافذة تكرار الامتحان */}
       {showDuplicateModal && (
         <DuplicateExamModal
           exam={exam}
@@ -1416,7 +1074,48 @@ export default function ExamDetailsView({ examId, onBack }) {
           }}
         />
       )}
+    </div>
+  );
+}
 
+function SectionHead({ title, description, count }) {
+  return (
+    <div className="px-4 sm:px-5 py-4">
+      <h2 className="text-base font-bold text-ink">
+        {title}
+        {count > 0 && <span className="mr-2 text-sm font-normal text-ink-500 tabular">{count}</span>}
+      </h2>
+      {description && <p className="text-sm text-ink-600">{description}</p>}
+    </div>
+  );
+}
+
+function Percent({ value }) {
+  return <span className={`tabular ${value >= 85 ? 'chip-grade' : value >= 50 ? 'chip-warn' : 'chip-pen'}`}>{value}%</span>;
+}
+
+function TabSwitch({ count }) {
+  return count > 0 ? (
+    <span className="inline-flex items-center gap-1.5 text-xs font-medium text-pen">
+      <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+      خرج من الامتحان {timesLabel(count)}
+    </span>
+  ) : (
+    <span className="text-xs text-ink-500">ماخرجش من الامتحان</span>
+  );
+}
+
+function ModelPicker({ label, value, onChange }) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+      <span className="text-sm font-medium text-ink-700">{label}</span>
+      <div className="segmented flex-1 sm:flex-none" role="group" aria-label={label}>
+        {Object.entries(MODEL_LABELS).map(([code, letter]) => (
+          <button key={code} type="button" aria-pressed={value === code} onClick={() => onChange(code)} className="flex-1 sm:min-w-[52px]">
+            {letter}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }

@@ -46,3 +46,43 @@ export function createExamShareWhatsAppLink(examTitle, code, durationMins, total
 
   return `https://wa.me/?text=${message}`;
 }
+
+/**
+ * رسالة تذكير بالتجديد من إدارة المنصة للمعلم
+ */
+export function createRenewalReminderLink(teacher) {
+  const ended = new Date(teacher.subscriptionExpiresAt) < new Date();
+  const date = new Date(teacher.subscriptionExpiresAt).toLocaleDateString('ar-EG-u-nu-latn');
+  const plan = teacher.suggestedPlan;
+  const subject = teacher.hasPaid ? 'اشتراكك' : 'شهرك المجاني';
+  const lines = [
+    `السلام عليكم ${teacher.name}، معاك كَنترول.`,
+    ended ? `${subject} خلص يوم ${date}، ونتايج طلابك محفوظة.` : `${subject} بيخلص يوم ${date}.`,
+    plan
+      ? `باقة لحد ${plan.students} طالب بـ ${plan.price} ج.م في الشهر. تحب نفعّلها لك؟`
+      : 'عدد طلابك أكبر من باقاتنا، نتفق على سعر خاص؟',
+  ];
+  const phone = teacher.phone.replace(/[^0-9]/g, '').replace(/^0/, '20');
+  return `https://wa.me/${phone}?text=${encodeURIComponent(lines.join('\n'))}`;
+}
+
+/**
+ * رسالة اشتراك جاهزة من المعلم لإدارة المنصة. plan = null يعني طلب سعر خاص
+ */
+export function createSubscriptionWhatsAppLink(sub, plan) {
+  const { name, phone, centerName } = sub.teacher;
+  const request = !plan
+    ? 'عايز سعر خاص لعدد طلاب أكبر من الباقات'
+    : `${plan.kind === 'TOPUP' ? 'عايز أرقّي باقتي' : sub.hasPaid ? 'عايز أجدد اشتراكي' : 'عايز أشترك'}: باقة لحد ${plan.students} طالب`;
+
+  const lines = [
+    'السلام عليكم، أنا بستخدم كَنترول.',
+    request,
+    plan && `المبلغ: ${plan.amount} ج.م`,
+    `الاسم: ${name}${centerName ? ` (${centerName})` : ''}`,
+    `موبايل الحساب: ${phone}`,
+    `عدد الطلاب الحالي: ${sub.activeStudentsCount}`,
+  ].filter(Boolean);
+
+  return `https://wa.me/${sub.whatsappNumber}?text=${encodeURIComponent(lines.join('\n'))}`;
+}

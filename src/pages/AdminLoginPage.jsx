@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ShieldCheck } from 'lucide-react';
 import { authAPI } from '../services/api';
 import AuthLayout, { FormError } from '../components/AuthLayout';
 
@@ -30,16 +29,10 @@ export default function AdminLoginPage() {
 
   return (
     <AuthLayout
-      badge={
-        <span className="chip-ink">
-          <ShieldCheck className="w-3.5 h-3.5" />
-          إدارة المنصة
-        </span>
-      }
       title="دخول مسؤول المنصة"
-      description="متابعة المعلمين والاشتراكات والعمولات وإعدادات المنصة."
+      description="متابعة المعلمين والاشتراكات وأرقام التجربة وإعدادات المنصة."
       aside={{
-        title: 'لوحة الإدارة المركزية لكَنترول.',
+        title: 'لوحة إدارة كَنترول',
         body: 'اعتماد تحويلات المعلمين، حسابات التحصيل، وإعدادات محرك الذكاء الاصطناعي.',
       }}
     >
@@ -73,7 +66,7 @@ export default function AdminLoginPage() {
           />
         </div>
 
-        <button type="submit" disabled={loading} className="btn-ink btn-lg w-full">
+        <button type="submit" disabled={loading} className="btn-primary btn-lg w-full">
           {loading ? 'جارٍ التحقق…' : 'ادخل لوحة الإدارة'}
         </button>
       </form>

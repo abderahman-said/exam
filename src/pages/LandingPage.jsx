@@ -1,183 +1,26 @@
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import {
-  ArrowLeft, ScanLine, Bot, Layers, ShieldAlert, MessageCircle, RefreshCw,
-  Lock, Hash, GraduationCap, Users, FileSpreadsheet, Menu, X,
-} from 'lucide-react';
+import { ArrowLeft, Camera, Lock, Menu, X } from 'lucide-react';
 import Logo from '../components/Logo';
-import { BubbleDecor } from '../components/AppShell';
+import Reveal from '../components/Reveal';
+import PricingSection from '../components/PricingSection';
+import DemoSheet from '../components/landing/DemoSheet';
 
-/* ---------------------------------------------------------
-   أدوات ورقة الإجابة التفاعلية
---------------------------------------------------------- */
-const OPTIONS = ['أ', 'ب', 'ج', 'د'];
-const LATIN = { a: 0, b: 1, c: 2, d: 3 };
-const ARABIC = { 'أ': 0, 'ا': 0, 'إ': 0, 'ب': 1, 'ج': 2, 'د': 3 };
-const MAX_Q = 10;
-
-function parseKey(raw) {
-  return raw
-    .trim()
-    .split(/[\s,،\-]+/)
-    .filter(Boolean)
-    .slice(0, MAX_Q)
-    .map((t) => {
-      const c = t.trim().toLowerCase();
-      if (c in LATIN) return LATIN[c];
-      if (c in ARABIC) return ARABIC[c];
-      return null;
-    });
-}
-
-// إجابات طالب افتراضية لعرض التصحيح
-const SAMPLE_STUDENT = [0, 1, 1, 3, 1, 0, 2, 0, 2, 1];
-
-function AnswerSheet() {
-  const [rawKey, setRawKey] = useState('أ ب ج د ب أ ج د');
-  const [mode, setMode] = useState('key'); // 'key' | 'graded'
-  const key = useMemo(() => parseKey(rawKey), [rawKey]);
-  const validCount = key.filter((k) => k !== null).length;
-
-  const graded = key.map((k, i) => ({ key: k, student: SAMPLE_STUDENT[i] }));
-  const score = graded.filter((g) => g.key !== null && g.key === g.student).length;
-
-  return (
-    <div className="sheet shadow-lift overflow-hidden">
-      {/* رأس الورقة */}
-      <div className="flex items-center justify-between gap-3 px-5 py-3.5 border-b border-rule">
-        <div className="min-w-0">
-          <p className="font-display font-semibold text-[15px] text-ink truncate">فيزياء — الوحدة الثالثة</p>
-          <p className="text-xs text-ink-500">٣ ثانوي · مجموعة السبت</p>
-        </div>
-        <div role="tablist" aria-label="طريقة العرض" className="flex p-0.5 bg-paper border border-rule rounded-lg shrink-0">
-          {[
-            { id: 'key', label: 'المفتاح' },
-            { id: 'graded', label: 'ورقة طالب' },
-          ].map((t) => (
-            <button
-              key={t.id}
-              role="tab"
-              aria-selected={mode === t.id}
-              onClick={() => setMode(t.id)}
-              className={`h-7 px-3 rounded-md text-[13px] font-semibold transition-colors ${
-                mode === t.id ? 'bg-white text-ink shadow-xs' : 'text-ink-500 hover:text-ink'
-              }`}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* حقل المفتاح */}
-      <div className="px-5 pt-4">
-        <label htmlFor="hero-key" className="field-label">اكتب مفتاح الإجابة في سطر واحد</label>
-        <div className="relative">
-          <input
-            id="hero-key"
-            type="text"
-            value={rawKey}
-            onChange={(e) => setRawKey(e.target.value)}
-            className="field font-display tracking-[0.2em] pl-20"
-            placeholder="أ ب ج د أو a b c d"
-            autoComplete="off"
-          />
-          <span className="absolute left-2 top-1/2 -translate-y-1/2 chip-ink tabular">
-            {validCount} {validCount === 1 ? 'سؤال' : 'أسئلة'}
-          </span>
-        </div>
-      </div>
-
-      {/* الفقاعات */}
-      <ol
-        className="ruled px-5 py-4 grid grid-cols-1 sm:grid-cols-2 sm:grid-flow-col gap-x-8 sm:[grid-template-rows:repeat(var(--rows),auto)]"
-        style={{ '--rows': Math.max(1, Math.ceil(key.length / 2)) }}
-        aria-label="معاينة ورقة الإجابة"
-      >
-        {key.length === 0 && (
-          <li className="text-sm text-ink-500 py-2 sm:col-span-2">ابدأ الكتابة لتظهر الأسئلة هنا.</li>
-        )}
-        {graded.map((g, i) => (
-          <li key={i} className="flex items-center justify-between h-8">
-            <span className="font-display text-[13px] text-ink-500 tabular w-6">{i + 1}</span>
-            <span className="flex items-center gap-2">
-              {OPTIONS.map((opt, oi) => {
-                let cls = '';
-                if (mode === 'key') {
-                  if (g.key === oi) cls = 'bubble-filled animate-bubble-fill';
-                } else {
-                  const right = g.key === oi;
-                  const picked = g.student === oi;
-                  if (picked && right) cls = 'bubble-right animate-bubble-fill';
-                  else if (picked && !right) cls = 'bubble-wrong animate-bubble-fill';
-                  else if (right) cls = 'border-grade text-grade border-dashed';
-                }
-                return (
-                  <span
-                    key={opt}
-                    className={`bubble w-6 h-6 text-xs ${cls}`}
-                    style={cls.includes('animate') ? { animationDelay: `${i * 45}ms` } : undefined}
-                  >
-                    {opt}
-                  </span>
-                );
-              })}
-            </span>
-          </li>
-        ))}
-      </ol>
-
-      {/* تذييل الورقة */}
-      <div className="flex items-center justify-between gap-3 px-5 py-3 border-t border-rule bg-paper/60 min-h-[56px]">
-        {mode === 'key' ? (
-          <p className="text-[13px] text-ink-600">
-            {validCount > 0 ? 'المفتاح جاهز. اطبع الورقة أو انشر الامتحان أونلاين.' : 'استخدم الحروف أ ب ج د أو a b c d.'}
-          </p>
-        ) : (
-          <>
-            <p className="text-[13px] text-ink-600">
-              <span className="text-grade-700 font-semibold">صح</span> بالأخضر،{' '}
-              <span className="text-pen font-semibold">خطأ</span> بالأحمر والإجابة الصحيحة منقّطة.
-            </p>
-            <span
-              className="shrink-0 inline-flex items-baseline gap-1 font-display font-bold text-pen border-2 border-pen rounded-full px-3 py-0.5 -rotate-6 tabular"
-              aria-label={`الدرجة ${score} من ${validCount}`}
-            >
-              <span className="text-lg">{score}</span>
-              <span className="text-xs">/ {validCount}</span>
-            </span>
-          </>
-        )}
-      </div>
-    </div>
-  );
-}
-
-/* ---------------------------------------------------------
-   الصفحة
---------------------------------------------------------- */
-const STEPS = [
-  {
-    title: 'اكتب المفتاح أو ارفع المذكرة',
-    body: 'سطر واحد مثل «أ ب ج د» يكفي لامتحان بابل شيت، أو ارفع ملف PDF ويستخرج النظام الأسئلة.',
-  },
-  {
-    title: 'صحّح بالكاميرا أو أونلاين',
-    body: 'صوّر أوراق الطلاب بموبايلك، أو خلّيهم يحلّوا من بوابة الطالب مع رصد مغادرة صفحة الامتحان.',
-  },
-  {
-    title: 'صدّر الكشف وابعت النتائج',
-    body: 'كشف درجات إكسل للسنتر بضغطة، ورابط تقرير يوصل لولي الأمر على واتساب.',
-  },
+const NAV_LINKS = [
+  { href: '#how-it-works', label: 'طريقة العمل' },
+  { href: '#features', label: 'المميزات' },
+  { href: '#pricing', label: 'الأسعار' },
+  { href: '#portals', label: 'الدخول' },
 ];
 
-const FEATURES = [
-  { icon: ScanLine, title: 'تصحيح بكاميرا الموبايل', body: 'لا تحتاج سكانر. الكاميرا تقرأ التظليل وتنبّهك للتظليل الباهت أو المزدوج لمراجعته.' },
-  { icon: Layers, title: '٤ نماذج من امتحان واحد', body: 'النظام يبدّل ترتيب الأسئلة في نماذج أ وب وج ود مع الحفاظ على ترابط القطع والمسائل.' },
-  { icon: RefreshCw, title: 'تعديل المفتاح بعد الامتحان', body: 'اكتشفت خطأ في سؤال؟ عدّل المفتاح وكل الأوراق تتصحّح من جديد تلقائياً.' },
-  { icon: Bot, title: 'شرح الأخطاء بالذكاء الاصطناعي', body: 'كل سؤال يغلط فيه الطالب يتشرح له خطوة بخطوة، ويُحفظ في بنك أخطائه للمراجعة.' },
-  { icon: ShieldAlert, title: 'حماية الامتحان الأونلاين', body: 'رصد مغادرة الصفحة والتبديل بين التطبيقات، وعدد المرات يظهر في تقرير المعلم.' },
-  { icon: MessageCircle, title: 'تقرير ولي الأمر على واتساب', body: 'رابط مباشر بالدرجة والمستوى وشهادة التقدير، بدون تطبيق وبدون تسجيل دخول.' },
+/* كل ميزة مكتوبة قدام المشكلة اللي بتحلها */
+const ANSWERS = [
+  ['قدامك 200 ورقة لازم يتصححوا الليلة', 'صوّر كل ورقة بموبايلك من غير سكانر. ولو الصورة مش واضحة أو النموذج مختلف، بيعرضها عليك تراجعها قبل ما الدرجة تتسجل.'],
+  ['الطلبة بتنقل من بعض', 'امتحان واحد بيطلع 4 نماذج بترتيب أسئلة مختلف، والقطعة وأسئلتها بيفضلوا مع بعض.'],
+  ['سؤال طلع غلط بعد الامتحان', 'ادّي درجته لكل الطلبة بضغطة، والمجاميع تتحسب من جديد من غير ما تعيد التصحيح.'],
+  ['ولي الأمر بيسأل: ابني جاب كام؟', 'رابط بالدرجة وشهادة التقدير على واتساب، من غير ما ينزّل تطبيق أو يعمل حساب.'],
+  ['طالب ماقدرش ييجي السنتر', 'يحل الامتحان أونلاين من موبايله، وانت بتشوف خرج من الصفحة كام مرة.'],
+  ['الطالب مش فاهم غلط ليه', 'أخطاؤه متجمعة في مكان واحد، ويقدر يطلب شرح أي سؤال بالذكاء الاصطناعي.'],
 ];
 
 export default function LandingPage() {
@@ -191,22 +34,17 @@ export default function LandingPage() {
     navigate(`/student/exam/${directCode.trim().toUpperCase()}`);
   };
 
-  const navLinks = [
-    { href: '#how-it-works', label: 'طريقة العمل' },
-    { href: '#features', label: 'المميزات' },
-    { href: '#portals', label: 'البوابات' },
-  ];
+  const startFree = () => navigate('/teacher/login?register');
 
   return (
-    <div dir="rtl" className="min-h-screen bg-paper text-ink flex flex-col overflow-x-hidden">
+    <div dir="rtl" className="min-h-screen bg-paper text-ink flex flex-col overflow-x-clip">
 
-      {/* ============ الهيدر ============ */}
-      <header className="hero-band sticky top-0 z-50 bg-ink text-white">
+      <header className="on-ink sticky top-0 z-50 bg-ink text-white">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
           <Logo size="sm" variant="dark" />
 
           <nav className="hidden md:flex items-center gap-1" aria-label="أقسام الصفحة">
-            {navLinks.map((l) => (
+            {NAV_LINKS.map((l) => (
               <a key={l.href} href={l.href} className="btn-ghost btn-sm">{l.label}</a>
             ))}
           </nav>
@@ -215,11 +53,11 @@ export default function LandingPage() {
             <button onClick={() => navigate('/student/login')} className="btn-ghost btn-sm hidden sm:inline-flex">
               دخول الطالب
             </button>
-            <button onClick={() => navigate('/teacher/login')} className="btn-primary btn-sm">
+            <button onClick={() => navigate('/teacher/login')} className="btn-outline btn-sm">
               دخول المعلم
             </button>
             <button
-              className="btn-icon md:hidden text-white"
+              className="btn-icon md:hidden"
               onClick={() => setMenuOpen((v) => !v)}
               aria-expanded={menuOpen}
               aria-label={menuOpen ? 'إغلاق القائمة' : 'فتح القائمة'}
@@ -230,8 +68,8 @@ export default function LandingPage() {
         </div>
 
         {menuOpen && (
-          <div className="md:hidden border-t border-white/10 bg-ink px-4 py-3 flex flex-col gap-1">
-            {navLinks.map((l) => (
+          <div className="md:hidden border-t border-white/10 px-4 py-3 flex flex-col gap-1 animate-fade-in">
+            {NAV_LINKS.map((l) => (
               <a key={l.href} href={l.href} onClick={() => setMenuOpen(false)} className="btn-ghost justify-start">
                 {l.label}
               </a>
@@ -243,178 +81,189 @@ export default function LandingPage() {
 
       <main className="flex-1">
 
-        {/* ============ Hero ============ */}
-        <section className="hero-band relative overflow-hidden bg-ink text-white rounded-b-[32px] sm:rounded-b-[56px]">
-          <BubbleDecor />
-          <div className="relative max-w-6xl mx-auto px-4 sm:px-6 pt-8 sm:pt-16 pb-10 sm:pb-20 grid lg:grid-cols-[1fr_minmax(0,460px)] gap-10 lg:gap-16 items-center">
-
-            <div className="max-w-xl">
-              <p className="chip-grade mb-5">منصة امتحانات وتصحيح للسناتر والمدرسين</p>
-              <h1 className="font-display font-bold text-[32px] sm:text-[52px] leading-[1.25] text-white">
-                اكتب مفتاح الإجابة.
-                <br />
-                كَنترول يصحّح الباقي.
+        {/* ============ أول الصفحة: الورقة بتنزل من الكحلي على القسم اللي بعده ============ */}
+        <section className="on-ink relative text-white">
+          <div className="absolute inset-x-0 top-0 bottom-40 sm:bottom-32 lg:bottom-16 bg-ink" aria-hidden="true" />
+          <div className="relative max-w-6xl mx-auto px-4 sm:px-6 pt-10 sm:pt-16 lg:pt-20 grid lg:grid-cols-[1fr_minmax(0,460px)] gap-x-16 gap-y-10 lg:items-start">
+            <div className="max-w-xl lg:pt-4 lg:pb-32">
+              <h1 className="font-bold text-2xl sm:text-3xl lg:text-4xl">
+                صحّح ورق السنتر بموبايلك، وابعت النتيجة لولي الأمر
               </h1>
-              <p className="mt-5 sm:mt-6 text-[16px] sm:text-[17px] leading-[1.9] text-ink-300">
-                أنشئ الامتحان في دقيقة، صحّح أوراق البابل شيت بكاميرا موبايلك، وابعت الدرجات لأولياء الأمور على واتساب. المعلم والطالب وولي الأمر في مكان واحد.
+              <p className="mt-5 text-base text-ink-200 max-w-lg">
+                اطبع ورقة الإجابة، صوّرها بعد الامتحان، والدرجة تطلع لوحدها. وتقرير كل طالب يوصل لولي أمره على واتساب بضغطة.
               </p>
 
               <div className="mt-8 flex flex-col sm:flex-row gap-3">
-                <button onClick={() => navigate('/teacher/login')} className="btn-primary btn-lg rounded-2xl shadow-fab">
-                  أنشئ حساب معلم مجاناً
+                <button onClick={startFree} className="btn-primary btn-lg">
+                  ابدأ مجاناً
                   <ArrowLeft className="w-4 h-4" />
                 </button>
-                <button onClick={() => navigate('/student/login')} className="btn-outline btn-lg rounded-2xl">
-                  أنا طالب
-                </button>
+                <button onClick={() => navigate('/student/login')} className="btn-outline btn-lg">أنا طالب</button>
               </div>
 
-              {/* كود الامتحان */}
-              <form onSubmit={handleQuickExam} className="mt-8 sm:mt-10 p-4 rounded-3xl bg-white/[0.07] border border-white/10">
-                <label htmlFor="direct-code" className="field-label text-white">معاك كود امتحان من مدرسك؟</label>
+              <form onSubmit={handleQuickExam} className="mt-10 pt-6 border-t border-white/15">
+                <label htmlFor="direct-code" className="block text-sm text-ink-200 mb-2">معاك كود امتحان من مدرسك؟</label>
                 <div className="flex gap-2 max-w-md">
-                  <div className="relative flex-1">
-                    <Hash className="w-4 h-4 text-ink-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    <input
-                      id="direct-code"
-                      type="text"
-                      placeholder="45TFWG"
-                      value={directCode}
-                      onChange={(e) => setDirectCode(e.target.value)}
-                      className="field h-12 rounded-2xl border-transparent pr-10 font-mono uppercase tracking-[0.15em]"
-                      dir="ltr"
-                      autoComplete="off"
-                    />
-                  </div>
-                  <button type="submit" disabled={!directCode.trim()} className="btn-primary h-12 rounded-2xl shrink-0 disabled:opacity-60">
-                    ادخل الامتحان
-                  </button>
+                  <input
+                    id="direct-code"
+                    type="text"
+                    placeholder="45TFWG"
+                    value={directCode}
+                    onChange={(e) => setDirectCode(e.target.value)}
+                    className="field flex-1 min-w-0 uppercase tracking-[0.12em] text-ink"
+                    dir="ltr"
+                    autoComplete="off"
+                  />
+                  <button type="submit" disabled={!directCode.trim()} className="btn-outline">ادخل الامتحان</button>
                 </div>
               </form>
             </div>
 
-            <AnswerSheet />
+            <DemoSheet />
           </div>
         </section>
 
         {/* ============ طريقة العمل ============ */}
-        <section id="how-it-works" className="bg-white border-y border-rule scroll-mt-16">
+        <section id="how-it-works" className="max-w-6xl mx-auto px-4 sm:px-6 py-16 sm:pb-24 scroll-mt-16">
+          <h2 className="font-bold text-xl sm:text-3xl">من المفتاح للنتيجة في 3 خطوات</h2>
+
+          <ol className="mt-10 grid md:grid-cols-3 gap-10 md:gap-8">
+            <Step n={1} title="اكتب المفتاح واطبع الورقة" body="سطر واحد زي «أ ب ج د» يكفي، وورقة الإجابة تطلع جاهزة للطباعة.">
+              <KeyVisual />
+            </Step>
+            <Step n={2} delay={90} title="صوّر الورق بموبايلك" body="كل ورقة بتتصحح أول ما تصوّرها. ولو القراءة مش مؤكدة، تراجعها قبل ما الدرجة تتسجل.">
+              <CameraVisual />
+            </Step>
+            <Step n={3} delay={180} title="ابعت النتيجة لولي الأمر" body="رابط تقرير لكل طالب على واتساب، وكشف درجات Excel للسنتر بضغطة.">
+              <MessageVisual />
+            </Step>
+          </ol>
+        </section>
+
+        {/* ============ المميزات: المشكلة وقدامها الحل ============ */}
+        <section id="features" className="bg-white border-y border-rule scroll-mt-16">
           <div className="max-w-6xl mx-auto px-4 sm:px-6 py-16 sm:py-24">
-            <h2 className="font-display font-bold text-[24px] sm:text-[36px] leading-tight max-w-lg">
-              من المفتاح للنتيجة في ثلاث خطوات
-            </h2>
-
-            <ol className="mt-12 grid md:grid-cols-3 gap-10 md:gap-8 relative">
-              <span aria-hidden="true" className="hidden md:block absolute top-5 right-5 left-5 h-px bg-rule" />
-              {STEPS.map((s, i) => (
-                <li key={s.title} className="relative">
-                  <span className="bubble bubble-filled w-10 h-10 text-base relative bg-ink">{i + 1}</span>
-                  <h3 className="mt-5 font-display font-semibold text-lg">{s.title}</h3>
-                  <p className="mt-2 text-[15px] leading-[1.85] text-ink-600 max-w-xs">{s.body}</p>
-                </li>
-              ))}
-            </ol>
-          </div>
-        </section>
-
-        {/* ============ المميزات ============ */}
-        <section id="features" className="max-w-6xl mx-auto px-4 sm:px-6 py-16 sm:py-24 scroll-mt-16">
-          <div className="grid lg:grid-cols-[280px_1fr] gap-10 lg:gap-16">
-            <div>
-              <h2 className="font-display font-bold text-[24px] sm:text-[36px] leading-tight">
-                مبني على مشاكل السنتر الحقيقية
-              </h2>
-              <p className="mt-4 text-[15px] leading-[1.85] text-ink-600">
-                التصحيح اليدوي، الغش في القاعة، وأسئلة أولياء الأمور عن الدرجات. كل ميزة هنا بتحل واحدة منهم.
-              </p>
-            </div>
-
-            <ul className="grid sm:grid-cols-2 border-t border-rule">
-              {FEATURES.map((f, i) => (
-                <li
-                  key={f.title}
-                  className={`py-7 border-b border-rule sm:px-6 ${i % 2 === 0 ? 'sm:pr-0 sm:border-l' : 'sm:pl-0'}`}
-                >
-                  <f.icon className="w-5 h-5 text-grade" strokeWidth={2} />
-                  <h3 className="mt-3 font-display font-semibold text-[17px]">{f.title}</h3>
-                  <p className="mt-1.5 text-[15px] leading-[1.85] text-ink-600">{f.body}</p>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </section>
-
-        {/* ============ البوابات ============ */}
-        <section id="portals" className="max-w-6xl mx-auto px-4 sm:px-6 pb-16 sm:pb-24 scroll-mt-16">
-          <div className="grid lg:grid-cols-3 gap-4">
-            {/* المعلم */}
-            <div className="lg:col-span-2 bg-ink text-white rounded-sheet p-7 sm:p-10 flex flex-col justify-between gap-10 min-h-[320px]">
-              <div>
-                <Users className="w-6 h-6 text-grade-400" />
-                <h2 className="mt-5 font-display font-bold text-[22px] sm:text-[32px] leading-tight">للمعلم والسنتر</h2>
-                <p className="mt-3 text-[16px] leading-[1.9] text-ink-300 max-w-lg">
-                  امتحانات ومجموعات وطلاب في لوحة واحدة. تابع نتائج كل مجموعة، راجع الأوراق، وصدّر كشوف الدرجات الرسمية.
-                </p>
-              </div>
-              <div className="flex flex-wrap items-center gap-3">
-                <button onClick={() => navigate('/teacher/login')} className="btn btn-lg bg-grade text-white hover:bg-grade-400 hover:text-ink">
-                  ادخل لوحة المعلم
-                  <ArrowLeft className="w-4 h-4" />
-                </button>
-                <span className="inline-flex items-center gap-1.5 text-sm text-ink-300">
-                  <FileSpreadsheet className="w-4 h-4" /> كشوف إكسل جاهزة للسنتر
-                </span>
-              </div>
-            </div>
-
-            <div className="grid gap-4">
-              {/* الطالب */}
-              <div className="sheet p-7 flex flex-col justify-between gap-6">
-                <div>
-                  <GraduationCap className="w-6 h-6 text-grade" />
-                  <h2 className="mt-4 font-display font-bold text-xl">للطالب</h2>
-                  <p className="mt-2 text-[15px] leading-[1.85] text-ink-600">
-                    حساب واحد لكل امتحاناتك عند كل مدرسينك، مع بنك أخطائك وشرحها.
-                  </p>
+            <h2 className="font-bold text-xl sm:text-3xl">معمول لمشاكل السنتر اللي بتقابلك كل أسبوع</h2>
+            <dl className="mt-8 sm:mt-10 border-t border-rule">
+              {ANSWERS.map(([problem, answer]) => (
+                <div key={problem} className="grid md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] gap-x-10 gap-y-1.5 py-6 border-b border-rule">
+                  <dt className="font-bold text-base text-ink">{problem}</dt>
+                  <dd className="text-sm text-ink-600 max-w-prose">{answer}</dd>
                 </div>
-                <button onClick={() => navigate('/student/login')} className="btn-outline self-start">
-                  ادخل بوابة الطالب
-                </button>
-              </div>
+              ))}
+            </dl>
+          </div>
+        </section>
 
-              {/* ولي الأمر */}
-              <div className="sheet p-7">
-                <MessageCircle className="w-6 h-6 text-grade" />
-                <h2 className="mt-4 font-display font-bold text-xl">لولي الأمر</h2>
-                <p className="mt-2 text-[15px] leading-[1.85] text-ink-600">
-                  التقرير يوصلك على واتساب بعد التصحيح مباشرة. افتح الرابط وشوف الدرجة والمستوى.
-                </p>
-              </div>
+        <PricingSection onStart={startFree} />
+
+        {/* ============ الدخول ============ */}
+        <section id="portals" className="on-ink bg-ink text-white scroll-mt-16">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 py-16 sm:py-20 grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] gap-10 lg:gap-16">
+            <div>
+              <h2 className="font-bold text-xl sm:text-3xl">جرّبه على امتحان الأسبوع ده</h2>
+              <p className="mt-3 text-base text-ink-200 max-w-md">الحساب المجاني من غير مدة ومن غير كارت بنك.</p>
+              <button onClick={startFree} className="btn-primary btn-lg mt-6">
+                ابدأ مجاناً
+                <ArrowLeft className="w-4 h-4" />
+              </button>
             </div>
+            <ul className="divide-y divide-white/15 border-y border-white/15">
+              <Portal title="للمعلم والسنتر" body="امتحاناتك ومجموعاتك ونتايج طلابك في لوحة واحدة." action="ادخل لوحة المعلم" onClick={() => navigate('/teacher/login')} />
+              <Portal title="للطالب" body="حساب واحد لكل امتحاناتك عند كل مدرسينك، ومعاه بنك أخطائك." action="ادخل حساب الطالب" onClick={() => navigate('/student/login')} />
+              <Portal title="لولي الأمر" body="التقرير بيوصلك على واتساب. افتح الرابط وهتلاقي الدرجة، من غير حساب." />
+            </ul>
           </div>
         </section>
       </main>
 
-      {/* ============ الفوتر ============ */}
-      <footer className="border-t border-rule bg-white">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-          <div className="flex items-center gap-4">
-            <Logo size="xs" />
-            <span className="text-sm text-ink-500">منصة الامتحانات والبابل شيت للسناتر المصرية</span>
-          </div>
-          <div className="flex items-center gap-2 text-sm text-ink-500">
-            <span>© {new Date().getFullYear()} كَنترول</span>
-            <button
-              onClick={() => navigate('/owner-portal')}
-              className="btn-icon w-8 h-8 text-ink-300"
-              aria-label="لوحة الإدارة"
-              title="لوحة الإدارة"
-            >
-              <Lock className="w-3.5 h-3.5" />
+      <footer className="on-ink bg-ink text-ink-300 border-t border-white/10">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 flex flex-wrap items-center justify-between gap-4 text-xs">
+          <Logo size="xs" variant="dark" />
+          <div className="flex items-center gap-2">
+            <span>© {new Date().getFullYear()} كَنترول، منصة امتحانات للسناتر المصرية</span>
+            <button onClick={() => navigate('/owner-portal')} className="btn-icon" aria-label="لوحة الإدارة" title="لوحة الإدارة">
+              <Lock className="w-4 h-4" />
             </button>
           </div>
         </div>
       </footer>
     </div>
+  );
+}
+
+function Step({ n, title, body, delay, children }) {
+  return (
+    <Reveal as="li" delay={delay}>
+      <div className="h-44 rounded-sheet border border-rule bg-white overflow-hidden flex items-center justify-center" aria-hidden="true">
+        {children}
+      </div>
+      <h3 className="mt-5 font-bold text-base">{n}. {title}</h3>
+      <p className="mt-1 text-sm text-ink-600 max-w-sm">{body}</p>
+    </Reveal>
+  );
+}
+
+const OPTIONS = ['أ', 'ب', 'ج', 'د'];
+
+function BubbleRows({ answers, tones = [] }) {
+  return answers.map((ans, i) => (
+    <span key={i} className="flex items-center gap-1.5">
+      <span className="w-4 text-xs text-ink-500 tabular">{i + 1}</span>
+      {OPTIONS.map((o, oi) => (
+        <span key={o} className={`bubble w-6 h-6 text-xs ${oi === ans ? tones[i] || 'bubble-filled' : ''}`}>{o}</span>
+      ))}
+    </span>
+  ));
+}
+
+function KeyVisual() {
+  return (
+    <div className="w-full px-6 space-y-3">
+      <div className="h-10 rounded-lg border border-rule-strong px-3 flex items-center text-sm font-semibold tracking-[0.2em]">أ ج ب</div>
+      <div className="flex flex-col items-center gap-2"><BubbleRows answers={[0, 2, 1]} /></div>
+    </div>
+  );
+}
+
+function CameraVisual() {
+  const corner = 'absolute w-5 h-5 border-white';
+  return (
+    <div className="relative w-full h-full bg-ink flex items-center justify-center">
+      <div className="rounded-md bg-white p-3 flex flex-col gap-2 -rotate-2">
+        <BubbleRows answers={[0, 2, 3]} tones={['bubble-right', 'bubble-right', 'bubble-wrong']} />
+      </div>
+      <div className="absolute inset-4">
+        <span className={`${corner} top-0 right-0 border-t-2 border-r-2`} />
+        <span className={`${corner} top-0 left-0 border-t-2 border-l-2`} />
+        <span className={`${corner} bottom-0 right-0 border-b-2 border-r-2`} />
+        <span className={`${corner} bottom-0 left-0 border-b-2 border-l-2`} />
+      </div>
+      <span className="absolute bottom-3 w-10 h-10 rounded-full bg-grade text-white flex items-center justify-center"><Camera className="w-5 h-5" /></span>
+    </div>
+  );
+}
+
+function MessageVisual() {
+  return (
+    <div className="w-full px-6">
+      <div className="rounded-lg rounded-tr-none bg-grade-100 p-4 text-sm text-ink">
+        <p className="font-semibold">نتيجة عمر في امتحان الفيزياء</p>
+        <p className="mt-1">الدرجة 18 من 20 (90%)</p>
+        <p className="mt-2 font-medium text-grade-700 underline underline-offset-4">افتح التقرير</p>
+      </div>
+    </div>
+  );
+}
+
+function Portal({ title, body, action, onClick }) {
+  return (
+    <li className="py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div>
+        <h3 className="font-bold text-base">{title}</h3>
+        <p className="text-sm text-ink-200">{body}</p>
+      </div>
+      {action && <button onClick={onClick} className="btn-outline self-start sm:self-auto">{action}</button>}
+    </li>
   );
 }

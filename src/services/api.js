@@ -42,6 +42,10 @@ export const authAPI = {
   getMe: () => api.get('/auth/me'),
 };
 
+export const plansAPI = {
+  get: () => api.get('/plans'),
+};
+
 export const groupsAPI = {
   getAll: () => api.get('/groups'),
   create: (data) => api.post('/groups', data),
@@ -87,6 +91,8 @@ export const examsAPI = {
 export const adminAPI = {
   getStats: () => api.get('/admin/stats'),
   getTeachers: () => api.get('/admin/teachers'),
+  activatePlan: (teacherId, data) => api.post(`/admin/teachers/${teacherId}/activate`, data),
+  getPilotMetrics: (days) => api.get('/admin/pilot', { params: { days } }),
   getPayments: () => api.get('/admin/payments'),
   updatePaymentStatus: (id, status, adminNotes) => api.patch(`/admin/payments/${id}/status`, { status, adminNotes }),
   getSettings: () => api.get('/admin/settings'),

@@ -1,10 +1,17 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  Award, CheckCircle, AlertTriangle, Printer, 
-  HelpCircle, ShieldCheck, Share2, ArrowRight, BookOpen, Clock, Sparkles
-} from 'lucide-react';
+import { marksLabel } from '../utils/arabicCount';
+import { ArrowRight, Printer } from 'lucide-react';
 import { examsAPI } from '../services/api';
+import Certificate from './Certificate';
 import Logo from './Logo';
+import PrintDocument from './PrintDocument';
+import { PrintableCertificate, PrintableReport } from './PrintableResults';
+
+/** نص الاختيار جنب حرفه. متخزنة {أ: ...} أو [..., ...] بالترتيب */
+const optionText = (options, letter) => {
+  const text = options?.[letter] || options?.[['أ', 'ب', 'ج', 'د'].indexOf(letter)];
+  return text ? ` (${text})` : '';
+};
 
 export default function ParentReportView({ attemptId, onBack }) {
   const [report, setReport] = useState(null);
@@ -20,11 +27,12 @@ export default function ParentReportView({ attemptId, onBack }) {
   const loadReport = async () => {
     try {
       setLoading(true);
+      setError('');
       const res = await examsAPI.getParentReport(attemptId);
       setReport(res.data.report);
     } catch (err) {
       console.error(err);
-      setError('تعذر تحميل تقرير النتيجة. تأكد من صحة الرابط أو تواصل مع المعلم.');
+      setError('راجع الرابط أو اطلبه تاني من المدرس.');
     } finally {
       setLoading(false);
     }
@@ -36,255 +44,161 @@ export default function ParentReportView({ attemptId, onBack }) {
 
   if (loading) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-[60vh] space-y-4">
-        <div className="w-10 h-10 border-4 border-grade border-t-transparent rounded-full animate-spin"></div>
-        <p className="text-sm font-bold text-ink">جاري تحميل تقرير الطالب المعتمد من منصة كَنترول...</p>
+      <div role="status" aria-label="جارٍ تحميل التقرير" className="max-w-3xl mx-auto space-y-4">
+        <div className="skeleton h-9 w-40" />
+        <div className="skeleton h-56 rounded-sheet" />
+        <div className="skeleton h-80 rounded-sheet" />
       </div>
     );
   }
 
   if (error || !report) {
     return (
-      <div className="max-w-md mx-auto my-12 p-8 bg-white rounded-sheet border border-pen/30 text-center shadow-xs">
-        <AlertTriangle className="w-12 h-12 text-pen mx-auto mb-3" />
-        <h2 className="text-base font-extrabold text-ink mb-1">عفواً، التقرير غير متوفر</h2>
-        <p className="text-xs text-ink-500 mb-6">{error || 'لم يتم العثور على النتيجة'}</p>
-        {onBack && (
-          <button
-            onClick={onBack}
-            className="bg-ink text-white px-5 py-2.5 rounded-xl text-sm font-bold"
-          >
-            العودة للرئيسية
-          </button>
-        )}
+      <div className="max-w-md mx-auto my-16 text-center">
+        <h1 className="text-xl font-bold text-ink">التقرير مش متاح</h1>
+        <p className="mt-2 text-sm text-ink-600">{error || 'مالقيناش النتيجة دي.'}</p>
+        <div className="mt-6 flex justify-center gap-2">
+          <button onClick={loadReport} className="btn-primary">حاول تاني</button>
+          {onBack && <button onClick={onBack} className="btn-outline">الرئيسية</button>}
+        </div>
       </div>
     );
   }
 
   const { percentage, isHonored } = report;
+  const passed = percentage >= 50;
+  const wrongCount = report.answers.filter((a) => !a.isCorrect).length;
+  const level = percentage >= 85 ? 'ممتاز' : percentage >= 70 ? 'جيد جداً' : passed ? 'ناجح' : 'محتاج متابعة';
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6 text-right pb-16 print:p-0 print:m-0 font-cairo selection:bg-grade selection:text-white">
-      
-      {/* Top Header */}
-      <div className="flex items-center justify-between gap-2 print:hidden">
-        {onBack && (
-          <button
-            onClick={onBack}
-            className="flex items-center gap-1.5 text-xs font-bold text-ink-500 hover:text-ink transition shrink-0"
-          >
-            <ArrowRight className="w-4 h-4 text-grade" />
-            <span>العودة</span>
-          </button>
+    <div className="max-w-3xl mx-auto text-right animate-fade-in">
+      <PrintDocument>
+        <PrintableReport report={report} />
+        {isHonored && (
+          <PrintableCertificate
+            studentName={report.studentName}
+            examTitle={report.examTitle}
+            score={report.score}
+            totalDegree={report.totalDegree}
+            percentage={percentage}
+            teacherName={report.teacherName}
+            centerName={report.centerName}
+            date={report.submittedAt}
+          />
         )}
-        <div className="flex items-center gap-2 sm:gap-3">
-          <Logo size="xs" className="sm:hidden" />
-          <Logo size="sm" className="hidden sm:inline-flex" />
-          <button
-            onClick={handlePrint}
-            className="flex items-center gap-1.5 bg-ink hover:bg-ink-800 text-white px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl text-sm font-black shadow-xs transition shrink-0"
+      </PrintDocument>
+
+      <div className="flex items-center justify-between gap-3 mb-5">
+        <Logo size="sm" />
+        <button onClick={handlePrint} className="btn-outline">
+          <Printer className="w-4 h-4" />
+          {isHonored ? 'اطبع التقرير والشهادة' : 'اطبع التقرير'}
+        </button>
+      </div>
+
+      {/* النتيجة */}
+      <section className="sheet">
+        <div className="p-5 sm:p-8 flex items-center justify-between gap-5">
+          <div className="min-w-0">
+            <h1 className="text-xl sm:text-2xl font-bold text-ink">{report.studentName}</h1>
+            <p className="mt-1 text-sm text-ink-600">{report.examTitle}</p>
+            <p className="mt-3 text-xs text-ink-500">
+              {report.teacherName}{report.centerName ? `، ${report.centerName}` : ''}
+              <br />
+              {new Date(report.submittedAt).toLocaleDateString('ar-EG-u-nu-latn', { dateStyle: 'long' })}
+            </p>
+          </div>
+          <div
+            role="img"
+            aria-label={`الدرجة ${report.score} من ${report.totalDegree}، ${level}`}
+            className={`w-28 h-28 sm:w-36 sm:h-36 shrink-0 rounded-full border-[3px] -rotate-6 flex flex-col items-center justify-center ${passed ? 'text-grade-700 border-grade' : 'text-pen border-pen'}`}
           >
-            <Printer className="w-4 h-4 text-grade" />
-            <span className="sm:hidden">طباعة</span>
-            <span className="hidden sm:inline">طباعة الشهادة الرسمية</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Main Student Score Card */}
-      <div className="bg-white rounded-xl sm:rounded-sheet border border-rule p-4.5 sm:p-8 shadow-xs space-y-6">
-        
-        {/* Exam and Teacher Branding */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-6 border-b border-rule gap-4">
-          <div className="space-y-1">
-            <span className="text-[12px] font-black text-grade bg-grade-50 border border-grade-200 px-3 py-1 rounded-full inline-block">
-              📄 كشف درجات معتمد لولي الأمر
-            </span>
-            <h1 className="text-2xl font-black text-ink">{report.examTitle}</h1>
-            <p className="text-xs text-ink-500 font-bold">
-              المعلم: <strong className="text-ink">{report.teacherName}</strong> {report.centerName ? `• ${report.centerName}` : ''}
-            </p>
-          </div>
-
-          <div className="text-left bg-paper p-3.5 rounded-xl border border-rule shrink-0">
-            <p className="text-xs font-black text-ink">{report.studentName}</p>
-            <p className="text-[12px] text-ink-500 font-bold mt-0.5">
-              تاريخ التسليم: {new Date(report.submittedAt).toLocaleDateString('ar-EG')}
-            </p>
+            <span className="text-2xl sm:text-3xl font-bold leading-none tabular">{report.score}</span>
+            <span className="mt-1 text-xs sm:text-sm tabular">من {report.totalDegree}</span>
+            <span className="mt-1 text-xs font-semibold tabular">{percentage}%</span>
           </div>
         </div>
-
-        {/* Score & Evaluation Big Banner */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          
-          <div className="sm:col-span-2 bg-ink rounded-sheet p-6 text-white flex items-center justify-between shadow-lift">
-            <div className="space-y-1">
-              <p className="text-xs font-bold text-grade-400">الدرجة المحققة في الاختبار</p>
-              <div className="text-4xl font-black font-mono">
-                {report.score} <span className="text-xl font-normal text-ink-300">/ {report.totalDegree}</span>
-              </div>
-              <p className="text-xs text-ink-200 font-bold">
-                النسبة المئوية العامة: <strong className="text-white font-black">{percentage}%</strong>
-              </p>
+        <dl className="border-t border-rule grid grid-cols-3 text-center">
+          {[
+            ['التقدير', level, passed ? 'text-ink' : 'text-pen'],
+            ['أسئلة غلط', wrongCount, wrongCount ? 'text-pen' : 'text-grade-700'],
+            ['خروج من الصفحة', report.tabSwitchCount || 'مفيش', report.tabSwitchCount ? 'text-pen' : 'text-grade-700'],
+          ].map(([label, value, tone], i) => (
+            <div key={label} className={`px-2 py-3 sm:py-4 border-rule ${i ? 'border-r' : ''}`}>
+              <dt className="text-xs text-ink-500">{label}</dt>
+              <dd className={`text-base font-bold tabular ${tone}`}>{value}</dd>
             </div>
+          ))}
+        </dl>
+      </section>
 
-            <div className="text-center bg-white/10 backdrop-blur-md p-4 rounded-xl border border-white/20">
-              <span className="text-2xl block mb-1">
-                {percentage >= 85 ? '🌟' : percentage >= 70 ? '👏' : percentage >= 50 ? '👍' : '⚠️'}
-              </span>
-              <span className="text-xs font-black text-white block">
-                {percentage >= 85 ? 'ممتاز وتفوق' : percentage >= 70 ? 'جيد جداً' : percentage >= 50 ? 'ناجح' : 'يحتاج متابعة'}
-              </span>
-            </div>
-          </div>
-
-          {/* سلوك الطالب ومكافحة الغش */}
-          <div className="bg-paper rounded-sheet p-6 border border-rule flex flex-col justify-between">
-            <div>
-              <p className="text-xs font-bold text-ink-500 mb-2">مؤشر الالتزام ومكافحة الغش</p>
-              {report.tabSwitchCount === 0 ? (
-                <div className="flex items-center gap-2 text-grade text-xs font-black">
-                  <ShieldCheck className="w-5 h-5 text-grade" />
-                  <span>التزام تام (لم يغادر شاشة الامتحان)</span>
-                </div>
-              ) : (
-                <div className="flex items-center gap-2 text-pen text-xs font-bold">
-                  <AlertTriangle className="w-5 h-5 text-pen" />
-                  <span>تم رصد مغادرة الصفحة {report.tabSwitchCount} مرات</span>
-                </div>
-              )}
-            </div>
-            <p className="text-[12px] text-ink-500 mt-3 leading-relaxed font-bold">
-              يرصد نظام كَنترول أي محاولة لتبديل النافذة لضمان النزاهة والعدالة بين الطلاب.
-            </p>
-          </div>
-
-        </div>
-
-      </div>
-
-      {/* شهادة التقدير والتفوق (تظهر فقط لو الطالب جايب 85% فما فوق) */}
       {isHonored && (
-        <div className="bg-amber-50 border-4 border-amber-300 rounded-sheet p-8 text-center space-y-4 shadow-lift relative overflow-hidden print:border-4 print:shadow-none">
-          <div className="absolute top-2 left-2 text-amber-200 text-6xl opacity-30 select-none">★</div>
-          <div className="absolute bottom-2 right-2 text-amber-200 text-6xl opacity-30 select-none">★</div>
-          
-          <div className="w-14 h-14 bg-amber-400 text-white rounded-xl flex items-center justify-center mx-auto shadow-xs">
-            <Award className="w-8 h-8" />
-          </div>
-
-          <div>
-            <h2 className="text-xl font-black text-amber-950 font-serif">شهادة تقدير وتفوق أكاديمي</h2>
-            <p className="text-xs text-amber-800 font-bold mt-1">تمنحها إدارة المنصة بالتعاون مع المعلم لتفوق الطالب واجتهاده</p>
-          </div>
-
-          <div className="max-w-lg mx-auto py-3 text-xs sm:text-sm text-ink leading-relaxed font-bold">
-            يشهد الأستاذ / <strong className="text-amber-900 font-extrabold">{report.teacherName}</strong> وإدارة <strong className="text-amber-900">{report.centerName || 'السنتر'}</strong> بأن الطالب النجيب:
-            <div className="text-xl sm:text-2xl font-black text-ink my-2 underline decoration-amber-400 decoration-2">
-              {report.studentName}
-            </div>
-            قد اجتاز اختبار <strong className="text-ink font-black">{report.examTitle}</strong> بتفوق واقتدار بنسبة نجاح <strong className="text-amber-800 font-extrabold">{percentage}%</strong>.
-          </div>
-
-          <div className="flex items-center justify-between max-w-md mx-auto pt-4 border-t border-amber-200 text-xs text-amber-900 font-bold">
-            <div>توقيع المعلم: {report.teacherName}</div>
-            <div>ختم الاعتماد: منصة كَنترول (Kontrol) ✓</div>
-          </div>
+        <div className="mt-4">
+          <Certificate
+            studentName={report.studentName}
+            examTitle={report.examTitle}
+            score={report.score}
+            totalDegree={report.totalDegree}
+            percentage={percentage}
+            teacherName={report.teacherName}
+            centerName={report.centerName}
+            date={report.submittedAt}
+          />
         </div>
       )}
 
-      {/* تفاصيل الإجابات ومراجعة الأخطاء مع ولي الأمر */}
-      <div className="bg-white rounded-sheet border border-rule p-6 shadow-xs">
-        <h3 className="text-sm font-black text-ink mb-1">مراجعة إجابات الأسئلة</h3>
-        <p className="text-xs text-ink-500 font-bold mb-4">
-          يمكنك مراجعة كل سؤال مع الطالب لمعرفة نقاط القوة والأسئلة التي تحتاج للمراجعة
-        </p>
-
-        <div className="space-y-3">
+      {/* الإجابات */}
+      <section className="sheet mt-4" aria-labelledby="answers-title">
+        <h2 id="answers-title" className="px-4 sm:px-6 py-4 text-base font-bold text-ink border-b border-rule">إجابات الأسئلة</h2>
+        <ol className="divide-y divide-rule">
           {report.answers.map((ans) => {
+            const isMcq = ans.questionType === 'MCQ';
             const isEssay = ans.questionType === 'ESSAY';
-            const isFill = ans.questionType === 'FILL_BLANK';
-
             return (
-              <div
-                key={ans.questionIndex}
-                className={`p-4 rounded-xl border transition flex flex-col justify-between gap-3 ${
-                  ans.isCorrect
-                    ? 'bg-grade-50/30 border-grade-200'
-                    : 'bg-pen-100 border-pen/30'
-                }`}
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-start gap-3">
-                    <span className={`w-7 h-7 rounded-full text-xs font-black flex items-center justify-center shrink-0 mt-0.5 ${
-                      ans.isCorrect ? 'bg-grade-100 text-grade' : 'bg-pen-100 text-pen'
-                    }`}>
-                      #{ans.questionIndex}
+              <li key={ans.questionIndex} className="px-4 sm:px-6 py-4 flex gap-3">
+                <span className={`bubble w-8 h-8 text-xs shrink-0 tabular ${ans.isCorrect ? 'bubble-right' : 'bubble-wrong'}`} aria-label={ans.isCorrect ? 'صح' : 'غلط'}>
+                  {ans.questionIndex}
+                </span>
+                <div className="min-w-0 flex-1 space-y-1 text-sm">
+                  {ans.questionText && <p className="font-semibold text-ink whitespace-pre-line">{ans.questionText}</p>}
+                  <p className="text-ink-600 whitespace-pre-line">
+                    إجابة الطالب:{' '}
+                    <span className={`font-semibold ${ans.isCorrect ? 'text-grade-700' : 'text-pen'}`}>
+                      {ans.studentAnswer || 'ساب السؤال'}
+                      {isMcq && optionText(ans.options, ans.studentAnswer)}
                     </span>
-
-                    <div className="space-y-1.5">
-                      <div className="flex items-center gap-2">
-                        <span className={`text-[12px] font-black px-2 py-0.5 rounded-full ${
-                          ans.questionType === 'MCQ'
-                            ? 'bg-grade-100 text-grade'
-                            : isFill
-                            ? 'bg-blue-100 text-blue-700'
-                            : 'bg-purple-100 text-purple-700'
-                        }`}>
-                          {ans.questionType === 'MCQ' ? 'اختياري' : isFill ? 'أكمل الفراغ' : 'مسألة خطوات / مقالي'}
-                        </span>
-                        {ans.questionText && (
-                          <span className="text-xs font-bold text-ink">
-                            {ans.questionText}
-                          </span>
-                        )}
-                      </div>
-
-                      <div className="text-xs space-y-1">
-                        <div>
-                          <span className="font-bold text-ink-600">إجابة الطالب: </span>
-                          <span className="font-bold text-ink bg-white px-2 py-0.5 rounded-lg border border-rule inline-block">
-                            {ans.studentAnswer || 'لم يجب'}
-                          </span>
-                        </div>
-
-                        {!ans.isCorrect && ans.correctAnswer && (
-                          <div>
-                            <span className="text-grade font-black">
-                              الإجابة النموذجية: <strong>{ans.correctAnswer}</strong>
-                            </span>
-                          </div>
-                        )}
-
-                        {isEssay && ans.modelSteps && (
-                          <div className="p-2.5 bg-purple-50/60 rounded-xl border border-purple-200 text-xs text-purple-900 font-bold">
-                            📐 خطوات الحل النموذجية: {ans.modelSteps}
-                          </div>
-                        )}
-                      </div>
-
-                      {ans.explanation && (
-                        <p className="text-xs text-ink-500 font-bold">
-                          💡 {ans.explanation}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="text-left shrink-0">
-                    <span className={`text-xs font-black px-2.5 py-1 rounded-xl ${
-                      ans.isCorrect ? 'bg-grade-100 text-grade' : 'bg-pen-100 text-pen'
-                    }`}>
-                      {ans.isCorrect ? `+${ans.degreeEarned} درجة` : '0 درجة'}
-                    </span>
-                  </div>
+                  </p>
+                  {!ans.isCorrect && ans.correctAnswer && (
+                    <p className="text-ink-600 whitespace-pre-line">
+                      الإجابة الصح:{' '}
+                      <span className="font-semibold text-grade-700">
+                        {ans.correctAnswer}
+                        {isMcq && optionText(ans.options, ans.correctAnswer)}
+                      </span>
+                    </p>
+                  )}
+                  {isEssay && ans.modelSteps && ans.modelSteps !== ans.correctAnswer && (
+                    <p className="text-ink-600 whitespace-pre-line">خطوات الحل: {ans.modelSteps}</p>
+                  )}
+                  {ans.explanation && ans.explanation !== ans.correctAnswer && ans.explanation !== ans.modelSteps && (
+                    <p className="text-ink-500 whitespace-pre-line">{ans.explanation}</p>
+                  )}
                 </div>
-              </div>
+                <span className={`shrink-0 text-sm font-semibold tabular ${ans.isCorrect ? 'text-grade-700' : 'text-ink-500'}`}>
+                  {ans.degreeEarned ? marksLabel(ans.degreeEarned) : '0'}
+                </span>
+              </li>
             );
           })}
-        </div>
-      </div>
+        </ol>
+      </section>
 
+      {onBack && (
+        <button onClick={onBack} className="btn-ghost btn-sm mt-4">
+          <ArrowRight className="w-4 h-4" />
+          الرئيسية
+        </button>
+      )}
     </div>
   );
 }
