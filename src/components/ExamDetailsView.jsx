@@ -12,6 +12,7 @@ import ExamSchedule from './ExamSchedule';
 import MathText from './MathText';
 import ReviewQueue from './ReviewQueue';
 import { fileToSheetImage, fitInRequest } from '../utils/image';
+import { answerText } from '../utils/answerText';
 import { PageHeader } from './AppShell';
 import Modal, { ModalHeader } from './Modal';
 import { confirmAction, notify } from './Feedback';
@@ -45,6 +46,7 @@ export default function ExamDetailsView({ examId, onBack }) {
   const [scanSuccess, setScanSuccess] = useState(null);
   const [uploadedSheetBase64, setUploadedSheetBase64] = useState(null);
   const [scanBreakdown, setScanBreakdown] = useState([]);
+  const [scanNameImage, setScanNameImage] = useState(null); // خط الطالب، لما نعرفه من رقم الموبايل
   const [scanReview, setScanReview] = useState(null); // قراءة مشكوك فيها تنتظر مراجعة المعلم
   const [scanPages, setScanPages] = useState([]); // صور صفحات الورقة الحالية، مكان كل صفحة برقمها
   const [printModel, setPrintModel] = useState('A');
@@ -253,7 +255,7 @@ export default function ExamDetailsView({ examId, onBack }) {
     try {
       setCameraActive(true);
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } }
+        video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } }
       });
       streamRef.current = stream;
       if (videoRef.current) {
@@ -371,6 +373,7 @@ export default function ExamDetailsView({ examId, onBack }) {
     setScanReview(null);
     setScanSuccess(res.data.attempt);
     setScanBreakdown(res.data.answersBreakdown || []);
+    setScanNameImage(res.data.nameImage || null);
     setScannedName('');
     setScannedParentPhone('');
     setUploadedSheetBase64(null);
@@ -670,24 +673,22 @@ export default function ExamDetailsView({ examId, onBack }) {
 
           {!scanSuccess && (
             <>
-              <div className="relative w-full h-60 bg-ink rounded-lg overflow-hidden">
+              <div className={`relative w-full bg-ink rounded-lg overflow-hidden ${scanReview ? 'h-60' : 'h-[52vh]'}`}>
                 {uploadedSheetBase64 ? (
                   <img src={uploadedSheetBase64} alt="ورقة الإجابة" className="w-full h-full object-contain" />
                 ) : (
-                  <video ref={attachVideo} autoPlay playsInline muted className="w-full h-full object-cover" />
+                  <video ref={attachVideo} autoPlay playsInline muted className="w-full h-full object-contain" />
                 )}
-                {!uploadedSheetBase64 && (cameraActive ? (
-                  <div className="absolute inset-4 border-2 border-white/60 rounded-md pointer-events-none" aria-hidden="true" />
-                ) : (
+                {!uploadedSheetBase64 && !cameraActive && (
                   <p className="absolute inset-0 flex items-center justify-center px-8 text-center text-sm text-ink-200">
                     الكاميرا مش متاحة. اختار صورة الورقة من جهازك.
                   </p>
-                ))}
+                )}
               </div>
 
               {!scanReview && (
                 <div className="flex items-center justify-between gap-3">
-                  <p className="text-xs text-ink-500">خلّي الورقة كلها جوه الإطار والإضاءة كويسة.</p>
+                  <p className="text-xs text-ink-500">خلّي الورقة تملا الصورة، والمربعات السودا الأربعة باينة.</p>
                   {uploadedSheetBase64 ? (
                     <button type="button" onClick={() => setUploadedSheetBase64(null)} className="btn-ghost btn-sm">ارجع للكاميرا</button>
                   ) : (
@@ -742,6 +743,7 @@ export default function ExamDetailsView({ examId, onBack }) {
             <div className="space-y-4" role="status">
               <div className="note note-grade flex items-center justify-between gap-4">
                 <p className="min-w-0">
+                  {scanNameImage && <NamePhoto src={scanNameImage} className="mb-2" />}
                   <span className="block font-semibold">{scanSuccess.studentName}</span>
                   <span className="text-xs">الورقة اتصححت واتسجلت</span>
                 </p>
@@ -772,7 +774,7 @@ export default function ExamDetailsView({ examId, onBack }) {
                     setScanSuccess(null);
                     setScanBreakdown([]);
                   }}
-                  className="btn-primary flex-1"
+                  className="btn-primary sm:flex-1"
                 >
                   <Camera className="w-4 h-4" />
                   الورقة اللي بعدها
@@ -809,6 +811,23 @@ export default function ExamDetailsView({ examId, onBack }) {
                   {scanReview.reasons.map((r) => <li key={r}>{r}</li>)}
                 </ul>
               </div>
+              {scanReview.nameImage && <NamePhoto src={scanReview.nameImage} />}
+              {scanReview.students?.length > 0 && (
+                <div className="flex flex-wrap gap-2" role="group" aria-label="طلاب موبايلهم آخره نفس الأرقام">
+                  {scanReview.students.map((s) => (
+                    <button
+                      key={`${s.name}-${s.parentPhone}`}
+                      type="button"
+                      aria-pressed={scanReview.studentName === s.name}
+                      onClick={() => setScanReview((r) => ({ ...r, studentName: s.name, parentPhone: s.parentPhone }))}
+                      className={`btn-outline btn-sm ${scanReview.studentName === s.name ? 'border-ink text-ink' : ''}`}
+                    >
+                      {scanReview.studentName === s.name && <Check className="w-4 h-4" />}
+                      {s.name}
+                    </button>
+                  ))}
+                </div>
+              )}
               <div className="grid grid-cols-2 gap-3">
                 <label className="field-label">
                   اسم الطالب
@@ -841,7 +860,7 @@ export default function ExamDetailsView({ examId, onBack }) {
                         ...r,
                         answers: r.answers.map((a, idx) => (idx === i ? e.target.value : a))
                       }))}
-                      className="field px-2 flex-1 min-w-0"
+                      className={`field px-2 flex-1 min-w-0 ${scanReview.doubts?.includes(i + 1) ? 'border-warn-400 bg-warn-100' : ''}`}
                     >
                       <option value="">فارغ</option>
                       {Object.values(MODEL_LABELS).map((l) => <option key={l} value={l}>{l}</option>)}
@@ -867,17 +886,6 @@ export default function ExamDetailsView({ examId, onBack }) {
           {/* بيانات الطالب ونموذج الورقة */}
           {showScanForm && (
             <>
-              <div className="grid sm:grid-cols-2 gap-3">
-                <div>
-                  <label htmlFor="scan-name" className="field-label">اسم الطالب</label>
-                  <input id="scan-name" type="text" placeholder="مثال: أحمد محمود علي" value={scannedName} onChange={(e) => setScannedName(e.target.value)} className="field" />
-                </div>
-                <div>
-                  <label htmlFor="scan-phone" className="field-label">واتساب ولي الأمر</label>
-                  <input id="scan-phone" type="tel" placeholder="010XXXXXXXX" value={scannedParentPhone} onChange={(e) => setScannedParentPhone(e.target.value)} className="field" />
-                </div>
-              </div>
-              <ModelPicker label="نموذج الورقة" value={scanModel} onChange={setScanModel} />
               <button onClick={handleExecuteScan} disabled={scanSubmitting} className="btn-primary btn-lg w-full">
                 {scanSubmitting ? <span className="spinner" aria-hidden="true" /> : <Camera className="w-5 h-5" />}
                 {scanSubmitting
@@ -888,6 +896,20 @@ export default function ExamDetailsView({ examId, onBack }) {
                   ? 'صحّح الورقة'
                   : `صوّر صفحة ${nextScanPage + 1} من ${sheetPagesCount}`}
               </button>
+              <div className="grid sm:grid-cols-2 gap-3">
+                <div>
+                  <label htmlFor="scan-name" className="field-label">اسم الطالب</label>
+                  <input id="scan-name" type="text" placeholder="مثال: أحمد محمود علي" value={scannedName} onChange={(e) => setScannedName(e.target.value)} className="field" />
+                </div>
+                <div>
+                  <label htmlFor="scan-phone" className="field-label">واتساب ولي الأمر</label>
+                  <input id="scan-phone" type="tel" placeholder="010XXXXXXXX" value={scannedParentPhone} onChange={(e) => setScannedParentPhone(e.target.value)} className="field" />
+                </div>
+              </div>
+              <p className="text-xs text-ink-500">
+                لو الطالب مظلل آخر 4 أرقام من موبايله سيب الاسم فاضي، هنعرفه لوحدنا. والنموذج بيتعرف من الشريط الأسود اللي تحت في الورقة.
+              </p>
+              <ModelPicker label="نموذج الورقة (للورق القديم)" value={scanModel} onChange={setScanModel} />
             </>
           )}
         </Modal>
@@ -899,6 +921,8 @@ export default function ExamDetailsView({ examId, onBack }) {
           <ModalHeader title="ورقة الإجابة (A4)" description="اطبعها ووزعها على الطلبة، وبعدين صحّحها بالكاميرا." onClose={() => setShowPrintModal(false)} />
           <ModelPicker label="اطبع نموذج" value={printModel} onChange={setPrintModel} />
           <AnswerSheet
+            sheet={data.answerSheet}
+            model={printModel}
             examCode={generalCode}
             modelLabel={MODEL_LABELS[printModel]}
             questionsCount={questionsCount}
@@ -946,7 +970,7 @@ export default function ExamDetailsView({ examId, onBack }) {
                   <span className={`bubble w-8 h-8 text-sm shrink-0 ${isCorrect ? 'bubble-right' : 'bubble-wrong'}`}>{q.questionIndex}</span>
                   <div className="min-w-0 flex-1 space-y-2 text-sm">
                     <div className="flex items-start justify-between gap-3">
-                      <h3 className="font-semibold text-ink"><MathText>{qDetails?.question || q.text || `السؤال ${q.questionIndex}`}</MathText></h3>
+                      <h3 className="font-semibold text-ink whitespace-pre-line"><MathText>{qDetails?.question || q.text || `السؤال ${q.questionIndex}`}</MathText></h3>
                       <span className={`shrink-0 text-xs font-semibold tabular ${isCorrect ? 'text-grade' : 'text-pen'}`}>
                         {ans ? `${ans.degreeEarned ?? 0} من ${q.degree}` : 'لم يجب'}
                       </span>
@@ -963,7 +987,7 @@ export default function ExamDetailsView({ examId, onBack }) {
 
                     <p>
                       <span className="text-ink-500">إجابة الطالب: </span>
-                      <span className="font-medium text-ink"><MathText>{ans?.answerGiven || 'فارغ'}</MathText></span>
+                      <span className="font-medium text-ink"><MathText>{answerText(ans?.answerGiven, ans?.answerImageUrl)}</MathText></span>
                     </p>
 
                     {ans?.answerImageUrl && (
@@ -1104,6 +1128,10 @@ function TabSwitch({ count }) {
   ) : (
     <span className="text-xs text-ink-500">ماخرجش من الامتحان</span>
   );
+}
+
+function NamePhoto({ src, className = '' }) {
+  return <img src={src} alt="اسم الطالب بخط إيده" className={`block w-full max-w-sm rounded-md border border-rule-strong bg-white ${className}`} />;
 }
 
 function ModelPicker({ label, value, onChange }) {

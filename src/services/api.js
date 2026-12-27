@@ -78,7 +78,12 @@ export const examsAPI = {
   exportExcelUrl: (id) => `${API_BASE}/exams/${id}/export-excel?token=${localStorage.getItem('teacher_token') || localStorage.getItem('auth_token') || ''}`,
   omrScanSubmit: (id, data) => api.post(`/exams/${id}/omr-scan`, data),
   aiGradeEssay: (data) => api.post('/exams/ai-grade-essay', data),
-  aiExtractQuestions: (data) => api.post('/exams/ai-extract-questions', data),
+  // صفحة واحدة في الطلب
+  aiExtractQuestions: (page) => {
+    const data = new FormData();
+    data.append('paperImage', page, 'page.jpg');
+    return api.post('/exams/ai-extract-questions', data, { timeout: 200 * 1000 });
+  },
   aiCheckKey: (data) => api.post('/exams/ai-check-key', data),
   gradePending: (id) => api.post(`/exams/${id}/grade-pending`),
   // Student Portal

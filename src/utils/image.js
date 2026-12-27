@@ -47,6 +47,33 @@ export async function canvasToJpeg(canvas, maxBytes, name = 'image.jpg') {
   }
 }
 
+/** جزء من صورة صفحة. box = [ymin, xmin, ymax, xmax] من 0 لـ 1000 */
+export async function cropImage(file, [top, left, bottom, right], maxSide = 1400) {
+  const page = await fileToCanvas(file, Infinity);
+  const part = { x: left / 1000 * page.width, y: top / 1000 * page.height, w: (right - left) / 1000 * page.width, h: (bottom - top) / 1000 * page.height };
+  const scale = Math.min(1, maxSide / Math.max(part.w, part.h));
+  const canvas = newCanvas(part.w * scale, part.h * scale);
+  canvas.getContext('2d').drawImage(page, part.x, part.y, part.w, part.h, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL('image/jpeg', 0.85);
+}
+
+const FIGURE_SIZES = [[1000, 0.75], [900, 0.65], [720, 0.6], [560, 0.55]];
+
+/** رسومات الأسئلة بتتبعت جوه الطلب نفسه: بنصغّرهم لحد ما كلهم يدخلوا في maxChars */
+export async function fitFigures(images, maxChars) {
+  let fitted = images;
+  for (const [side, quality] of FIGURE_SIZES) {
+    const done = new Map(); // كذا سؤال على نفس الرسمة
+    fitted = await Promise.all(images.map((image) => {
+      if (!image || (side === 1000 && image.length < 150_000)) return image;
+      if (!done.has(image)) done.set(image, urlToCanvas(image, side).then((canvas) => canvas.toDataURL('image/jpeg', quality)));
+      return done.get(image);
+    }));
+    if (fitted.reduce((sum, image) => sum + (image?.length || 0), 0) <= maxChars) break;
+  }
+  return fitted;
+}
+
 /** صورة من الجهاز لملف JPEG صغير جاهز للرفع. بترمي خطأ لو الملف مش صورة بيفتحها المتصفح */
 export async function fileToJpeg(file, { maxSide = 1800, maxBytes = 900 * 1024, name } = {}) {
   return canvasToJpeg(await fileToCanvas(file, maxSide), maxBytes, name);

@@ -7,11 +7,13 @@ import { studentAPI, BACKEND_URL } from '../services/api';
 import { PageHeader } from './AppShell';
 import Certificate from './Certificate';
 import Modal, { ModalHeader } from './Modal';
+import MathText from './MathText';
 import { notify } from './Feedback';
 import PrintDocument from './PrintDocument';
 import StudentPayments from './StudentPayments';
 import { PrintableCertificate } from './PrintableResults';
 import { answersNote, formatDeadline } from '../utils/examDates';
+import { answerText } from '../utils/answerText';
 
 export const TAB_TITLES = {
   available: 'امتحاناتك المفتوحة',
@@ -269,7 +271,7 @@ export default function StudentDashboard({ onStartExam, onLogout, onOpenChatWith
                     onChat={() => onOpenChatWithQuestion?.({
                       questionIndex: errItem.questionIndex || errItem.questionNumber || 1,
                       questionText: errItem.questionText || errItem.question || 'سؤال في ' + (errItem.subject || 'المادة'),
-                      studentAnswer: errItem.studentAnswer || 'فارغ',
+                      studentAnswer: answerText(errItem.studentAnswer, errItem.hasAnswerPhoto),
                       correctAnswer: errItem.correctAnswer || 'غير محدد',
                       explanation: errItem.explanation || 'راجع المفهوم مع معلمك',
                       subject: errItem.subject || 'مادة عامة',
@@ -392,7 +394,7 @@ export default function StudentDashboard({ onStartExam, onLogout, onOpenChatWith
             />
             <p className="note">
               <span className="block text-xs text-ink-500">إجابتك المسجلة</span>
-              {appealModal.item.studentAnswer || 'فارغ'}
+              {answerText(appealModal.item.studentAnswer, appealModal.item.hasAnswerPhoto)}
             </p>
             <div>
               <label htmlFor="appeal-note" className="field-label">سبب الطلب (اختياري)</label>
@@ -454,7 +456,7 @@ function ErrorCard({ item, onExplain, onAppeal, onChat }) {
   return (
     <article className="sheet p-4 sm:p-5">
       <p className="text-xs text-ink-500">سؤال {item.questionIndex}، {item.examTitle}</p>
-      {hasText && <h3 className="mt-1 text-sm font-semibold text-ink">{item.questionText}</h3>}
+      {hasText && <h3 className="mt-1 text-sm font-semibold text-ink whitespace-pre-line"><MathText>{item.questionText}</MathText></h3>}
       {item.imageUrl && (
         <img
           src={item.imageUrl.startsWith('http') || item.imageUrl.startsWith('data:') ? item.imageUrl : `${BACKEND_URL}${item.imageUrl}`}
@@ -472,7 +474,7 @@ function ErrorCard({ item, onExplain, onAppeal, onChat }) {
             return (
               <li key={letter} className="flex items-center gap-2.5">
                 <span className={`bubble w-7 h-7 text-xs shrink-0 ${correct ? 'bubble-right' : chosen ? 'bubble-wrong' : ''}`}>{letter}</span>
-                <span className={correct ? 'font-semibold text-ink' : 'text-ink-600'}>{value}</span>
+                <span className={correct ? 'font-semibold text-ink' : 'text-ink-600'}><MathText>{value}</MathText></span>
                 {correct && <span className="text-xs text-grade">الصح</span>}
                 {chosen && !correct && <span className="text-xs text-pen">إجابتك</span>}
               </li>
@@ -484,7 +486,7 @@ function ErrorCard({ item, onExplain, onAppeal, onChat }) {
         <dl className="mt-3 space-y-2 text-sm">
           <div>
             <dt className="text-xs text-ink-500">إجابتك</dt>
-            <dd className="text-pen font-medium">{item.studentAnswer || 'فارغ'}</dd>
+            <dd className="text-pen font-medium">{answerText(item.studentAnswer, item.hasAnswerPhoto)}</dd>
           </div>
           <div>
             <dt className="text-xs text-ink-500">الإجابة الصحيحة</dt>
