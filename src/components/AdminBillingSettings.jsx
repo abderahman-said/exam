@@ -3,7 +3,7 @@ import { Plus, Save, Trash2 } from 'lucide-react';
 import { adminAPI } from '../services/api';
 
 const FIELDS = [
-  'paymentChannel', 'whatsappNumber', 'plans', 'freeStudents', 'freePapers', 'freeEssays', 'aiMonthlyLimit', 'pilotMode',
+  'paymentChannel', 'whatsappNumber', 'plans', 'trialDays', 'trialStudents', 'trialEssays', 'freeStudents', 'freePapers', 'freeEssays', 'aiMonthlyLimit', 'pilotMode',
   'aiInputUsdPerM', 'aiOutputUsdPerM', 'usdToEgp', 'instapayAccount', 'vodafoneCashAccount',
 ];
 
@@ -134,7 +134,17 @@ export default function AdminBillingSettings({ settings, onSaved }) {
       </fieldset>
 
       <div>
-        <h3 className="field-label">الباقة المجانية</h3>
+        <h3 className="field-label">التجربة المجانية</h3>
+        <div className="grid sm:grid-cols-3 gap-4">
+          {numberField('trialDays', 'المدة بالأيام', { min: 0, max: 90, required: true })}
+          {numberField('trialStudents', 'لحد كام طالب', { min: 1, max: 1000, required: true })}
+          {numberField('trialEssays', 'إجابات مقالي في التجربة كلها', { min: 0, max: 10000, required: true })}
+        </div>
+        <span className="field-hint">بتبدأ مع تسجيل المعلم، وفيها كل مميزات المدفوعة. صفر أيام يقفلها. تغيير المدة أو الطلاب للتجارب الجديدة بس.</span>
+      </div>
+
+      <div>
+        <h3 className="field-label">الباقة المجانية بعد التجربة</h3>
         <div className="grid sm:grid-cols-3 gap-4">
           {numberField('freeStudents', 'عدد الطلاب', { min: 1, max: 1000, required: true })}
           {numberField('freePapers', 'ورق في الشهر', { min: 1, max: 10000, required: true })}

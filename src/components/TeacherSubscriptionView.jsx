@@ -3,8 +3,9 @@ import { AlertTriangle } from 'lucide-react';
 import { subscriptionAPI } from '../services/api';
 import { PageHeader } from './AppShell';
 import PlanPicker from './PlanPicker';
-import { answersLabel, studentsLabel } from '../utils/arabicCount';
+import { answersLabel, daysLabel, studentsLabel } from '../utils/arabicCount';
 import { PAYMENT_METHODS } from '../utils/payments';
+import { notify } from './Feedback';
 
 function Meter({ percent, label }) {
   const value = Math.min(100, percent);
@@ -22,6 +23,7 @@ export default function TeacherSubscriptionView() {
   const [sub, setSub] = useState(null);
   const [loading, setLoading] = useState(true);
   const [selectedPlan, setSelectedPlan] = useState(null); // سعة الباقة المختارة
+  const [starting, setStarting] = useState(false);
 
   useEffect(() => {
     loadSubscription();
@@ -44,6 +46,18 @@ export default function TeacherSubscriptionView() {
     } finally {
       setLoading(false);
     }
+  };
+
+  const startTrial = async () => {
+    setStarting(true);
+    try {
+      const res = await subscriptionAPI.startTrial();
+      notify(res.data.message);
+    } catch (err) {
+      notify(err.response?.data?.error || 'التجربة مابدأتش. راجع النت وجرّب تاني.', 'error');
+    }
+    await loadSubscription();
+    setStarting(false);
   };
 
   if (loading && !sub) {
@@ -82,9 +96,9 @@ export default function TeacherSubscriptionView() {
         stats={[
           {
             label: 'باقتك',
-            value: sub.isFree ? 'مجانية' : sub.hasPaid ? `لحد ${sub.studentLimit}` : 'شهر مجاني',
+            value: sub.isFree ? 'مجانية' : sub.hasPaid ? `لحد ${sub.studentLimit}` : 'تجربة',
             unit: sub.isFree || !sub.hasPaid ? '' : 'طالب',
-            hint: currentPlan ? `${currentPlan.price.toLocaleString()} ج.م / شهر` : undefined,
+            hint: currentPlan ? `${currentPlan.price.toLocaleString()} ج.م / شهر` : sub.isTrial ? 'كل المميزات مفتوحة' : undefined,
           },
           { label: 'الطلاب', value: sub.activeStudentsCount, unit: `من ${sub.studentLimit}`, hint: 'المعتمدين في مجموعاتك' },
           sub.isFree
@@ -98,6 +112,20 @@ export default function TeacherSubscriptionView() {
           },
         ]}
       />
+
+      {sub.trialOffer && (
+        <section className="sheet sheet-pad flex flex-col sm:flex-row sm:items-center gap-4" aria-labelledby="trial-title">
+          <div className="flex-1">
+            <h2 id="trial-title" className="text-base font-bold text-ink">جرّب كل المميزات {daysLabel(sub.trialOffer.days)} مجاناً</h2>
+            <p className="mt-1 text-sm text-ink-600">
+              لحد {studentsLabel(sub.trialOffer.students)}، ومن غير دفع. التجربة مرة واحدة، فابدأها لما طلابك يكونوا جاهزين.
+            </p>
+          </div>
+          <button type="button" onClick={startTrial} disabled={starting} className="btn-primary shrink-0">
+            {starting ? 'بنبدأ…' : 'ابدأ التجربة'}
+          </button>
+        </section>
+      )}
 
       {/* سعة الطلاب */}
       <section className="sheet sheet-pad space-y-3" aria-labelledby="quota-title">
@@ -114,10 +142,10 @@ export default function TeacherSubscriptionView() {
           {expiryDate && (
             <p className={`tabular ${sub.isExpired ? 'text-pen font-semibold' : 'text-ink-600'}`}>
               {sub.inGrace
-                ? `خلص يوم ${expiryDate}. حسابك شغال لحد ${new Date(sub.graceEndsAt).toLocaleDateString('ar-EG-u-nu-latn')} علشان تلحق تجدّد`
+                ? `خلص يوم ${expiryDate}. حسابك شغال لحد ${new Date(sub.graceEndsAt).toLocaleDateString('ar-EG-u-nu-latn')} علشان تلحق ${sub.hasPaid ? 'تجدّد' : 'تشترك'}`
                 : sub.isExpired
-                ? `${sub.hasPaid ? 'اشتراكك انتهى' : 'شهرك المجاني انتهى'} يوم ${expiryDate}، وحسابك دلوقتي على الباقة المجانية`
-                : `${sub.hasPaid ? 'الاشتراك' : 'الشهر المجاني'} لحد ${expiryDate}`}
+                ? `${sub.hasPaid ? 'اشتراكك انتهى' : 'تجربتك المجانية انتهت'} يوم ${expiryDate}، وحسابك دلوقتي على الباقة المجانية`
+                : `${sub.hasPaid ? 'الاشتراك' : 'التجربة المجانية'} لحد ${expiryDate}${sub.isTrial ? ` (باقي ${daysLabel(sub.daysLeft)})، وبعدها الباقة المجانية (${studentsLabel(sub.freeStudents)})` : ''}`}
             </p>
           )}
           <p className={sub.availableStudentQuota > 0 ? 'text-grade-700 font-medium' : 'text-pen font-medium'}>
@@ -139,7 +167,7 @@ export default function TeacherSubscriptionView() {
       {sub.essays && (
         <section className="sheet sheet-pad space-y-3" aria-labelledby="essays-title">
           <div className="flex items-baseline justify-between gap-3">
-            <h2 id="essays-title" className="text-base font-bold text-ink">تصحيح المقالي الشهر ده</h2>
+            <h2 id="essays-title" className="text-base font-bold text-ink">{sub.isTrial ? 'تصحيح المقالي في التجربة' : 'تصحيح المقالي الشهر ده'}</h2>
             {sub.essays.limit > 0 && (
               <p className="text-sm text-ink-600 tabular">مستخدم {sub.essays.used} من {answersLabel(sub.essays.limit)}</p>
             )}
@@ -153,8 +181,8 @@ export default function TeacherSubscriptionView() {
                 ? 'التصحيح التلقائي للمقالي في الباقات المدفوعة. في المجانية بتصحّحه بنفسك من صفحة الامتحان.'
                 : 'التصحيح التلقائي للمقالي مقفول في باقتك، وبتصحّحه بنفسك من صفحة الامتحان.'
               : sub.essays.left === 0
-                ? 'الحد خلص. إجابات المقالي الجديدة هتستنى تصحيحك في صفحة الامتحان، والحد بيتجدد أول كل شهر.'
-                : 'كل إجابة مقالي بتتصحّح تلقائي بتتحسب واحدة. الحد بيتجدد أول كل شهر، والاختياري و«أكمل» مش محسوبين.'}
+                ? 'الحد خلص. إجابات المقالي الجديدة هتستنى تصحيحك في صفحة الامتحان' + (sub.isTrial ? '. الباقات المدفوعة فيها عدد أكبر.' : '، والحد بيتجدد أول كل شهر.')
+                : 'كل إجابة مقالي بتتصحّح تلقائي بتتحسب واحدة. ' + (sub.isTrial ? 'ا' : 'الحد بيتجدد أول كل شهر، وا') + 'لاختياري و«أكمل» مش محسوبين.'}
           </p>
         </section>
       )}

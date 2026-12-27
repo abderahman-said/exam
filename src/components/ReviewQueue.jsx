@@ -26,7 +26,7 @@ export default function ReviewQueue({ items, ungradedCount, essaysOverLimit, gra
         <div className="border-t border-rule px-4 sm:px-5 py-4 text-sm text-ink-700">
           <p>
             {essaysOverLimit.limit > 0
-              ? `${answersLabel(essaysOverLimit.count)} مقالي زيادة عن حد باقتك الشهر ده (${essaysOverLimit.limit})، ودرجتها صفر لحد ما تصحّحها من هنا.`
+              ? `${answersLabel(essaysOverLimit.count)} مقالي زيادة عن ${essaysOverLimit.isTrial ? 'حد التجربة' : 'حد باقتك الشهر ده'} (${essaysOverLimit.limit})، ودرجتها صفر لحد ما تصحّحها من هنا.`
               : `${answersLabel(essaysOverLimit.count)} مقالي مستنية تصحيحك، ودرجتها صفر لحد ما تصحّحها من هنا.${essaysOverLimit.isFree ? ' التصحيح التلقائي للمقالي في الباقات المدفوعة، من صفحة «الاشتراك».' : ''}`}
           </p>
         </div>

@@ -231,30 +231,28 @@
 .lp-pricing { padding-block: 72px; }
 .lp-pricing .lp-h2 { text-align: center; }
 .lp-lead { max-width: 620px; margin: 8px auto 36px; text-align: center; font-size: 1.125rem; }
-.lp-price-wait { min-height: 1370px; background: var(--lp-white); border-radius: var(--lp-radius); opacity: 0.6; }
+.lp-price-wait { min-height: 1130px; background: var(--lp-white); border-radius: var(--lp-radius); opacity: 0.6; }
 .lp-price-failed { display: grid; justify-items: center; gap: 20px; padding: 40px 24px; text-align: center; background: var(--lp-white); border-radius: var(--lp-radius); }
-.lp-prices { display: grid; gap: 20px; }
-.lp-prices h3 { font-size: 1.5625rem; line-height: 1.5; font-weight: 700; }
-.lp-prices h3 + p { margin-top: 2px; font-size: 1rem; }
-.lp-price { font-size: 2.875rem; line-height: 1.3; font-weight: 700; }
-.lp-free { display: flex; flex-direction: column; padding: 32px 28px; background: var(--lp-navy); color: var(--lp-white); border-radius: var(--lp-radius); }
-.lp-free .lp-price { margin: 18px 0 20px; }
-.lp-free .lp-ticks { margin-bottom: 28px; }
-.lp-free .lp-ticks svg { color: var(--lp-mint); }
-.lp-free .lp-btn { margin-top: auto; min-height: 52px; }
-.lp-paid { min-width: 0; padding: 24px 18px; background: var(--lp-white); border-radius: var(--lp-radius); }
-.lp-plans { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 22px; font-size: 1rem; }
-.lp-plans article { display: flex; flex-direction: column; padding: 18px 14px; background: var(--lp-card); border: 1px solid var(--lp-line); border-radius: 20px; transition: background-color 160ms, border-color 160ms; }
+.lp-prices { display: grid; gap: 16px; }
+.lp-prices h3 { font-size: 1.1875rem; line-height: 1.5; font-weight: 700; }
+.lp-price { font-size: 2.75rem; line-height: 1.2; font-weight: 700; }
+/* التجربة: شريط واحد فوق الباقات */
+.lp-free { display: grid; gap: 20px; padding: 28px; background: var(--lp-navy); color: var(--lp-white); border-radius: var(--lp-radius); }
+.lp-free h3 { font-size: 1.875rem; line-height: 1.4; }
+.lp-free p { margin-top: 4px; font-size: 1.0625rem; line-height: 1.7; }
+.lp-free .lp-after { font-size: 1rem; color: var(--lp-line); }
+.lp-free .lp-btn { min-height: 52px; }
+.lp-plans { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; font-size: 1rem; }
+.lp-plans article { display: flex; flex-direction: column; padding: 24px; background: var(--lp-white); border: 1px solid var(--lp-white); border-radius: 24px; transition: background-color 160ms, border-color 160ms; }
 .lp-plans article:hover { border-color: var(--lp-blue); }
-.lp-plans article:active { background: var(--lp-line); }
-.lp-plans h4 { font-size: 1.0625rem; line-height: 1.5; font-weight: 600; }
-.lp-plans .lp-price { margin-top: 10px; font-size: clamp(1.75rem, 9vw, 2.25rem); line-height: 1.2; }
-.lp-per { margin: 14px 0 18px; padding-top: 12px; border-top: 1px solid var(--lp-line); line-height: 1.7; }
-.lp-per b { display: block; font-weight: 600; color: var(--lp-blue); }
-.lp-essays { display: block; }
+.lp-plans article:active { background: var(--lp-card); }
+.lp-plans .lp-price { margin-top: 10px; }
+.lp-per { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; min-height: 50px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--lp-line); line-height: 1.7; }
+.lp-per b { padding: 1px 10px; border-radius: 999px; background: var(--lp-sky); color: var(--lp-blue); font-size: 0.9375rem; font-weight: 600; }
+.lp-essays { margin: 6px 0 20px; line-height: 1.7; }
 .lp-plans .lp-btn { margin-top: auto; padding-inline: 8px; }
-.lp-paid > h4 { margin: 28px 0 14px; font-size: 1.1875rem; line-height: 1.5; font-weight: 700; }
-.lp-ticks { display: grid; gap: 10px 28px; font-size: 1rem; }
+.lp-all { padding: 28px; background: var(--lp-white); border-radius: var(--lp-radius); }
+.lp-ticks { display: grid; gap: 12px 24px; margin-top: 14px; font-size: 1rem; }
 .lp-ticks li { display: flex; align-items: flex-start; gap: 10px; }
 .lp-ticks svg { flex: none; width: 20px; height: 20px; margin-top: 5px; color: var(--lp-blue); }
 
@@ -270,11 +268,50 @@
 .lp-a { display: grid; grid-template-rows: 0fr; visibility: hidden; opacity: 0; transition: grid-template-rows 260ms var(--lp-ease), opacity 140ms, visibility 260ms; }
 .lp-q[data-open='true'] .lp-a { grid-template-rows: 1fr; visibility: visible; opacity: 1; transition: grid-template-rows 320ms var(--lp-ease), opacity 260ms 60ms, visibility 0s; }
 .lp-a > div { min-height: 0; overflow: hidden; }
+.lp-a p { padding: 0 22px 20px; }
+
+/* ---------- صفحات الشرح ---------- */
+.lp-guide-head { padding-block: 40px 56px; }
+.lp-guide-head .lp-wrap { max-width: 840px; padding-inline: 20px; }
+.lp-guide-head h1 { font-size: clamp(2rem, 4.6vw, 3.25rem); line-height: 1.4; font-weight: 700; text-wrap: balance; }
+.lp-guide-head p { max-width: 640px; margin-top: 12px; font-size: 1.125rem; }
+.lp-guide-head .lp-btn { margin-top: 24px; }
+.lp-guide { max-width: 840px; margin-inline: auto; padding: 16px 20px 24px; }
+.lp-guide h2 { margin-top: 40px; font-size: clamp(1.4375rem, 2.6vw, 1.75rem); line-height: 1.5; font-weight: 700; }
+.lp-guide p, .lp-guide ol, .lp-guide ul, .lp-table { margin-top: 12px; }
+.lp-guide ol, .lp-guide ul { display: grid; gap: 10px; padding-inline-start: 24px; }
+.lp-guide ol { list-style: decimal; }
+.lp-guide ul { list-style: disc; }
+.lp-guide li::marker { color: var(--lp-blue); font-weight: 700; }
+.lp-guide > .lp-btn { margin-top: 40px; }
+.lp-table { overflow-x: auto; border: 1px solid var(--lp-line); border-radius: 16px; }
+.lp-table table { width: 100%; border-collapse: collapse; font-size: 1rem; line-height: 1.7; }
+.lp-table th, .lp-table td { padding: 12px 16px; text-align: start; vertical-align: top; font-weight: 400; }
+.lp-table thead th { background: var(--lp-sky); font-weight: 600; }
+.lp-table tbody th { font-weight: 600; }
+.lp-table tbody tr + tr { border-top: 1px solid var(--lp-line); }
+/* على الموبايل كل صف بيبقى فوق بعضه بدل جدول بيتسحب بالجنب */
+@media (max-width: 639px) {
+  .lp-table thead { display: none; }
+  .lp-table tr, .lp-table th, .lp-table td { display: block; }
+  .lp-table tr { padding: 14px 16px; }
+  .lp-table tbody th, .lp-table td { padding: 0; }
+  .lp-table td { margin-top: 4px; }
+  .lp-table td:last-child { color: var(--lp-blue); font-weight: 600; }
+}
+.lp-tool { max-width: 840px; margin: 32px auto 0; padding-inline: 20px; display: grid; gap: 24px; }
+.lp-tool-form { display: grid; gap: 14px; align-content: start; }
+.lp-tool-form label { display: grid; gap: 6px; font-size: 1rem; font-weight: 500; }
+.lp-tool-form select { width: 100%; height: 52px; padding-inline: 16px; border: 1px solid var(--lp-bubble); border-radius: 14px; background: var(--lp-white); color: inherit; font: inherit; }
+.lp-tool-form .lp-btn { gap: 10px; margin-top: 6px; }
+.lp-tool-sheet { padding: 20px; border: 1px solid var(--lp-line); border-radius: 12px; }
 
 /* ---------- آخر الصفحة ---------- */
 .lp-footer { padding: 72px 20px 28px; text-align: center; background: var(--lp-navy); color: var(--lp-white); }
 .lp-footer h2 { margin-bottom: 24px; font-size: clamp(2.125rem, 5vw, 4rem); line-height: 1.35; font-weight: 700; }
 .lp-footer-end { max-width: 1136px; margin: 56px auto 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 32px; font-size: 1rem; }
+.lp-footer .lp-footer-guides { flex-wrap: wrap; justify-content: center; gap: 4px 20px; margin-top: 48px; }
+.lp-footer-guides + .lp-footer-end { margin-top: 24px; }
 .lp-footer nav { display: flex; align-items: center; gap: 12px; }
 .lp-footer nav a { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding-inline: 8px; }
 
@@ -286,10 +323,12 @@
   .lp-card h3 { font-size: 1.6875rem; }
   .lp-card-wide.lp-split { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .lp-card-line { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .lp-paid { padding: clamp(22px, 2.6vw, 32px); }
-  .lp-paid .lp-ticks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .lp-price-wait { min-height: 1100px; }
+  .lp-free { grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 32px; padding: 28px 32px; }
+  .lp-free .lp-btn { min-width: 200px; }
+  .lp-ticks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lp-price-wait { min-height: 1175px; }
   .lp-footer-end { justify-content: space-between; }
+  .lp-tool { grid-template-columns: 240px minmax(0, 1fr); }
 }
 @media (min-width: 768px) {
   .lp-header { padding-block: 24px; }
@@ -308,17 +347,17 @@
   .lp-card { grid-column: span 2; }
   .lp-card-wide { grid-column: span 3; }
   .lp-card-line { grid-column: 1 / -1; grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .lp-prices { grid-template-columns: minmax(0, 1fr) minmax(0, 3.2fr); }
-  .lp-plans { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; }
-  .lp-plans article { padding: 24px 18px; }
-  .lp-plans h4 { font-size: 1.1875rem; }
-  .lp-plans .lp-price { margin-top: 14px; font-size: 2.875rem; }
-  .lp-price-wait { min-height: 620px; }
+  .lp-plans { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .lp-ticks { grid-template-columns: repeat(4, auto); justify-content: space-between; }
+  .lp-price-wait { min-height: 700px; }
   .lp-footer { padding-top: 88px; }
 }
 @media (min-width: 1000px) and (max-width: 1179px) {
   .lp-score { padding-inline: 18px; }
-  .lp-plans .lp-price { font-size: 2.125rem; }
+  .lp-plans article { padding: 22px 18px; }
+  .lp-per { gap: 4px; font-size: 0.9375rem; }
+  .lp-per b { padding-inline: 8px; font-size: 0.8125rem; }
+  .lp-ticks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .lp-grade { gap: 20px; font-size: 1.125rem; }
   .lp-grade-number { font-size: 76px; }
   .lp-grade-number svg { width: 118px; height: 92px; margin-left: -59px; }
@@ -375,29 +414,28 @@
   .lp-card-line p { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--lp-line); }
 
   .lp-lead { margin-bottom: 24px; font-size: 1rem; }
-  .lp-price-wait { min-height: 1010px; }
-  .lp-prices { gap: 12px; }
-  .lp-prices h3 { font-size: 1.375rem; }
+  .lp-prices { gap: 10px; }
   /* كل باقة سطر واحد يتداس عليه كله، والأسعار تحت بعض فتتقارن بسهولة */
-  .lp-paid { order: -1; padding: 22px 14px; border-radius: 24px; }
-  .lp-paid > h3, .lp-paid > p, .lp-paid > h4, .lp-paid > ul { padding-inline: 6px; }
-  .lp-plans { grid-template-columns: minmax(0, 1fr); gap: 8px; margin-top: 16px; }
-  .lp-plans article { position: relative; display: grid; grid-template: 'name price go' auto 'per unit go' auto / minmax(0, 1fr) auto auto; align-items: center; column-gap: 14px; padding: 14px 16px; border-radius: 18px; }
-  .lp-plans h4 { grid-area: name; font-size: 1.0625rem; font-weight: 700; }
+  .lp-plans { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .lp-plans article { position: relative; display: grid; grid-template: 'name price go' auto 'essays unit go' auto 'per per go' auto / minmax(0, 1fr) auto auto; align-items: center; column-gap: 16px; padding: 14px 16px; border-radius: 18px; }
+  .lp-plans h3 { grid-area: name; font-size: 1.0625rem; }
   .lp-plans .lp-price { grid-area: price; margin: 0; font-size: 1.75rem; text-align: end; }
   .lp-unit { grid-area: unit; align-self: start; font-size: 0.875rem; text-align: end; }
-  .lp-per { grid-area: per; margin: 0; padding: 0; border: 0; font-size: 0.875rem; line-height: 1.6; }
+  .lp-essays { grid-area: essays; margin: 0; font-size: 0.875rem; line-height: 1.6; }
+  .lp-per { grid-area: per; justify-content: flex-start; min-height: 26px; margin: 6px 0 0; padding: 0; border: 0; font-size: 0.875rem; line-height: 1.6; }
+  .lp-per b { font-size: 0.8125rem; }
   .lp-plans .lp-btn { grid-area: go; width: 44px; min-height: 44px; margin: 0; padding: 0; }
   .lp-plans .lp-btn::after { content: ''; position: absolute; inset: 0; border-radius: 18px; }
   .lp-plans .lp-btn span { display: none; }
   .lp-plans .lp-btn svg { display: block; width: 20px; height: 20px; transition: transform 200ms var(--lp-ease); }
   .lp-plans .lp-btn:active { transform: none; }
   .lp-plans article:active .lp-btn svg { transform: translateX(-4px); }
-  .lp-paid > h4 { margin: 22px 0 10px; font-size: 1.0625rem; }
-  .lp-ticks { gap: 7px; }
-  .lp-free { padding: 22px 20px; border-radius: 24px; }
-  .lp-free .lp-price { margin: 6px 0 12px; font-size: 2rem; }
-  .lp-free .lp-ticks { margin-bottom: 20px; }
+  .lp-free, .lp-all { padding: 22px 20px; border-radius: 24px; }
+  .lp-free { gap: 16px; }
+  .lp-free h3 { font-size: 1.5rem; }
+  .lp-free p { font-size: 1rem; }
+  .lp-free .lp-after { font-size: 0.9375rem; }
+  .lp-ticks { gap: 7px; margin-top: 10px; }
 
   .lp-faq { gap: 8px; }
   .lp-faq .lp-h2 { margin-bottom: 12px; }
@@ -409,11 +447,10 @@
 @media (max-width: 374px) {
   .lp-header { gap: 8px; }
   .lp-header .lp-btn { padding-inline: 16px; }
-  .lp-paid { padding-inline: 10px; }
   .lp-plans article { column-gap: 10px; padding-inline: 12px; }
-  .lp-plans h4 { font-size: 1rem; white-space: nowrap; }
+  .lp-plans h3 { font-size: 1rem; white-space: nowrap; }
   .lp-plans .lp-price { font-size: 1.5rem; }
-  .lp-unit, .lp-per { font-size: 0.8125rem; }
+  .lp-unit, .lp-per, .lp-essays { font-size: 0.8125rem; }
   .lp-hero p { min-height: 6.8em; }
   .lp-hero-actions .lp-btn { padding-inline: 14px; font-size: 1rem; }
 }

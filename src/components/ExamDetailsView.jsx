@@ -11,8 +11,10 @@ import AnswerSheet from './AnswerSheet';
 import ExamSchedule from './ExamSchedule';
 import MathText from './MathText';
 import ReviewQueue from './ReviewQueue';
+import SendResults, { sortForSending } from './SendResults';
 import { fileToSheetImage, fitInRequest } from '../utils/image';
 import { answerText } from '../utils/answerText';
+import { useSentResults } from '../utils/useSentResults';
 import { PageHeader } from './AppShell';
 import Modal, { ModalHeader } from './Modal';
 import { confirmAction, notify } from './Feedback';
@@ -27,6 +29,8 @@ export default function ExamDetailsView({ examId, onBack }) {
   const [copiedCode, setCopiedCode] = useState(false);
   const [showAiGrader, setShowAiGrader] = useState(false);
   const [showDuplicateModal, setShowDuplicateModal] = useState(false);
+  const [showSendResults, setShowSendResults] = useState(false);
+  const [sentResults, markSent] = useSentResults(examId);
   const [selectedAttemptForDetails, setSelectedAttemptForDetails] = useState(null);
 
   // حالات النماذج والموديلات الأربعة
@@ -223,16 +227,9 @@ export default function ExamDetailsView({ examId, onBack }) {
     att,
     rank: idx + 1,
     percentage: exam.totalDegree > 0 ? Math.round((att.score / exam.totalDegree) * 100) : 0,
-    waLink: createParentResultWhatsAppLink(
-      att.parentPhone,
-      att.studentName,
-      exam.title,
-      att.score,
-      exam.totalDegree,
-      att.tabSwitchCount,
-      att.id
-    ),
+    waLink: createParentResultWhatsAppLink(att, exam),
   }));
+  const sending = sortForSending(rows, sentResults);
   // الأسئلة اللي نسبة الغلط فيها عالية جداً + أصعب الأسئلة، في قايمة واحدة من غير تكرار
   const hardQuestions = [
     ...examAnomalies.map((a) => ({
@@ -570,7 +567,16 @@ export default function ExamDetailsView({ examId, onBack }) {
 
       {/* ===== كشف الدرجات ===== */}
       <section className="sheet overflow-hidden">
-        <SectionHead title="كشف الدرجات" count={attempts.length} description={attempts.length ? 'مرتب من أعلى درجة.' : undefined} />
+        <SectionHead title="كشف الدرجات" count={attempts.length} description={attempts.length ? 'مرتب من أعلى درجة.' : undefined}>
+          {rows.some(({ att }) => att.isCompleted) && (
+            <button type="button" onClick={() => setShowSendResults(true)} className="btn-outline w-full sm:w-auto">
+              <MessageSquare className="w-4 h-4 text-grade" />
+              {sending.left.length > 0 && sending.left.length < sending.ready.length
+                ? `كمّل إرسال النتايج، باقي ${sending.left.length}`
+                : 'ابعت النتايج لأولياء الأمور'}
+            </button>
+          )}
+        </SectionHead>
 
         {attempts.length === 0 ? (
           <div className="border-t border-rule px-6 py-12 text-center">
@@ -602,7 +608,7 @@ export default function ExamDetailsView({ examId, onBack }) {
                   </div>
                   <div className="mt-3 grid grid-cols-2 gap-2">
                     <button type="button" onClick={() => setSelectedAttemptForDetails(att)} className="btn-outline btn-sm">الإجابات</button>
-                    <a href={waLink} target="_blank" rel="noopener noreferrer" className="btn-outline btn-sm">
+                    <a href={waLink} target="_blank" rel="noopener noreferrer" onClick={() => markSent(att.id, att.score)} className="btn-outline btn-sm">
                       <MessageSquare className="w-4 h-4 text-grade" />
                       واتساب
                     </a>
@@ -649,6 +655,7 @@ export default function ExamDetailsView({ examId, onBack }) {
                             href={waLink}
                             target="_blank"
                             rel="noopener noreferrer"
+                            onClick={() => markSent(att.id, att.score)}
                             className="btn-icon"
                             aria-label={`ابعت تقرير ${att.studentName} لولي الأمر على واتساب`}
                             title="ابعت التقرير لولي الأمر"
@@ -665,6 +672,10 @@ export default function ExamDetailsView({ examId, onBack }) {
           </>
         )}
       </section>
+
+      {showSendResults && (
+        <SendResults exam={exam} rows={rows} sent={sentResults} onMark={markSent} onClose={() => setShowSendResults(false)} />
+      )}
 
       {/* ===== تصحيح الورق بالكاميرا ===== */}
       {showScannerModal && (
@@ -781,15 +792,8 @@ export default function ExamDetailsView({ examId, onBack }) {
                 </button>
                 {scanSuccess.parentPhone && (
                   <a
-                    href={createParentResultWhatsAppLink(
-                      scanSuccess.parentPhone,
-                      scanSuccess.studentName,
-                      exam.title,
-                      scanSuccess.score,
-                      exam.totalDegree,
-                      0,
-                      scanSuccess.id
-                    )}
+                    href={createParentResultWhatsAppLink(scanSuccess, exam)}
+                    onClick={() => markSent(scanSuccess.id, scanSuccess.score)}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="btn-outline flex-1"
@@ -1098,14 +1102,17 @@ export default function ExamDetailsView({ examId, onBack }) {
   );
 }
 
-function SectionHead({ title, description, count }) {
+function SectionHead({ title, description, count, children }) {
   return (
-    <div className="px-4 sm:px-5 py-4">
-      <h2 className="text-base font-bold text-ink">
-        {title}
-        {count > 0 && <span className="mr-2 text-sm font-normal text-ink-500 tabular">{count}</span>}
-      </h2>
-      {description && <p className="text-sm text-ink-600">{description}</p>}
+    <div className="px-4 sm:px-5 py-4 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h2 className="text-base font-bold text-ink">
+          {title}
+          {count > 0 && <span className="mr-2 text-sm font-normal text-ink-500 tabular">{count}</span>}
+        </h2>
+        {description && <p className="text-sm text-ink-600">{description}</p>}
+      </div>
+      {children}
     </div>
   );
 }

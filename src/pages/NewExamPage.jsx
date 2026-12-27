@@ -129,7 +129,7 @@ export default function NewExamPage() {
       }
       const notes = [
         issues.length > 0 && `راجع ${questionsLabel(issues.length)}. الملاحظة مكتوبة تحت السؤال.`,
-        unsure.length > 0 && `المراجعة مش متأكدة من ${questionsLabel(unsure.length)}، بص عليهم بنفسك.`,
+        unsure.length > 0 && `المراجعة مش متأكدة من ${questionsLabel(unsure.length)}. الملاحظة تحت السؤال، والقرار ليك.`,
       ].filter(Boolean);
       setKeyCheck(notes.length > 0
         ? { status: 'issues', message: notes.join(' ') }
@@ -503,7 +503,7 @@ export default function NewExamPage() {
         return;
       }
       if (doubtful.length > 0 && !(await confirmAction({
-        title: `لسه فيه ${questionsLabel(doubtful.length)} عليها ملاحظات`,
+        title: `لسه ماراجعتش ملاحظات ${questionsLabel(doubtful.length)}`,
         body: `راجع سؤال ${listOf(doubtful.map((i) => i + 1))} على الورقة. أي غلط فيهم هيأثر على درجات كل الطلبة.`,
         confirmLabel: 'انشر كده'
       }))) {
@@ -930,7 +930,7 @@ export default function NewExamPage() {
               <div className="mt-6 space-y-4">
                 {doubtful.length > 0 && (
                   <div className="note note-warn" role="status">
-                    <p className="font-semibold">{questionsLabel(doubtful.length)} محتاجة تبص عليها</p>
+                    <p className="font-semibold">راجع {questionsLabel(doubtful.length)} على الورقة</p>
                     <div className="mt-2 flex flex-wrap gap-2">
                       {doubtful.map((i) => (
                         <button key={i} type="button" onClick={() => goToQuestion(i)} className="btn-outline btn-sm tabular">سؤال {i + 1}</button>
