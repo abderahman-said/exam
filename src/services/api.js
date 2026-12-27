@@ -62,6 +62,7 @@ export const groupsAPI = {
   rejectStudent: (groupId, studentId) => api.delete(`/groups/${groupId}/students/${studentId}/reject`),
   updateStudent: (groupId, studentId, data) => api.patch(`/groups/${groupId}/students/${studentId}`, data),
   deleteStudent: (groupId, studentId) => api.delete(`/groups/${groupId}/students/${studentId}`),
+  getStudentProfile: (studentId) => api.get(`/groups/students/${studentId}/profile`),
   resetPasswords: (groupId, studentIds) => api.post(`/groups/${groupId}/passwords`, studentIds ? { studentIds } : {}),
   importExcel: (groupId, formData) => api.post(`/groups/${groupId}/import-excel`, formData, {
     headers: { 'Content-Type': 'multipart/form-data' }

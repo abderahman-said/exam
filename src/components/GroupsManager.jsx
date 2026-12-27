@@ -13,7 +13,7 @@ import { groupsAPI } from '../services/api';
 import { whatsappPhone } from '../utils/whatsapp';
 import { PageHeader } from './AppShell';
 
-export default function GroupsManager() {
+export default function GroupsManager({ onOpenStudent }) {
   const [groups, setGroups] = useState([]);
   const [selectedGroup, setSelectedGroup] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -537,7 +537,7 @@ export default function GroupsManager() {
                     {list.map((st) => (
                       <li key={st.id} className="px-4 py-3 flex flex-wrap items-center gap-3">
                         <div className="min-w-0 flex-1">
-                          <p className="text-sm font-semibold text-ink">{st.name}</p>
+                          <StudentName st={st} pending={activeTab === 'pending'} onOpen={onOpenStudent} />
                           <p className="text-xs text-ink-500 tabular">{st.parentPhone}</p>
                         </div>
                         <StudentActions st={st} pending={activeTab === 'pending'} busy={approvingId === st.id} onApprove={handleApproveStudent} onReject={handleRejectStudent} onEdit={setEditingStudent} />
@@ -559,7 +559,7 @@ export default function GroupsManager() {
                         {list.map((st, i) => (
                           <tr key={st.id}>
                             <td className="text-ink-500 tabular">{i + 1}</td>
-                            <td className="font-semibold text-ink">{st.name}</td>
+                            <td><StudentName st={st} pending={activeTab === 'pending'} onOpen={onOpenStudent} /></td>
                             <td className="tabular text-ink-700">{st.parentPhone}</td>
                             <td className="tabular text-ink-500">{st.studentPhone || '-'}</td>
                             <td>
@@ -764,6 +764,16 @@ export default function GroupsManager() {
         </Modal>
       )}
     </div>
+  );
+}
+
+/** اللي لسه مستني الموافقة مالوش ملف */
+function StudentName({ st, pending, onOpen }) {
+  if (pending) return <span className="text-sm font-semibold text-ink">{st.name}</span>;
+  return (
+    <button type="button" onClick={() => onOpen(st.id)} title="افتح ملف الطالب" className="min-h-9 text-right text-sm font-semibold text-ink underline decoration-rule-strong underline-offset-4 hover:text-grade-700 hover:decoration-grade">
+      {st.name}
+    </button>
   );
 }
 

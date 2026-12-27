@@ -1,11 +1,12 @@
 import React, { Suspense, lazy, useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { BookOpen, Users, CreditCard, Plus, Sparkles, Wallet } from 'lucide-react';
 import AppShell from '../components/AppShell';
 import ExamsDashboard from '../components/ExamsDashboard';
 import ExamDetailsView from '../components/ExamDetailsView';
 import GroupsManager from '../components/GroupsManager';
 import TeacherSubscriptionView from '../components/TeacherSubscriptionView';
+import StudentProfile from '../components/StudentProfile';
 import StudentFees from '../components/StudentFees';
 import RenewalNotice from '../components/RenewalNotice';
 import { confirmAction } from '../components/Feedback';
@@ -23,6 +24,15 @@ export default function TeacherDashboardPage() {
   const [selectedExamId, setSelectedExamId] = useState(null);
   const [isAiGraderOpen, setIsAiGraderOpen] = useState(false);
   const [loading, setLoading] = useState(true);
+  // ملف الطالب في الرابط، علشان زرار الرجوع في الموبايل يقفله
+  const [params, setParams] = useSearchParams();
+  const openStudentId = params.get('student');
+  const openStudent = (id) => {
+    setParams({ student: id });
+    window.scrollTo({ top: 0 });
+  };
+  const closeStudent = () => setParams({});
+  const [feesVersion, setFeesVersion] = useState(0);
   const [pendingFees, setPendingFees] = useState(0); // إيصالات طلاب مستنية المراجعة
 
   useEffect(() => {
@@ -74,6 +84,7 @@ export default function TeacherDashboardPage() {
   const goTo = (tab) => {
     setActiveTab(tab);
     setSelectedExamId(null);
+    if (openStudentId) closeStudent();
     window.scrollTo({ top: 0 });
   };
 
@@ -100,12 +111,27 @@ export default function TeacherDashboardPage() {
       onLogout={handleLogout}
       onBrandClick={() => goTo('exams')}
     >
+      {openStudentId && (
+        <StudentProfile
+          studentId={openStudentId}
+          onBack={closeStudent}
+          onOpenExam={(id) => {
+            goTo('exams');
+            setSelectedExamId(id);
+          }}
+          onFeesChange={() => setFeesVersion((v) => v + 1)}
+        />
+      )}
+      {/* الصفحة اللي وراه بتفضل مكانها، فالرجوع لنفس المجموعة ونفس البحث */}
+      <div hidden={Boolean(openStudentId)}>
       {activeTab !== 'subscription' && !selectedExamId && <RenewalNotice onRenew={() => goTo('subscription')} />}
 
       {activeTab === 'exams' && (
         selectedExamId ? (
           <ExamDetailsView
+            key={selectedExamId}
             examId={selectedExamId}
+            onOpenStudent={openStudent}
             onBack={() => {
               setSelectedExamId(null);
               loadData();
@@ -127,13 +153,14 @@ export default function TeacherDashboardPage() {
         )
       )}
 
-      {activeTab === 'groups' && <GroupsManager />}
+      {activeTab === 'groups' && <GroupsManager onOpenStudent={openStudent} />}
 
-      {activeTab === 'fees' && <StudentFees onPendingChange={setPendingFees} />}
+      {activeTab === 'fees' && <StudentFees key={feesVersion} onOpenStudent={openStudent} onPendingChange={setPendingFees} />}
 
       {activeTab === 'subscription' && (
         <TeacherSubscriptionView />
       )}
+      </div>
 
       {isAiGraderOpen && (
         <Suspense fallback={null}>

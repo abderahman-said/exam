@@ -24,7 +24,7 @@ const AIEssayGraderModal = lazy(() => import('./AIEssayGraderModal'));
 
 const MODEL_LABELS = { A: 'أ', B: 'ب', C: 'ج', D: 'د' };
 
-export default function ExamDetailsView({ examId, onBack }) {
+export default function ExamDetailsView({ examId, onBack, onOpenStudent }) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [copiedCode, setCopiedCode] = useState(false);
@@ -732,7 +732,7 @@ export default function ExamDetailsView({ examId, onBack }) {
                   <div className="flex items-start gap-3">
                     <span className="w-6 text-sm text-ink-500 tabular">{rank}</span>
                     <div className="min-w-0 flex-1">
-                      <p className="text-sm font-semibold text-ink">{att.studentName}</p>
+                      <StudentLink att={att} onOpen={onOpenStudent} />
                       {att.parentPhone && <p className="text-xs text-ink-500 tabular">{att.parentPhone}</p>}
                       <TabSwitch count={att.tabSwitchCount} />
                       <LateSubmit att={att} minutes={exam.durationMins} />
@@ -773,7 +773,7 @@ export default function ExamDetailsView({ examId, onBack }) {
                     <tr key={att.id}>
                       <td className="text-ink-500 tabular">{rank}</td>
                       <td>
-                        <span className="font-semibold text-ink">{att.studentName}</span>
+                        <StudentLink att={att} onOpen={onOpenStudent} />
                         {att.parentPhone && <span className="block text-xs text-ink-500 tabular">{att.parentPhone}</span>}
                         <PendingReview answers={att.answers} />
                       </td>
@@ -1312,5 +1312,15 @@ function ModelPicker({ label, value, onChange }) {
         ))}
       </div>
     </div>
+  );
+}
+
+/** ورقة اتصحّحت من غير ما تتربط بطالب مسجّل مالهاش ملف */
+function StudentLink({ att, onOpen }) {
+  if (!att.studentId) return <span className="text-sm font-semibold text-ink">{att.studentName}</span>;
+  return (
+    <button type="button" onClick={() => onOpen(att.studentId)} title="افتح ملف الطالب" className="text-right text-sm font-semibold text-ink underline decoration-rule-strong underline-offset-4 hover:text-grade-700 hover:decoration-grade">
+      {att.studentName}
+    </button>
   );
 }

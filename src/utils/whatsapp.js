@@ -38,6 +38,19 @@ export function createParentResultWhatsAppLink(att, exam) {
   return `https://wa.me/${whatsappPhone(att.parentPhone) || ''}?text=${encodeURIComponent(parentResultMessage(att, exam))}`;
 }
 
+/** ملخص مستوى الطالب لولي الأمر، من ملفه عند المدرس */
+export function createStudentSummaryLink({ student, summary, exams, missed }) {
+  const last = exams.filter((e) => e.percentage !== null).slice(0, 5);
+  const lines = [
+    'السلام عليكم ورحمة الله،',
+    `ده ملخص مستوى *${student.name}*${student.subject ? ` في ${student.subject}` : ''}:`,
+    summary.average === null ? 'لسه مفيش درجات متسجلة.' : `متوسط درجاته: *${summary.average}%*`,
+    ...(last.length > 0 ? ['', 'آخر امتحاناته:', ...last.map((e) => `- ${e.title}: ${e.score} من ${e.totalDegree} (${e.percentage}%)`)] : []),
+    ...(missed.length > 0 ? ['', 'امتحانات ماحلّهاش:', ...missed.slice(0, 5).map((e) => `- ${e.title}`)] : []),
+  ];
+  return `https://wa.me/${whatsappPhone(student.parentPhone) || ''}?text=${encodeURIComponent(lines.join('\n'))}`;
+}
+
 /**
  * توليد رابط واتساب لنشر الامتحان في جروب الدفعة / السنتر
  */
