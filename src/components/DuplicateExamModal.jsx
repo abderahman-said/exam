@@ -106,7 +106,7 @@ export default function DuplicateExamModal({ exam, onClose, onSuccess }) {
   };
 
   return (
-    <Modal onClose={onClose} label="تكرار الامتحان" className="sm:max-w-lg">
+    <Modal onClose={onClose} label="تكرار الامتحان" className="sm:max-w-xl">
       {resultData ? (
         <div className="space-y-5 text-center" role="status">
           <CheckCircle2 className="w-10 h-10 text-grade mx-auto" strokeWidth={1.75} />
@@ -171,16 +171,17 @@ export default function DuplicateExamModal({ exam, onClose, onSuccess }) {
             )}
           </fieldset>
 
-          <div className="grid grid-cols-1 sm:grid-cols-[100px_1fr_1fr] gap-3">
-            <div>
+          {/* خانة التاريخ عرضها ثابت من المتصفح، فالميعادين في صف لوحدهم */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-5">
+            <div className="sm:col-span-2 sm:max-w-32">
               <label htmlFor="dup-mins" className="field-label">المدة (دقيقة)</label>
               <input id="dup-mins" type="number" min="5" max="300" value={durationMins} onChange={(e) => setDurationMins(e.target.value)} className="field" required />
             </div>
-            <div>
+            <div className="min-w-0">
               <label htmlFor="dup-start" className="field-label">يفتح (اختياري)</label>
               <input id="dup-start" type="datetime-local" value={startsAt} onChange={(e) => setStartsAt(e.target.value)} className="field px-2" />
             </div>
-            <div>
+            <div className="min-w-0">
               <label htmlFor="dup-end" className="field-label">يقفل (اختياري)</label>
               <input id="dup-end" type="datetime-local" value={endsAt} onChange={(e) => setEndsAt(e.target.value)} className="field px-2" />
             </div>
