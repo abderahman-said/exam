@@ -5,6 +5,7 @@ import { examsAPI, BACKEND_URL } from '../services/api';
 import AuthLayout, { FormError } from './AuthLayout';
 import { confirmAction, notify } from './Feedback';
 import Modal from './Modal';
+import { answersNote } from '../utils/examDates';
 
 const LETTERS = ['أ', 'ب', 'ج', 'د'];
 
@@ -367,6 +368,7 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
       <main className="max-w-md mx-auto px-4 py-10 sm:py-16 text-center animate-fade-in">
         <h1 className="text-xl sm:text-2xl font-bold text-ink">امتحانك اتسلّم واتصحّح</h1>
         <p className="mt-1.5 text-sm text-ink-600">الدرجة اتسجلت عند مدرسك وفي حسابك.</p>
+        {result.answersVisibility?.visible === false && <p className="mt-1 text-sm text-ink-600">{answersNote(result.answersVisibility.at)}</p>}
 
         <div className="my-10 flex justify-center">
           <div

@@ -8,6 +8,7 @@ import { examsAPI, BACKEND_URL } from '../services/api';
 import { createParentResultWhatsAppLink, createExamShareWhatsAppLink } from '../utils/whatsapp';
 import DuplicateExamModal from './DuplicateExamModal';
 import AnswerSheet from './AnswerSheet';
+import ExamSchedule from './ExamSchedule';
 import { fileToSheetImage } from '../utils/image';
 import { PageHeader } from './AppShell';
 import Modal, { ModalHeader } from './Modal';
@@ -378,7 +379,8 @@ export default function ExamDetailsView({ examId, onBack }) {
       exam.title,
       generalCode,
       exam.durationMins,
-      exam.questions?.length || 0
+      exam.questions?.length || 0,
+      exam.endsAt
     );
     window.open(link, '_blank');
   };
@@ -449,6 +451,14 @@ export default function ExamDetailsView({ examId, onBack }) {
           </div>
         </div>
       </PageHeader>
+
+      {data.answersVisibility && (
+        <ExamSchedule
+          exam={exam}
+          visibility={data.answersVisibility}
+          onChange={(res) => setData((prev) => ({ ...prev, answersVisibility: res.answersVisibility, exam: { ...prev.exam, ...res.exam } }))}
+        />
+      )}
 
       {/* ===== مفاتيح النماذج الأربعة ===== */}
       {showModels && models && (

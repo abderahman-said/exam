@@ -10,6 +10,7 @@ import FileDrop from '../components/FileDrop';
 import { notify } from '../components/Feedback';
 import { examsAPI, groupsAPI, BACKEND_URL } from '../services/api';
 import { createExamShareWhatsAppLink } from '../utils/whatsapp';
+import { daysFromNow, endOfDayISO, formatDeadline, toDayInput } from '../utils/examDates';
 
 const MAX_AI_IMAGE_BYTES = 2.8 * 1024 * 1024;
 const MAX_AI_IMAGE_EDGE = 2400;
@@ -96,7 +97,7 @@ export default function NewExamPage() {
   const [file, setFile] = useState(null);
   const [filePreviewUrl, setFilePreviewUrl] = useState(null);
   const [durationMins, setDurationMins] = useState(30);
-  const [deadlineDate, setDeadlineDate] = useState(new Date().toISOString().split('T')[0]);
+  const [deadlineDate, setDeadlineDate] = useState(() => toDayInput(daysFromNow(7)));
   const [showAnswersSetting, setShowAnswersSetting] = useState('AFTER_DEADLINE');
 
   // كاميرا تصوير الامتحان
@@ -444,6 +445,18 @@ export default function NewExamPage() {
       return;
     }
 
+    if (!deadlineDate && showAnswersSetting === 'AFTER_DEADLINE') {
+      setError('حدّد آخر يوم للتسليم، علشان الإجابات تظهر بعده');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
+    if (deadlineDate && deadlineDate < toDayInput(new Date())) {
+      setError('آخر يوم للتسليم فات. اختار يوم لسه جاي');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
     stopCamera();
     setStep(2);
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -462,6 +475,7 @@ export default function NewExamPage() {
       formData.append('type', examType);
       formData.append('durationMins', durationMins);
       formData.append('showAnswers', showAnswersSetting);
+      if (deadlineDate) formData.append('endsAt', endOfDayISO(deadlineDate));
 
       const groupToAssign = selectedGroup || (groups[0]?.id || '');
       if (groupToAssign) {
@@ -524,7 +538,8 @@ export default function NewExamPage() {
           newExam.title,
           newExam.generalCode || 'DIRECT',
           newExam.durationMins,
-          activeQCount
+          activeQCount,
+          newExam.endsAt
         );
         window.open(waLink, '_blank');
       }
@@ -794,7 +809,8 @@ export default function NewExamPage() {
                 </div>
                 <div>
                   <label htmlFor="exam-deadline" className="field-label">آخر يوم للتسليم</label>
-                  <input id="exam-deadline" type="date" value={deadlineDate} onChange={(e) => setDeadlineDate(e.target.value)} className="field" />
+                  <input id="exam-deadline" type="date" min={toDayInput(new Date())} value={deadlineDate} onChange={(e) => setDeadlineDate(e.target.value)} className="field" />
+                  <span className="field-hint">{deadlineDate ? 'الامتحان بيقفل 12 بالليل في آخر اليوم ده.' : 'من غير يوم، الامتحان بيفضل مفتوح.'}</span>
                 </div>
               </section>
 
@@ -810,7 +826,7 @@ export default function NewExamPage() {
                     الإجابات وخطوات الحل بتظهر على طول.
                   </ChoiceCard>
                   <ChoiceCard name="show-answers" checked={showAnswersSetting === 'MANUAL'} onChange={() => setShowAnswersSetting('MANUAL')} title="لما أنا أقرر">
-                    بتفضل مخفية لحد ما تظهرها بنفسك.
+                    بتفضل مخفية لحد ما تظهرها من صفحة الامتحان.
                   </ChoiceCard>
                 </div>
               </fieldset>
@@ -1120,6 +1136,7 @@ export default function NewExamPage() {
             <p className="mt-1 text-sm text-ink-600">
               {createdExam.title}، {questionsLabel(createdExam.questionCount || activeQuestionsTotalCount)}، المجموع {marksLabel(createdExam.totalDegree || totalDegreesCalculated)}
             </p>
+            {createdExam.endsAt && <p className="mt-1 text-sm text-ink-600">آخر موعد للتسليم {formatDeadline(createdExam.endsAt)}</p>}
 
             <div className="sheet mt-7 p-5">
               <p className="text-sm text-ink-600">كود دخول الطلاب</p>
@@ -1161,7 +1178,8 @@ export default function NewExamPage() {
                     createdExam.title,
                     createdExam.generalCode || 'DIRECT',
                     createdExam.durationMins,
-                    createdExam.questionCount || activeQuestionsTotalCount
+                    createdExam.questionCount || activeQuestionsTotalCount,
+                    createdExam.endsAt
                   );
                   window.open(waLink, '_blank');
                 }}

@@ -3,6 +3,7 @@ import { questionsLabel } from '../utils/arabicCount';
 import { AlertCircle, CheckCircle2 } from 'lucide-react';
 import Modal, { ModalHeader } from './Modal';
 import { examsAPI, groupsAPI } from '../services/api';
+import { toDateTimeInput } from '../utils/examDates';
 
 export default function DuplicateExamModal({ exam, onClose, onSuccess }) {
   const [title, setTitle] = useState('');
@@ -25,10 +26,11 @@ export default function DuplicateExamModal({ exam, onClose, onSuccess }) {
       setTitle(`${exam.title} (نسخة جديدة)`);
       setDurationMins(exam.durationMins || 30);
       if (exam.startsAt) {
-        setStartsAt(new Date(exam.startsAt).toISOString().slice(0, 16));
+        setStartsAt(toDateTimeInput(exam.startsAt));
       }
-      if (exam.endsAt) {
-        setEndsAt(new Date(exam.endsAt).toISOString().slice(0, 16));
+      // موعد خلص مايتنسخش، وإلا النسخة هتبدأ مقفولة
+      if (exam.endsAt && new Date(exam.endsAt) > new Date()) {
+        setEndsAt(toDateTimeInput(exam.endsAt));
       }
       
       // Default selected groups from original exam
@@ -183,6 +185,9 @@ export default function DuplicateExamModal({ exam, onClose, onSuccess }) {
               <input id="dup-end" type="datetime-local" value={endsAt} onChange={(e) => setEndsAt(e.target.value)} className="field px-2" />
             </div>
           </div>
+          {exam.showAnswers === 'AFTER_DEADLINE' && !endsAt && (
+            <p className="note note-warn">من غير وقت قفل، الإجابات الصح بتظهر للطالب أول ما يسلّم.</p>
+          )}
 
           <div className="flex gap-2">
             <button type="submit" disabled={submitting} className="btn-primary flex-1">

@@ -57,7 +57,8 @@ export default function ExamsDashboard({
       exam.title,
       code,
       exam.durationMins,
-      exam._count?.questions || 0
+      exam._count?.questions || 0,
+      exam.endsAt
     );
     window.open(link, '_blank');
   };

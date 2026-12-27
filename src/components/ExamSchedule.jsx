@@ -1,0 +1,100 @@
+import React, { useState } from 'react';
+import { examsAPI } from '../services/api';
+import { daysFromNow, endOfDayISO, formatDeadline, toDayInput } from '../utils/examDates';
+import { confirmAction, notify } from './Feedback';
+
+/** موعد التسليم وظهور الإجابات للطلبة، من صفحة الامتحان عند المدرس */
+export default function ExamSchedule({ exam, visibility, onChange }) {
+  const [editing, setEditing] = useState(false);
+  const [day, setDay] = useState('');
+  const [saving, setSaving] = useState(false);
+  const { endsAt, showAnswers } = exam;
+  const closed = Boolean(endsAt) && new Date(endsAt) < new Date();
+  const isManual = showAnswers === 'MANUAL' || showAnswers === 'MANUAL_SHOWN';
+
+  const save = async (data, message) => {
+    setSaving(true);
+    try {
+      const res = await examsAPI.updateSchedule(exam.id, data);
+      onChange(res.data);
+      setEditing(false);
+      notify(message);
+    } catch (err) {
+      notify(err.response?.data?.error || 'التعديل مااتحفظش. جرّب تاني.', 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const openEditor = () => {
+    setDay(toDayInput(endsAt && !closed ? endsAt : daysFromNow(1)));
+    setEditing(true);
+  };
+
+  const saveDay = async (e) => {
+    e.preventDefault();
+    if (visibility.visible && showAnswers === 'AFTER_DEADLINE' && exam.attempts?.length > 0) {
+      const ok = await confirmAction({
+        title: 'تغيّر الموعد؟',
+        body: 'الإجابات الصح ظاهرة دلوقتي للي سلّموا. هتستخبى لحد الموعد الجديد، بس ممكن يكون فيه حد شافها.',
+        confirmLabel: 'غيّر الموعد',
+      });
+      if (!ok) return;
+    }
+    save({ endsAt: endOfDayISO(day) }, 'الموعد اتغيّر');
+  };
+
+  const showNow = async () => {
+    const ok = await confirmAction({
+      title: 'تظهر الإجابات للطلبة؟',
+      body: closed
+        ? 'كل اللي سلّموا هيشوفوا الإجابات الصح، هم وأولياء أمورهم.'
+        : 'الامتحان لسه مفتوح. اللي سلّم هيشوف الإجابات الصح، وممكن يبعتها لحد لسه ماحلّش.',
+      confirmLabel: 'اظهر الإجابات',
+    });
+    if (ok) save({ showAnswers: 'MANUAL_SHOWN' }, 'الإجابات بقت ظاهرة للطلبة');
+  };
+
+  const answersText = () => {
+    if (isManual) return visibility.visible ? 'ظاهرة للي سلّموا.' : 'مخفية لحد ما تظهرها.';
+    if (!visibility.visible) return 'مخفية، وهتظهر لوحدها بعد الموعد.';
+    if (showAnswers === 'AFTER_DEADLINE' && !endsAt) return 'بتظهر أول ما الطالب يسلّم، لأن الامتحان من غير موعد.';
+    return showAnswers === 'INSTANT' ? 'بتظهر أول ما الطالب يسلّم.' : 'ظاهرة، لأن الموعد خلص.';
+  };
+
+  return (
+    <section className="sheet grid sm:grid-cols-2" aria-label="الموعد والإجابات">
+      <div className="p-4 sm:p-5">
+        <h2 className="text-sm font-semibold text-ink">آخر موعد للتسليم</h2>
+        {editing ? (
+          <form onSubmit={saveDay} className="mt-2 space-y-2">
+            <label htmlFor="schedule-day" className="field-hint mt-0">الامتحان بيقفل 12 بالليل في آخر اليوم ده</label>
+            <input id="schedule-day" type="date" min={toDayInput(new Date())} value={day} onChange={(e) => setDay(e.target.value)} className="field" required />
+            <div className="flex flex-wrap gap-2">
+              <button type="submit" disabled={saving} className="btn-primary btn-sm">{saving ? 'بنحفظ…' : 'احفظ الموعد'}</button>
+              <button type="button" onClick={() => setEditing(false)} className="btn-ghost btn-sm">إلغاء</button>
+            </div>
+          </form>
+        ) : (
+          <div className="mt-1 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <p className="text-sm text-ink-600">
+              {!endsAt ? 'من غير موعد، الامتحان مفتوح.' : `${formatDeadline(endsAt)}${closed ? '، وخلص' : ''}`}
+            </p>
+            <button type="button" onClick={openEditor} className="btn-outline btn-sm">{endsAt ? 'غيّر الموعد' : 'حدّد موعد'}</button>
+          </div>
+        )}
+      </div>
+      <div className="p-4 sm:p-5 border-t border-rule sm:border-t-0 sm:border-r">
+        <h2 className="text-sm font-semibold text-ink">الإجابات الصح عند الطلبة</h2>
+        <div className="mt-1 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <p className="text-sm text-ink-600">{answersText()}</p>
+          {isManual && (visibility.visible ? (
+            <button type="button" disabled={saving} onClick={() => save({ showAnswers: 'MANUAL' }, 'الإجابات اتخفت عن الطلبة')} className="btn-outline btn-sm">اخفيها تاني</button>
+          ) : (
+            <button type="button" disabled={saving} onClick={showNow} className="btn-primary btn-sm">اظهر الإجابات</button>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
