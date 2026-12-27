@@ -1,26 +1,24 @@
 import React from 'react';
 
-// علامة كَنترول: فقاعة إجابة مظللة بعلامة صح + اسم المنصة
+// علامة كَنترول: أربع فقاعات من ورقة الإجابة، واحدة متظللة صح. public/icon.svg نسخة مبسطة للحجم الصغير
 const SIZES = {
-  xs: { mark: 22, text: 'text-base', gap: 'gap-1.5' },
-  sm: { mark: 26, text: 'text-lg', gap: 'gap-2' },
-  md: { mark: 30, text: 'text-xl', gap: 'gap-2' },
-  lg: { mark: 40, text: 'text-2xl', gap: 'gap-2.5' },
+  xs: { mark: 24, text: 'text-base', gap: 'gap-2' },
+  sm: { mark: 30, text: 'text-lg', gap: 'gap-2' },
+  md: { mark: 34, text: 'text-xl', gap: 'gap-2' },
+  lg: { mark: 44, text: 'text-2xl', gap: 'gap-2.5' },
   xl: { mark: 54, text: 'text-3xl', gap: 'gap-3' },
 };
 
 export function LogoMark({ size = 26, onDark = false, className = '' }) {
   return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 32 32"
-      aria-hidden="true"
-      className={`shrink-0 ${className}`}
-    >
-      <circle cx="16" cy="16" r="14.5" fill="none" stroke={onDark ? '#3DB592' : '#02936C'} strokeOpacity="0.35" strokeWidth="1.5" />
-      <circle cx="16" cy="16" r="11" fill={onDark ? '#3DB592' : '#02936C'} />
-      <path d="M11.2 16.3l3.2 3.2 6.4-6.6" fill="none" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+    <svg width={size} height={size} viewBox="0.5 1 46.5 46.5" fill="none" aria-hidden="true" className={`shrink-0 ${className}`}>
+      <g stroke={onDark ? '#fff' : '#03243F'} strokeWidth="4.5">
+        <circle cx="36" cy="12" r="7.5" />
+        <circle cx="12.5" cy="12" r="7.5" />
+        <circle cx="36" cy="35.5" r="7.5" />
+      </g>
+      <circle cx="12.5" cy="35.5" r="11" fill={onDark ? '#3DB592' : '#027F5E'} />
+      <path d="M7.5 35.8l3.7 3.7 6.6-7.5" stroke={onDark ? '#03243F' : '#fff'} strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }

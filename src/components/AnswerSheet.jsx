@@ -9,7 +9,8 @@ function SheetPage({ examCode, modelLabel, page, pagesCount, from, to, forPrint 
       <div className="space-y-4 text-right">
         <div className="flex items-center justify-between gap-2 border-b-2 border-slate-900 pb-3">
           <div>
-            <h4 className="font-black text-[18px] leading-[28px] text-ink">منظومة كَنترول | KONTROL</h4>
+            {/* الاسم من غير علامة اللوجو: فقاعاتها ممكن تتقري إجابة وقت التصحيح بالصورة */}
+            <h4 className="font-black text-[18px] leading-[28px] text-ink">كَنترول | KONTROL</h4>
             <p className="text-[12px] leading-4 text-ink-600">ورقة إجابة وتصحيح إلكتروني (بابل شيت)</p>
           </div>
           <div className="text-center text-ink">

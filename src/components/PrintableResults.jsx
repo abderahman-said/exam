@@ -1,4 +1,5 @@
 import React from 'react';
+import Logo, { LogoMark } from './Logo';
 
 const formatDate = (date) => (date ? new Date(date).toLocaleDateString('ar-EG-u-nu-latn') : '-');
 
@@ -8,7 +9,7 @@ export function PrintableCertificate({ studentName, examTitle, score, totalDegre
     <section className="print-page">
       <div className="border-4 border-amber-400 rounded-xl p-2">
         <div className="border border-amber-400 rounded-lg px-10 py-16 text-center space-y-8">
-          <img src="/logo.png" alt="كَنترول" className="h-16 w-auto mx-auto object-contain" />
+          <LogoMark size={64} className="mx-auto" />
           <h1 className="text-[36px] leading-[40px] font-black leading-tight">شهادة تقدير وتفوق</h1>
           <p className="text-[18px] leading-[28px]">
             {teacherName
@@ -52,7 +53,7 @@ export function PrintableReport({ report }) {
     <section className="print-page space-y-6">
       <header className="flex items-center justify-between border-b-2 border-slate-900 pb-3">
         <h1 className="text-[24px] leading-[32px] font-black">تقرير نتيجة الطالب</h1>
-        <img src="/logo.png" alt="كَنترول" className="h-12 w-auto object-contain" />
+        <Logo size="lg" asLink={false} />
       </header>
 
       <div className="flex items-stretch gap-6">
