@@ -3,6 +3,7 @@ import { AlertTriangle, Camera, Minus, Plus, Share2, Upload } from 'lucide-react
 import { examsAPI } from '../services/api';
 import Modal, { ModalHeader } from './Modal';
 import { notify } from './Feedback';
+import { fileToSheetImage } from '../utils/image';
 
 export default function AIEssayGraderModal({ isOpen, onClose, defaultSubject = '', defaultExamTitle = '' }) {
   const [subject, setSubject] = useState(defaultSubject || '');
@@ -13,7 +14,6 @@ export default function AIEssayGraderModal({ isOpen, onClose, defaultSubject = '
   const [maxDegree, setMaxDegree] = useState(5);
   
   // الصورة
-  const [imageFile, setImageFile] = useState(null);
   const [imagePreview, setImagePreview] = useState(null);
   
   // حالة المعالجة والنتيجة
@@ -31,14 +31,11 @@ export default function AIEssayGraderModal({ isOpen, onClose, defaultSubject = '
   // اختيار ملف من الجهاز
   const handleFileChange = (e) => {
     const file = e.target.files?.[0];
-    if (file) {
-      setImageFile(file);
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        setImagePreview(event.target.result);
-      };
-      reader.readAsDataURL(file);
-    }
+    e.target.value = '';
+    if (!file) return;
+    fileToSheetImage(file)
+      .then(setImagePreview)
+      .catch(() => notify('مقدرناش نفتح الصورة. جرّب صورة JPG أو PNG.', 'error'));
   };
 
   // تعبئة نموذج تجريبي جاهز
@@ -110,8 +107,6 @@ ${result.strengths?.map(s => '• ' + s).join('\n') || 'إجابة طيبة وم
 ⚠️ *الملاحظات والتوجيه:*
 ${result.missedPoints?.map(m => '• ' + m).join('\n') || 'لا توجد أخطاء'}
 
-💡 *نصيحة المعلم والـ AI:*
-${result.constructiveFeedback || ''}
 --------------------------------
 تم التصحيح والتدقيق عبر الذكاء الاصطناعي لمنصة كَنترول (Kontrol) ✓`;
 
@@ -192,7 +187,6 @@ ${result.constructiveFeedback || ''}
                 <button
                   type="button"
                   onClick={() => {
-                    setImageFile(null);
                     setImagePreview(null);
                   }}
                   className="btn-ghost btn-sm"
@@ -248,6 +242,8 @@ ${result.constructiveFeedback || ''}
             </div>
           </div>
 
+          {result.needsReview && <p className="note note-warn">{result.reviewReason}. راجع الدرجة بنفسك قبل ما تعتمدها.</p>}
+
           <ResultBlock title="اللي اتقرا من خط الطالب"><p>«{result.extractedText}»</p></ResultBlock>
           {result.strengths && result.strengths.length > 0 && (
             <ResultBlock title="كتبه صح" tone="text-grade-700"><BulletList items={result.strengths} /></ResultBlock>
@@ -255,10 +251,6 @@ ${result.constructiveFeedback || ''}
           {result.missedPoints && result.missedPoints.length > 0 && (
             <ResultBlock title="ناقص في الإجابة" tone="text-pen"><BulletList items={result.missedPoints} /></ResultBlock>
           )}
-          {result.constructiveFeedback && (
-            <ResultBlock title="نصيحة للطالب"><p>{result.constructiveFeedback}</p></ResultBlock>
-          )}
-
           <div className="flex flex-col sm:flex-row gap-2">
             <button type="button" onClick={handleShareWhatsApp} className="btn-primary flex-1">
               <Share2 className="w-4 h-4" />
@@ -268,7 +260,6 @@ ${result.constructiveFeedback || ''}
               type="button"
               onClick={() => {
                 setResult(null);
-                setImageFile(null);
                 setImagePreview(null);
                 setAdjustedScore(null);
               }}

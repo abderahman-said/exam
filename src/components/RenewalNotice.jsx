@@ -7,6 +7,11 @@ const NOTICE_DAYS = 7;
 const formatDate = (date) => new Date(date).toLocaleDateString('ar-EG-u-nu-latn');
 
 function noticeFor(sub) {
+  const [last] = sub.invoices || [];
+  if (last?.status === 'PENDING') return null; // دفع خلاص، وحالة الإيصال ظاهرة في صفحة الاشتراك
+  if (last?.status === 'REJECTED' && last.hasReceipt) {
+    return `إيصال اشتراكك اترفض${last.adminNotes ? `: ${last.adminNotes}` : ''}. ابعت إيصال جديد علشان الباقة تتفعّل.`;
+  }
   if (sub.inGrace) {
     return `${sub.hasPaid ? 'اشتراكك' : 'شهرك المجاني'} خلص يوم ${formatDate(sub.expiresAt)}. حسابك شغال لحد ${formatDate(sub.graceEndsAt)}، جدّد قبلها علشان التصحيح مايقفش.`;
   }
@@ -40,7 +45,7 @@ export default function RenewalNotice({ onRenew }) {
         {text}
       </p>
       <button type="button" onClick={onRenew} className="btn-ink btn-sm self-start sm:self-auto shrink-0">
-        {sub.hasPaid ? 'جدّد الاشتراك' : 'اختار باقتك'}
+        {sub.invoices?.[0]?.status === 'REJECTED' ? 'ابعت إيصال جديد' : sub.hasPaid ? 'جدّد الاشتراك' : 'اختار باقتك'}
       </button>
     </div>
   );

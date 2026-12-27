@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { answersLabel } from '../utils/arabicCount';
 import { adminAPI } from '../services/api';
 
 const percent = (v) => (v === null ? '-' : `${(v * 100).toFixed(1)}%`);
@@ -40,6 +41,12 @@ export default function AdminPilotMetrics() {
       hint: `الإجمالي ${money(t.aiCostEGP)} ج.م: تصحيح ورق ${money(t.scanCostEGP)}، شات وشرح ${money(t.chatCostEGP)}`,
     },
     {
+      label: 'تكلفة إجابة المقالي',
+      value: t.essays > 0 ? money(t.essayCostEGP / t.essays) : '-',
+      unit: 'ج.م',
+      hint: t.essays > 0 ? `${answersLabel(t.essays)} اتصحّحت بـ ${money(t.essayCostEGP)} ج.م. على أساسها ظبّط حد كل باقة` : 'هتظهر أول ما تتصحّح إجابات مقالي',
+    },
+    {
       label: 'نسبة التجديد',
       value: ratio(data.renewal.renewed, data.renewal.due),
       hint: `${data.renewal.renewed} جددوا من ${data.renewal.due} جه ميعادهم. اشترك من اللي جرّبوا مجاناً ${data.trial.subscribed} من ${data.trial.ended}`,
@@ -65,7 +72,7 @@ export default function AdminPilotMetrics() {
 
       {data && (
         <>
-          <dl className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-4 gap-x-8 gap-y-5">
+          <dl className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-5 gap-x-8 gap-y-5">
             {cards.map((c) => (
               <div key={c.label} className="">
                 <dt className="text-xs text-ink-500">{c.label}</dt>

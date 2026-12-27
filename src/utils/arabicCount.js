@@ -11,6 +11,7 @@ export const papersLabel = counted('ورقة واحدة', 'ورقتين', 'ور�
 export const daysLabel = counted('يوم واحد', 'يومين', 'أيام', 'يوم');
 export const timesLabel = counted('مرة واحدة', 'مرتين', 'مرات', 'مرة');
 export const questionsLabel = counted('سؤال واحد', 'سؤالين', 'أسئلة', 'سؤال');
+export const answersLabel = counted('إجابة واحدة', 'إجابتين', 'إجابات', 'إجابة');
 export const marksLabel = counted('درجة واحدة', 'درجتين', 'درجات', 'درجة');
 export const groupsLabel = counted('مجموعة واحدة', 'مجموعتين', 'مجموعات', 'مجموعة');
 export const examsLabel = counted('امتحان واحد', 'امتحانين', 'امتحانات', 'امتحان');

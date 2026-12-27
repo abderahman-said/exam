@@ -4,6 +4,7 @@ import {
   Camera, Check, Copy, FileSpreadsheet, MessageSquare, Plus, QrCode, Search, Share2, Trash2, UserPlus, Users,
 } from 'lucide-react';
 import FileDrop from './FileDrop';
+import { fileToJpeg } from '../utils/image';
 import Modal, { ModalHeader } from './Modal';
 import { confirmAction, notify } from './Feedback';
 import { groupsAPI } from '../services/api';
@@ -214,13 +215,18 @@ export default function GroupsManager() {
   // 4. تصوير كشف ورقي واستخراج البيانات بالذكاء الاصطناعي
   const handleAiScanPaper = async (file) => {
     if (!file || !selectedGroup) return;
+    const image = await fileToJpeg(file, { maxSide: 2400, maxBytes: 2 * 1024 * 1024 }).catch(() => null);
+    if (!image) {
+      notify('مقدرناش نفتح الصورة. جرّب صورة JPG أو PNG.', 'error');
+      return;
+    }
     setPaperImage(file);
 
     try {
       setAiScanning(true);
       setScannedStudents([]);
       const formData = new FormData();
-      formData.append('paperImage', file);
+      formData.append('paperImage', image);
       const res = await groupsAPI.aiExtractStudents(selectedGroup.id, formData);
       
       if (res.data.students && res.data.students.length > 0) {
@@ -617,9 +623,9 @@ export default function GroupsManager() {
               <FileDrop
                 icon={FileSpreadsheet}
                 inputRef={excelInputRef}
-                accept=".xlsx,.xls,.csv"
+                accept=".xlsx,.csv"
                 title={excelFile ? excelFile.name : 'اختار ملف Excel من جهازك'}
-                hint="xlsx أو xls أو csv"
+                hint="xlsx أو csv"
                 onFile={setExcelFile}
               />
               <button type="submit" disabled={!excelFile || excelLoading} className="btn-primary w-full">

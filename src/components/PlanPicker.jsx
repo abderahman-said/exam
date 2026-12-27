@@ -1,15 +1,26 @@
 import React from 'react';
-import { studentsLabel } from '../utils/arabicCount';
+import { answersLabel, studentsLabel } from '../utils/arabicCount';
 import { AlertTriangle, MessageCircle } from 'lucide-react';
 import { createSubscriptionWhatsAppLink } from '../utils/whatsapp';
-import TransferPaymentForm from './TransferPaymentForm';
+import TransferPaymentForm, { PendingReceipt, pendingReceipt } from './TransferPaymentForm';
 
-/** اختيار الباقة الشهرية، ثم إكمال الاشتراك على واتساب (أو بإشعار تحويل لو الأدمن فعّله) */
+/** اختيار الباقة الشهرية، ثم إكمال الاشتراك على واتساب، أو بتحويل وإيصال لو الأدمن فعّله */
 export default function PlanPicker({ sub, selected, onSelect, onPaid }) {
   const plan = sub.plans.find((p) => p.students === selected);
   const biggest = sub.plans[sub.plans.length - 1];
   const isUpgrade = plan?.kind === 'TOPUP';
   const isSmaller = plan && sub.hasPaid && !sub.isFree && plan.students < sub.studentLimit;
+
+  const waiting = sub.paymentChannel === 'TRANSFER' && pendingReceipt(sub);
+
+  if (waiting) {
+    return (
+      <section className="sheet p-4 sm:p-6 space-y-4" aria-labelledby="plans-title">
+        <h2 id="plans-title" className="text-base font-bold text-ink">إيصالك تحت المراجعة</h2>
+        <PendingReceipt sub={sub} payment={waiting} />
+      </section>
+    );
+  }
 
   return (
     <section className="sheet p-4 sm:p-6 space-y-5" aria-labelledby="plans-title">
@@ -42,6 +53,7 @@ export default function PlanPicker({ sub, selected, onSelect, onPaid }) {
             <span className="mt-2 block font-bold text-xl text-ink tabular">
               {p.price.toLocaleString()} <span className="text-sm font-normal text-ink-500">ج.م / شهر</span>
             </span>
+            {p.essays > 0 && <span className="mt-1 block text-xs text-ink-600">تصحيح {answersLabel(p.essays)} مقالي في الشهر</span>}
             {p.tooSmall && <span className="mt-1 block text-xs text-ink-500">أصغر من عدد طلابك</span>}
           </button>
         ))}

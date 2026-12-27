@@ -4,13 +4,13 @@ import { RefreshCw } from 'lucide-react';
 import { adminAPI } from '../services/api';
 import { PageHeader } from './AppShell';
 import ActivatePlanModal from './ActivatePlanModal';
-import { confirmAction, notify } from './Feedback';
-import Modal, { ModalHeader } from './Modal';
+import { notify } from './Feedback';
+import ReceiptModal from './ReceiptModal';
 import AdminBillingSettings from './AdminBillingSettings';
 import AdminPilotMetrics from './AdminPilotMetrics';
 import { createRenewalReminderLink } from '../utils/whatsapp';
+import { PAYMENT_METHODS, formatDate } from '../utils/payments';
 
-const PAYMENT_METHODS = { WHATSAPP: 'واتساب', INSTAPAY: 'انستاباي', VODAFONE_CASH: 'فودافون كاش' };
 const PLAN_STATES = {
   PAID: { label: 'مشترك', chip: 'chip-grade' },
   FREE: { label: 'مجاني', chip: 'chip-ink' },
@@ -18,7 +18,6 @@ const PLAN_STATES = {
   GRACE: { label: 'في المهلة', chip: 'chip-warn' },
   EXPIRED: { label: 'منتهي', chip: 'chip-pen' },
 };
-const formatDate = (date) => (date ? new Date(date).toLocaleDateString('ar-EG-u-nu-latn') : '-');
 
 export default function AdminPortal() {
   const [stats, setStats] = useState(null);
@@ -28,7 +27,7 @@ export default function AdminPortal() {
 
   const [settings, setSettings] = useState(null);
   const [loadError, setLoadError] = useState('');
-  const [rejecting, setRejecting] = useState(null); // التحويل اللي بنرفضه
+  const [reviewing, setReviewing] = useState(null); // التحويل اللي بنراجع إيصاله
   const [activating, setActivating] = useState(null); // المعلم اللي بنفعّل له باقة
 
   // إعدادات محرك الذكاء الاصطناعي ومفتاح Gemini
@@ -68,31 +67,11 @@ export default function AdminPortal() {
     }
   };
 
-  const handleApprovePayment = async (payment) => {
-    const ok = await confirmAction({
-      title: `المبلغ ${payment.amount} ج.م وصلك؟`,
-      body: `راجع محفظتك أو انستاباي الأول. الباقة هتتفعّل لـ ${payment.teacher?.name} على طول.`,
-      confirmLabel: 'وصل، فعّل الباقة',
-    });
-    if (!ok) return;
-    try {
-      const res = await adminAPI.updatePaymentStatus(payment.id, 'APPROVED');
-      notify(res.data?.message || 'الباقة اتفعّلت');
-      loadAdminData();
-    } catch (err) {
-      notify(err.response?.data?.error || 'التحويل ماتفعّلش. جرّب تاني.', 'error');
-    }
-  };
-
-  const handleRejectPayment = async (paymentId, reason) => {
-    try {
-      await adminAPI.updatePaymentStatus(paymentId, 'REJECTED', reason);
-      setRejecting(null);
-      notify('التحويل اترفض');
-      loadAdminData();
-    } catch (err) {
-      notify(err.response?.data?.error || 'التحويل ماترفضش. جرّب تاني.', 'error');
-    }
+  const reviewPayment = async (status, reason) => {
+    const res = await adminAPI.updatePaymentStatus(reviewing.id, status, reason);
+    setReviewing(null);
+    notify(res.data.message);
+    loadAdminData();
   };
 
   const handleActivated = (message) => {
@@ -197,7 +176,7 @@ export default function AdminPortal() {
         <div className="px-4 sm:px-6 py-4 border-b border-rule">
           <h2 id="teachers-title" className="text-base font-bold text-ink">المعلمين</h2>
           <p className="text-sm text-ink-600">
-            لما معلم يدفع على واتساب، فعّل باقته من هنا.
+            لو معلم دفع على واتساب، فعّل باقته من هنا.
             {followUpCount > 0 && <strong className="font-semibold text-warn-700"> {followUpCount} محتاجين متابعة للتجديد، وهم أول القايمة.</strong>}
           </p>
         </div>
@@ -263,10 +242,10 @@ export default function AdminPortal() {
                   </p>
                   {p.adminNotes && <p className="text-xs text-pen">سبب الرفض: {p.adminNotes}</p>}
                   {p.status === 'PENDING' && (
-                    <div className="flex gap-2 pt-1">
-                      <button onClick={() => handleApprovePayment(p)} className="btn-primary flex-1">وصل، فعّل الباقة</button>
-                      <button onClick={() => setRejecting(p)} className="btn-outline">ارفض</button>
-                    </div>
+                    <button onClick={() => setReviewing(p)} className="btn-primary w-full">راجع التحويل</button>
+                  )}
+                  {p.status !== 'PENDING' && p.hasReceipt && (
+                    <button onClick={() => setReviewing(p)} className="btn-outline btn-sm">شوف الإيصال</button>
                   )}
                 </li>
               ))}
@@ -303,11 +282,10 @@ export default function AdminPortal() {
                       <td className="text-ink-600 tabular whitespace-nowrap">{formatDate(p.createdAt)}</td>
                       <td><PaymentStatus status={p.status} /></td>
                       <td>
-                        {p.status === 'PENDING' && (
-                          <div className="flex items-center justify-end gap-2">
-                            <button onClick={() => handleApprovePayment(p)} className="btn-primary btn-sm">وصل، فعّل الباقة</button>
-                            <button onClick={() => setRejecting(p)} className="btn-outline btn-sm">ارفض</button>
-                          </div>
+                        {(p.status === 'PENDING' || p.hasReceipt) && (
+                          <button onClick={() => setReviewing(p)} className={`${p.status === 'PENDING' ? 'btn-primary' : 'btn-outline'} btn-sm`}>
+                            {p.status === 'PENDING' ? 'راجع التحويل' : 'شوف الإيصال'}
+                          </button>
                         )}
                       </td>
                     </tr>
@@ -356,8 +334,17 @@ export default function AdminPortal() {
       {activating && (
         <ActivatePlanModal teacher={activating} onClose={() => setActivating(null)} onActivated={handleActivated} />
       )}
-      {rejecting && (
-        <RejectPaymentModal payment={rejecting} onClose={() => setRejecting(null)} onReject={handleRejectPayment} />
+      {reviewing && (
+        <ReceiptModal
+          payment={reviewing}
+          title={reviewing.teacher?.name}
+          description={`${planText(reviewing)}، ${reviewing.teacher?.phone}`}
+          load={adminAPI.getReceipt}
+          approveLabel="وصل، فعّل الباقة"
+          onApprove={reviewing.status === 'PENDING' ? () => reviewPayment('APPROVED') : undefined}
+          onReject={reviewing.status === 'PENDING' ? (reason) => reviewPayment('REJECTED', reason) : undefined}
+          onClose={() => setReviewing(null)}
+        />
       )}
     </div>
   );
@@ -369,33 +356,4 @@ function PaymentStatus({ status }) {
   if (status === 'APPROVED') return <span className="chip-grade">اتفعّل</span>;
   if (status === 'REJECTED') return <span className="chip-pen">مرفوض</span>;
   return <span className="chip-warn">مستني مراجعة</span>;
-}
-
-function RejectPaymentModal({ payment, onClose, onReject }) {
-  const [reason, setReason] = useState('الرقم المرجعي غير مطابق أو لم يتم استلام التحويل');
-  const [saving, setSaving] = useState(false);
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setSaving(true);
-    await onReject(payment.id, reason);
-    setSaving(false);
-  };
-
-  return (
-    <Modal onClose={onClose} label="رفض التحويل" className="sm:max-w-sm">
-      <form onSubmit={handleSubmit} className="space-y-5">
-        <ModalHeader title="ترفض التحويل ده؟" description={`${payment.teacher?.name}، ${payment.amount} ج.م`} onClose={onClose} />
-        <div>
-          <label htmlFor="reject-reason" className="field-label">السبب</label>
-          <textarea id="reject-reason" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} className="field" />
-          <span className="field-hint">المعلم هيشوف السبب في حسابه.</span>
-        </div>
-        <div className="flex gap-2">
-          <button type="submit" disabled={saving} className="btn-danger flex-1">{saving ? 'بنرفض…' : 'ارفض التحويل'}</button>
-          <button type="button" onClick={onClose} className="btn-outline">رجوع</button>
-        </div>
-      </form>
-    </Modal>
-  );
 }

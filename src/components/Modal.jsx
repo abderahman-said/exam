@@ -1,18 +1,47 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useLayoutEffect, useRef } from 'react';
 import { X } from 'lucide-react';
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+/** النافذة بتتشال من الصفحة على طول، فالخروج بيتعرض على صورة منها مابتستقبلش أي ضغط */
+function fadeOut(overlay) {
+  if (!overlay.animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const copy = overlay.cloneNode(true);
+  const { scrollTop } = overlay.firstElementChild;
+  queueMicrotask(() => {
+    if (overlay.isConnected) return;
+    copy.inert = true;
+    copy.setAttribute('aria-hidden', 'true');
+    copy.querySelectorAll('[id]').forEach((el) => el.removeAttribute('id'));
+    copy.style.animation = 'none';
+    copy.style.pointerEvents = 'none';
+    copy.firstElementChild.style.animation = 'none';
+    document.body.append(copy);
+    copy.firstElementChild.scrollTop = scrollTop;
+    const timing = { duration: 170, easing: 'ease-in', fill: 'forwards' };
+    copy.firstElementChild.animate([{ transform: 'none' }, { transform: 'translateY(10px) scale(0.97)' }], timing);
+    const done = copy.animate([{ opacity: 1 }, { opacity: 0 }], timing);
+    done.onfinish = () => copy.remove();
+    done.oncancel = () => copy.remove();
+  });
+}
 
 /**
  * نافذة موحّدة: Esc بيقفل، التركيز محبوس جواها، والصفحة وراها مابتتحركش.
  * من غير onClose النافذة إجبارية (تحذير مغادرة الامتحان مثلاً).
  */
 export default function Modal({ onClose, label, className = '', children }) {
+  const overlay = useRef(null);
   const panel = useRef(null);
   const close = useRef(onClose);
   useEffect(() => {
     close.current = onClose;
   });
+
+  useLayoutEffect(() => {
+    const el = overlay.current;
+    return () => fadeOut(el);
+  }, []);
 
   useEffect(() => {
     const opener = document.activeElement;
@@ -44,7 +73,7 @@ export default function Modal({ onClose, label, className = '', children }) {
   }, []);
 
   return (
-    <div className="overlay">
+    <div ref={overlay} className="overlay">
       <div ref={panel} role="dialog" aria-modal="true" aria-label={label} tabIndex={-1} className={`modal outline-none ${className}`}>
         {children}
       </div>

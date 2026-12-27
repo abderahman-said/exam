@@ -15,7 +15,9 @@ export default function FileDrop({ icon: Icon, inputRef, accept, title, hint, on
         accept={accept}
         className="sr-only"
         onChange={onChange || ((e) => {
-          if (e.target.files && e.target.files[0]) onFile(e.target.files[0]);
+          const file = e.target.files?.[0];
+          e.target.value = ''; // علشان نفس الملف ينفع يتختار تاني
+          if (file) onFile(file);
         })}
       />
     </label>

@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { examsLabel, marksLabel, minutesLabel, questionsLabel } from '../utils/arabicCount';
 import {
-  ArrowLeft, Check, CheckCircle2, Clock, Copy, CreditCard, MessageSquare, Printer, Smartphone, Sparkles, Trophy,
+  ArrowLeft, CheckCircle2, Clock, MessageSquare, Printer, Sparkles, Trophy,
 } from 'lucide-react';
 import { studentAPI, BACKEND_URL } from '../services/api';
 import { PageHeader } from './AppShell';
@@ -9,6 +9,7 @@ import Certificate from './Certificate';
 import Modal, { ModalHeader } from './Modal';
 import { notify } from './Feedback';
 import PrintDocument from './PrintDocument';
+import StudentPayments from './StudentPayments';
 import { PrintableCertificate } from './PrintableResults';
 import { answersNote, formatDeadline } from '../utils/examDates';
 
@@ -22,10 +23,10 @@ export const TAB_TITLES = {
 const TAB_HINTS = {
   completed: 'كل امتحان سلّمته بدرجته، والشهادة لو جبت 85% أو أكتر.',
   errors: 'الأسئلة اللي غلطت فيها في كل امتحاناتك. راجعها قبل الامتحان الجاي.',
-  payments: 'حوّل للمعلم مباشرة، من غير عمولة.',
+  payments: 'حوّل للمعلم مباشرة وارفع الإيصال، وهتلاقي الرد هنا.',
 };
 
-export default function StudentDashboard({ onStartExam, onLogout, onOpenChatWithQuestion, activeTab: controlledTab, onTabChange }) {
+export default function StudentDashboard({ onStartExam, onLogout, onOpenChatWithQuestion, activeTab: controlledTab, onTabChange, fees, onFeesReload }) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   // التبويب يتحكم فيه شريط التنقل في الصفحة الأم، مع حالة داخلية احتياطية
@@ -34,7 +35,6 @@ export default function StudentDashboard({ onStartExam, onLogout, onOpenChatWith
   const setActiveTab = (t) => (onTabChange ? onTabChange(t) : setInnerTab(t));
   const [directCode, setDirectCode] = useState('');
   const [errorSubjectFilter, setErrorSubjectFilter] = useState('ALL');
-  const [copiedAccount, setCopiedAccount] = useState('');
   
   // Modals state
   const [aiModal, setAiModal] = useState({ open: false, loading: false, data: null });
@@ -101,13 +101,6 @@ export default function StudentDashboard({ onStartExam, onLogout, onOpenChatWith
     onStartExam(directCode.trim().toUpperCase(), data?.student?.name || '');
   };
 
-  const handleCopy = (text, key) => {
-    if (!text) return;
-    navigator.clipboard.writeText(text);
-    setCopiedAccount(key);
-    setTimeout(() => setCopiedAccount(''), 2000);
-  };
-
   if (loading) return <DashboardSkeleton />;
 
   if (!data) {
@@ -127,15 +120,6 @@ export default function StudentDashboard({ onStartExam, onLogout, onOpenChatWith
   const closeAi = () => setAiModal({ open: false, loading: false, data: null });
   const closeCertificate = () => setCertificateModal({ open: false, exam: null });
   const closeAppeal = () => setAppealModal({ open: false, item: null, note: '', submitting: false });
-  const paymentTeachers = data.teachersPaymentInfo && data.teachersPaymentInfo.length > 0
-    ? data.teachersPaymentInfo
-    : [{
-        teacherName: student.teacherName,
-        centerName: student.centerName,
-        subject: student.subject,
-        phone: student.group?.teacher?.phone,
-        ...(student.teacherPaymentInfo || {})
-      }];
 
   return (
     <div className="space-y-6 text-right">
@@ -299,55 +283,7 @@ export default function StudentDashboard({ onStartExam, onLogout, onOpenChatWith
       )}
 
       {/* ================= سداد المصاريف ================= */}
-      {activeTab === 'payments' && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
-          {paymentTeachers.map((tPay, idx) => (
-            <section key={idx} className="sheet p-4 sm:p-6">
-              <div className="flex items-start justify-between gap-4">
-                <div className="min-w-0">
-                  <h2 className="text-base font-bold text-ink">{tPay.teacherName || 'المعلم'}</h2>
-                  <p className="text-xs text-ink-500">{[tPay.subject, tPay.centerName].filter(Boolean).join('، ')}</p>
-                </div>
-                {tPay.pricePerStudent && (
-                  <p className="shrink-0 text-left">
-                    <span className="block text-xs text-ink-500">الاشتراك الشهري</span>
-                    <span className="text-base font-bold text-ink tabular">{tPay.pricePerStudent} ج.م</span>
-                  </p>
-                )}
-              </div>
-
-              <dl className="mt-4 divide-y divide-rule border-y border-rule">
-                <AccountRow
-                  icon={CreditCard}
-                  label="انستاباي"
-                  value={tPay.instapayHandle}
-                  copied={copiedAccount === `instapay-${idx}`}
-                  onCopy={() => handleCopy(tPay.instapayHandle, `instapay-${idx}`)}
-                />
-                <AccountRow
-                  icon={Smartphone}
-                  label="فودافون كاش"
-                  value={tPay.vodafoneCash}
-                  copied={copiedAccount === `vodafone-${idx}`}
-                  onCopy={() => handleCopy(tPay.vodafoneCash, `vodafone-${idx}`)}
-                />
-              </dl>
-
-              {tPay.paymentInstructions && (
-                <p className="mt-4 text-sm text-ink-700 whitespace-pre-line">
-                  <span className="block text-xs text-ink-500">تعليمات المعلم</span>
-                  {tPay.paymentInstructions}
-                </p>
-              )}
-              {!tPay.instapayHandle && !tPay.vodafoneCash && (
-                <p className="mt-4 text-sm text-ink-600">
-                  كلّم المعلم {tPay.phone ? <span dir="ltr">{tPay.phone}</span> : ''} علشان تعرف طريقة السداد.
-                </p>
-              )}
-            </section>
-          ))}
-        </div>
-      )}
+      {activeTab === 'payments' && <StudentPayments fees={fees} onReload={onFeesReload} />}
 
       {/* ================= شرح السؤال بالذكاء الاصطناعي ================= */}
       {aiModal.open && (
@@ -506,26 +442,6 @@ function EmptyState({ title, children }) {
   );
 }
 
-function AccountRow({ icon: Icon, label, value, copied, onCopy }) {
-  return (
-    <div className="flex items-center gap-3 py-3">
-      <Icon className="w-5 h-5 text-ink-500 shrink-0" />
-      <div className="min-w-0 flex-1">
-        <dt className="text-xs text-ink-500">{label}</dt>
-        <dd className={`text-sm break-all ${value ? 'font-semibold text-ink' : 'text-ink-500'}`}>
-          {value ? <bdi dir="ltr">{value}</bdi> : 'المعلم لسه مضافش الحساب'}
-        </dd>
-      </div>
-      {value && (
-        <button type="button" onClick={onCopy} className="btn-outline btn-sm">
-          {copied ? <Check className="w-4 h-4 text-grade" /> : <Copy className="w-4 h-4" />}
-          {copied ? 'اتنسخ' : 'انسخ'}
-        </button>
-      )}
-    </div>
-  );
-}
-
 const OPTION_LETTERS = ['أ', 'ب', 'ج', 'د', 'هـ', 'و'];
 
 function ErrorCard({ item, onExplain, onAppeal, onChat }) {
@@ -597,6 +513,9 @@ function ErrorCard({ item, onExplain, onAppeal, onChat }) {
         )}
       </div>
 
+      {item.needsReview && item.appealStatus !== 'PENDING' && (
+        <p className="mt-3 text-xs text-warn-700 flex items-center gap-1.5"><Clock className="w-4 h-4" />الإجابة دي لسه المدرس هيراجعها.</p>
+      )}
       {item.appealStatus === 'PENDING' && (
         <p className="mt-3 text-xs text-warn-700 flex items-center gap-1.5"><Clock className="w-4 h-4" />طلب المراجعة عند المعلم.</p>
       )}

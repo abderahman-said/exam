@@ -79,6 +79,8 @@ export const examsAPI = {
   omrScanSubmit: (id, data) => api.post(`/exams/${id}/omr-scan`, data),
   aiGradeEssay: (data) => api.post('/exams/ai-grade-essay', data),
   aiExtractQuestions: (data) => api.post('/exams/ai-extract-questions', data),
+  aiCheckKey: (data) => api.post('/exams/ai-check-key', data),
+  gradePending: (id) => api.post(`/exams/${id}/grade-pending`),
   // Student Portal
   studentJoin: (data) => api.post('/exams/student/join', data),
   uploadAnswerImage: (formData) => api.post('/exams/upload-answer-image', formData, { headers: { 'Content-Type': 'multipart/form-data' } }),
@@ -95,6 +97,7 @@ export const adminAPI = {
   activatePlan: (teacherId, data) => api.post(`/admin/teachers/${teacherId}/activate`, data),
   getPilotMetrics: (days) => api.get('/admin/pilot', { params: { days } }),
   getPayments: () => api.get('/admin/payments'),
+  getReceipt: (id) => api.get(`/admin/payments/${id}/receipt`),
   updatePaymentStatus: (id, status, adminNotes) => api.patch(`/admin/payments/${id}/status`, { status, adminNotes }),
   getSettings: () => api.get('/admin/settings'),
   updateSettings: (data) => api.put('/admin/settings', data),
@@ -105,13 +108,27 @@ export const adminAPI = {
 export const subscriptionAPI = {
   get: () => api.get('/subscription'),
   pay: (data) => api.post('/subscription/pay', data),
+  getReceipt: (id) => api.get(`/subscription/payments/${id}/receipt`),
   updatePricing: (data) => api.put('/subscription/pricing', data),
   updateCollection: (data) => api.put('/subscription/collection-settings', data),
+};
+
+// مصاريف الطلاب عند المعلم
+export const studentFeesAPI = {
+  get: (month) => api.get('/subscription/student-payments', { params: { month } }),
+  getPendingCount: () => api.get('/subscription/student-payments/pending-count'),
+  mark: (data) => api.post('/subscription/student-payments', data),
+  unmark: (id) => api.delete(`/subscription/student-payments/${id}`),
+  review: (id, status, note) => api.patch(`/subscription/student-payments/${id}`, { status, note }),
+  getReceipt: (id) => api.get(`/subscription/student-payments/${id}/receipt`),
 };
 
 export const studentAPI = {
   login: (data) => api.post('/auth/student/login', data),
   getDashboard: () => api.get('/student/dashboard'),
+  getPayments: () => api.get('/student/payments'),
+  pay: (data) => api.post('/student/payments', data),
+  getReceipt: (id) => api.get(`/student/payments/${id}/receipt`),
   aiExplain: (data) => api.post('/student/ai-explain', data),
   aiChat: (data) => api.post('/student/ai-chat', data),
   submitAppeal: (answerId, appealNote) => api.post(`/student/answers/${answerId}/appeal`, { appealNote }),

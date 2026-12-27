@@ -3,26 +3,25 @@ import { AlertTriangle } from 'lucide-react';
 import { subscriptionAPI } from '../services/api';
 import { PageHeader } from './AppShell';
 import PlanPicker from './PlanPicker';
-import { notify } from './Feedback';
-import { studentsLabel } from '../utils/arabicCount';
+import { answersLabel, studentsLabel } from '../utils/arabicCount';
+import { PAYMENT_METHODS } from '../utils/payments';
 
-const PAYMENT_METHODS = { WHATSAPP: 'واتساب', INSTAPAY: 'انستاباي', VODAFONE_CASH: 'فودافون كاش' };
+function Meter({ percent, label }) {
+  const value = Math.min(100, percent);
+  return (
+    <div className="w-full bg-ink-100 h-2 rounded-full overflow-hidden" role="progressbar" aria-valuenow={value} aria-valuemin={0} aria-valuemax={100} aria-label={label}>
+      <div
+        className={`h-full rounded-full ${value >= 90 ? 'bg-pen' : value >= 75 ? 'bg-warn-600' : 'bg-grade'}`}
+        style={{ width: `${value}%` }}
+      />
+    </div>
+  );
+}
 
 export default function TeacherSubscriptionView() {
   const [sub, setSub] = useState(null);
   const [loading, setLoading] = useState(true);
   const [selectedPlan, setSelectedPlan] = useState(null); // سعة الباقة المختارة
-
-  // تعديل اشتراك الطالب المحدد من قِبل المعلم (بحد أقصى 200 ج.م)
-  const [customPriceInput, setCustomPriceInput] = useState('50');
-  const [savingPrice, setSavingPrice] = useState(false);
-  const [priceError, setPriceError] = useState('');
-
-  // حسابات تحصيل المعلم من طلابه
-  const [teacherVodafone, setTeacherVodafone] = useState('');
-  const [teacherInstapay, setTeacherInstapay] = useState('');
-  const [teacherInstructions, setTeacherInstructions] = useState('');
-  const [savingCollection, setSavingCollection] = useState(false);
 
   useEffect(() => {
     loadSubscription();
@@ -34,75 +33,17 @@ export default function TeacherSubscriptionView() {
       const res = await subscriptionAPI.get();
       const s = res.data.subscription;
       setSub(s);
-      setCustomPriceInput(String(s.studentSubscriptionFee || 50));
 
       // نقترح باقته الحالية، ولو بقت ضيقة عليه أصغر باقة تكفي طلابه
       const full = s.activeStudentsCount >= s.studentLimit;
       const suggested = (!full && s.plans.find((p) => p.isCurrent))
         || s.plans.find((p) => !p.tooSmall && (!full || p.students > s.activeStudentsCount));
       setSelectedPlan(suggested?.students ?? null);
-
-      // تعبئة حسابات المعلم الخاصة بالتحصيل
-      if (s.teacherCollection) {
-        setTeacherVodafone(s.teacherCollection.vodafoneCash || '');
-        setTeacherInstapay(s.teacherCollection.instapayHandle || '');
-        setTeacherInstructions(s.teacherCollection.paymentInstructions || '');
-      }
     } catch (err) {
       console.error(err);
     } finally {
       setLoading(false);
     }
-  };
-
-  // حفظ بيانات استلام المعلم للمصروفات من طلابه
-  const handleSaveCollection = async (e) => {
-    if (e) e.preventDefault();
-    setSavingCollection(true);
-    try {
-      const res = await subscriptionAPI.updateCollection({
-        vodafoneCash: teacherVodafone.trim(),
-        instapayHandle: teacherInstapay.trim(),
-        paymentInstructions: teacherInstructions.trim()
-      });
-      notify(res.data?.message || 'بيانات التحصيل اتحفظت');
-    } catch (err) {
-      notify(err.response?.data?.error || 'مقدرناش نحفظ البيانات. جرّب تاني.', 'error');
-    } finally {
-      setSavingCollection(false);
-    }
-  };
-
-  // حفظ اشتراك الطالب الشهري المخصص (بحد أقصى 200 ج.م)
-  const handleSavePrice = async (e) => {
-    if (e) e.preventDefault();
-    setPriceError('');
-
-    const val = parseFloat(customPriceInput);
-    if (isNaN(val) || val < 10) {
-      setPriceError('أقل قيمة لاشتراك الطالب هي 10 جنيهات');
-      return;
-    }
-    if (val > 200) {
-      setPriceError('الحد الأقصى لاشتراك الطالب هو 200 جنيه مصري شهرياً');
-      return;
-    }
-
-    try {
-      setSavingPrice(true);
-      const res = await subscriptionAPI.updatePricing({ pricePerStudent: val });
-      notify(res.data?.message || 'سعر الاشتراك اتحفظ');
-      await loadSubscription();
-    } catch (err) {
-      setPriceError(err.response?.data?.error || 'فشل تحديث السعر');
-    } finally {
-      setSavingPrice(false);
-    }
-  };
-
-  const applyPresetPrice = (preset) => {
-    setCustomPriceInput(String(preset));
-    setPriceError('');
   };
 
   if (loading && !sub) {
@@ -125,7 +66,6 @@ export default function TeacherSubscriptionView() {
     );
   }
 
-  const currentPrice = sub.studentSubscriptionFee || 50.0;
   const expiryDate = sub.expiresAt ? new Date(sub.expiresAt).toLocaleDateString('ar-EG-u-nu-latn') : null;
   const currentPlan = sub.plans.find((p) => p.isCurrent);
 
@@ -138,7 +78,7 @@ export default function TeacherSubscriptionView() {
 
       <PageHeader
         title="الاشتراك"
-        description="سعر شهري ثابت حسب عدد طلابك. اللي بتحصّله من الطلاب كله ليك."
+        description="اشتراكك في كَنترول: سعر شهري ثابت حسب عدد طلابك."
         stats={[
           {
             label: 'باقتك',
@@ -168,19 +108,7 @@ export default function TeacherSubscriptionView() {
           </p>
         </div>
 
-        <div
-          className="w-full bg-ink-100 h-2 rounded-full overflow-hidden"
-          role="progressbar"
-          aria-valuenow={quotaUsedPercent}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-label="نسبة استخدام سعة الطلاب"
-        >
-          <div
-            className={`h-full rounded-full ${quotaUsedPercent >= 90 ? 'bg-pen' : quotaUsedPercent >= 75 ? 'bg-warn-600' : 'bg-grade'}`}
-            style={{ width: `${quotaUsedPercent}%` }}
-          />
-        </div>
+        <Meter percent={quotaUsedPercent} label="نسبة استخدام سعة الطلاب" />
 
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-sm">
           {expiryDate && (
@@ -207,82 +135,31 @@ export default function TeacherSubscriptionView() {
         )}
       </section>
 
+      {/* حد المقالي الشهري */}
+      {sub.essays && (
+        <section className="sheet sheet-pad space-y-3" aria-labelledby="essays-title">
+          <div className="flex items-baseline justify-between gap-3">
+            <h2 id="essays-title" className="text-base font-bold text-ink">تصحيح المقالي الشهر ده</h2>
+            {sub.essays.limit > 0 && (
+              <p className="text-sm text-ink-600 tabular">مستخدم {sub.essays.used} من {answersLabel(sub.essays.limit)}</p>
+            )}
+          </div>
+          {sub.essays.limit > 0 && (
+            <Meter percent={Math.round((sub.essays.used / sub.essays.limit) * 100)} label="نسبة استخدام حد المقالي" />
+          )}
+          <p className="text-sm text-ink-600">
+            {sub.essays.limit === 0
+              ? sub.isFree
+                ? 'التصحيح التلقائي للمقالي في الباقات المدفوعة. في المجانية بتصحّحه بنفسك من صفحة الامتحان.'
+                : 'التصحيح التلقائي للمقالي مقفول في باقتك، وبتصحّحه بنفسك من صفحة الامتحان.'
+              : sub.essays.left === 0
+                ? 'الحد خلص. إجابات المقالي الجديدة هتستنى تصحيحك في صفحة الامتحان، والحد بيتجدد أول كل شهر.'
+                : 'كل إجابة مقالي بتتصحّح تلقائي بتتحسب واحدة. الحد بيتجدد أول كل شهر، والاختياري و«أكمل» مش محسوبين.'}
+          </p>
+        </section>
+      )}
+
       <PlanPicker sub={sub} selected={selectedPlan} onSelect={setSelectedPlan} onPaid={loadSubscription} />
-
-      {/* تحصيل المعلم من طلابه */}
-      <section className="sheet divide-y divide-rule" aria-labelledby="collect-title">
-        <div className="sheet-pad">
-          <h2 id="collect-title" className="text-base font-bold text-ink">تحصيل المصاريف من طلابك</h2>
-          <p className="text-sm text-ink-600">البيانات دي بتظهر للطالب في صفحة المصاريف، والمبلغ كله ليك.</p>
-        </div>
-
-        <form onSubmit={handleSavePrice} className="sheet-pad space-y-3">
-          <label htmlFor="student-fee" className="field-label mb-0">اشتراك الطالب في الشهر (من 10 لـ 200 ج.م)</label>
-          <div className="flex flex-col sm:flex-row gap-2">
-            <div className="relative sm:w-56">
-              <input
-                id="student-fee"
-                type="number"
-                min="10"
-                max="200"
-                step="1"
-                value={customPriceInput}
-                onChange={(e) => {
-                  setCustomPriceInput(e.target.value);
-                  setPriceError('');
-                }}
-                aria-invalid={Boolean(priceError)}
-                className="field pl-14"
-              />
-              <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs text-ink-500 pointer-events-none">ج.م</span>
-            </div>
-            <button type="submit" disabled={savingPrice || customPriceInput === String(currentPrice)} className="btn-primary">
-              {savingPrice ? 'بنحفظ…' : 'احفظ السعر'}
-            </button>
-          </div>
-          {priceError && <p role="alert" className="text-sm text-pen">{priceError}</p>}
-          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="أسعار سريعة">
-            {[30, 45, 50, 75, 100, 150].map((preset) => (
-              <button
-                key={preset}
-                type="button"
-                onClick={() => applyPresetPrice(preset)}
-                aria-pressed={customPriceInput === String(preset)}
-                className={`${customPriceInput === String(preset) ? 'btn-ink' : 'btn-outline'} btn-sm`}
-              >
-                {preset} ج.م
-              </button>
-            ))}
-          </div>
-        </form>
-
-        <form onSubmit={handleSaveCollection} className="sheet-pad space-y-4">
-          <div className="grid sm:grid-cols-2 gap-4">
-            <div>
-              <label htmlFor="collect-vodafone" className="field-label">رقم فودافون كاش</label>
-              <input id="collect-vodafone" type="text" placeholder="010XXXXXXXX" value={teacherVodafone} onChange={(e) => setTeacherVodafone(e.target.value)} className="field" />
-            </div>
-            <div>
-              <label htmlFor="collect-instapay" className="field-label">حساب انستاباي</label>
-              <input id="collect-instapay" type="text" placeholder="teacher@instapay" value={teacherInstapay} onChange={(e) => setTeacherInstapay(e.target.value)} className="field" />
-            </div>
-          </div>
-          <div>
-            <label htmlFor="collect-note" className="field-label">تعليمات للطالب (اختياري)</label>
-            <textarea
-              id="collect-note"
-              rows="2"
-              placeholder="مثال: اكتب اسم الطالب في رسالة التحويل، وابعتلي صورة التحويل على واتساب"
-              value={teacherInstructions}
-              onChange={(e) => setTeacherInstructions(e.target.value)}
-              className="field resize-none"
-            />
-          </div>
-          <button type="submit" disabled={savingCollection} className="btn-primary w-full sm:w-auto">
-            {savingCollection ? 'بنحفظ…' : 'احفظ بيانات التحصيل'}
-          </button>
-        </form>
-      </section>
 
       {/* سجل الاشتراكات */}
       <section className="sheet" aria-labelledby="history-title">

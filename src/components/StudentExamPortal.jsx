@@ -1,13 +1,20 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { marksLabel, questionsLabel, timesLabel } from '../utils/arabicCount';
+import { answersLabel, marksLabel, questionsLabel, timesLabel } from '../utils/arabicCount';
 import { Camera, Clock, ShieldAlert } from 'lucide-react';
 import { examsAPI, BACKEND_URL } from '../services/api';
 import AuthLayout, { FormError } from './AuthLayout';
 import { confirmAction, notify } from './Feedback';
+import ExamPaper from './ExamPaper';
 import Modal from './Modal';
+import MathText from './MathText';
 import { answersNote } from '../utils/examDates';
+import { fileToJpeg } from '../utils/image';
 
 const LETTERS = ['أ', 'ب', 'ج', 'د'];
+
+// فتح الكاميرا بيخفي الصفحة زي الخروج منها بالظبط. مسموح بيه لو الصفحة اختفت بعد زرار التصوير على طول ورجع بسرعة
+const PHOTO_OPEN_MS = 60 * 1000;
+const PHOTO_AWAY_MS = 3 * 60 * 1000;
 
 export default function StudentExamPortal({ initialCode = '', onExit }) {
   // شاشات: 'join' | 'in_exam' | 'submitted'
@@ -42,6 +49,7 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
   const [mobileTab, setMobileTab] = useState('answers'); // 'paper' | 'answers' على الموبايل
   const [essayImages, setEssayImages] = useState({});
   const [uploadingImageQId, setUploadingImageQId] = useState(null);
+  const photoRef = useRef(null); // { openedAt, hiddenAt } الطالب داس يصوّر ورقة حله
 
   // بدء الدخول التلقائي إذا كان الطالب مسجلاً ولديه كود ممرر من لوحة التحكم
   useEffect(() => {
@@ -138,8 +146,18 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
     // 1. رصد مغادرة التاب الحقيقية فقط (التبديل لتاب آخر أو تصغير المتصفح)
     // لا يتأثر إطلاقاً بالنقر على الشاشة أو النقر داخل ملف الـ PDF
     const handleVisibilityChange = () => {
+      const photo = photoRef.current;
       if (document.hidden) {
+        if (photo && Date.now() - photo.openedAt < PHOTO_OPEN_MS) {
+          photo.hiddenAt = Date.now();
+          return;
+        }
         triggerCheatViolation('TAB_SWITCH', 'مغادرة تاب الامتحان أو التبديل لبرنامج آخر');
+      } else if (photo?.hiddenAt) {
+        photoRef.current = null;
+        if (Date.now() - photo.hiddenAt > PHOTO_AWAY_MS) {
+          triggerCheatViolation('TAB_SWITCH', 'خرج من الامتحان وقت طويل بحجة تصوير الحل');
+        }
       }
     };
 
@@ -199,11 +217,18 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
 
   // رفع صورة ورقة الحل باليد للمسائل المقالية
   const handleUploadEssayImage = async (qId, file) => {
+    photoRef.current = null;
     if (!file) return;
+    setUploadingImageQId(qId);
     try {
-      setUploadingImageQId(qId);
+      const image = await fileToJpeg(file).catch(() => null);
+      if (!image) {
+        notify('مقدرناش نفتح الصورة. صوّرها تاني.', 'error');
+        return;
+      }
       const fd = new FormData();
-      fd.append('image', file);
+      fd.append('attemptId', attemptId);
+      fd.append('image', image);
       const res = await examsAPI.uploadAnswerImage(fd);
       if (res.data?.imageUrl) {
         setEssayImages(prev => {
@@ -251,12 +276,19 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
         answerImageUrl: essayImages[q.id] || null
       }));
 
-      const res = await examsAPI.submitAttempt(attemptId, formattedAnswers);
-      setResult(res.data);
+      let submitted;
+      try {
+        submitted = (await examsAPI.submitAttempt(attemptId, formattedAnswers)).data;
+      } catch (err) {
+        // النت قطع بعد ما التسليم وصل: السيرفر بيرجّع النتيجة المتسجلة
+        submitted = err.response?.data?.result;
+        if (!submitted) throw err;
+      }
+      setResult(submitted);
       setStage('submitted');
 
       // احتفال للناجح بس، ومكتبته بتتحمّل وقتها
-      if (res.data.totalDegree > 0 && res.data.score / res.data.totalDegree >= 0.5) {
+      if (submitted.totalDegree > 0 && submitted.score / submitted.totalDegree >= 0.5) {
         import('canvas-confetti')
           .then(({ default: confetti }) => confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 }, disableForReducedMotion: true }))
           .catch(() => {});
@@ -363,17 +395,18 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
   /* ==================== 3. النتيجة ==================== */
   if (stage === 'submitted' && result) {
     const pct = result.totalDegree > 0 ? Math.round((result.score / result.totalDegree) * 100) : 0;
-    const level = pct >= 85 ? 'ممتاز' : pct >= 65 ? 'جيد جداً' : pct >= 50 ? 'ناجح' : 'محتاج مراجعة';
+    const pending = result.pendingReview || 0;
+    const level = pending > 0 ? 'درجة مبدئية' : pct >= 85 ? 'ممتاز' : pct >= 65 ? 'جيد جداً' : pct >= 50 ? 'ناجح' : 'محتاج مراجعة';
     return (
       <main className="max-w-md mx-auto px-4 py-10 sm:py-16 text-center animate-fade-in">
-        <h1 className="text-xl sm:text-2xl font-bold text-ink">امتحانك اتسلّم واتصحّح</h1>
+        <h1 className="text-xl sm:text-2xl font-bold text-ink">{pending > 0 ? 'امتحانك اتسلّم' : 'امتحانك اتسلّم واتصحّح'}</h1>
         <p className="mt-1.5 text-sm text-ink-600">الدرجة اتسجلت عند مدرسك وفي حسابك.</p>
         {result.answersVisibility?.visible === false && <p className="mt-1 text-sm text-ink-600">{answersNote(result.answersVisibility.at)}</p>}
 
         <div className="my-10 flex justify-center">
           <div
             role="img"
-            className={`w-44 h-44 rounded-full border-[3px] flex flex-col items-center justify-center -rotate-6 animate-bubble-fill ${pct >= 50 ? 'text-grade-700 border-grade' : 'text-pen border-pen'}`}
+            className={`w-44 h-44 rounded-full border-[3px] flex flex-col items-center justify-center -rotate-6 animate-bubble-fill ${pending > 0 ? 'text-ink border-ink' : pct >= 50 ? 'text-grade-700 border-grade' : 'text-pen border-pen'}`}
             aria-label={`درجتك ${result.score} من ${result.totalDegree}، ${level}`}
           >
             <span className="font-bold text-4xl leading-none tabular">{result.score}</span>
@@ -382,6 +415,9 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
           </div>
         </div>
 
+        {pending > 0 && (
+          <p className="note mb-3 text-right">{answersLabel(pending)} لسه مدرسك هيراجعها بنفسه، والدرجة ممكن تتغيّر بعدها.</p>
+        )}
         {autoSubmitReason && <p className="note note-warn mb-3 text-right">{autoSubmitReason}</p>}
         {result.tabSwitchCount > 0 && (
           <p className="note note-warn mb-6 text-right">
@@ -430,7 +466,8 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
   if (stage !== 'in_exam' || !examData) return null;
 
   /* ==================== 2. الامتحان ==================== */
-  const hasPaper = Boolean(examData.pdfUrl);
+  const paperPages = examData.paperPages || [];
+  const hasPaper = paperPages.length > 0 || Boolean(examData.pdfUrl);
 
   return (
     <div className="select-none min-h-screen flex flex-col" onContextMenu={(e) => e.preventDefault()}>
@@ -497,11 +534,13 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
           <div className={`lg:sticky lg:top-24 relative sheet overflow-hidden h-[calc(100dvh-11rem)] lg:h-[calc(100dvh-8rem)] ${mobileTab === 'answers' ? 'hidden lg:block' : ''}`}>
             {/* علامة مائية باسم ورقم الطالب علشان محدش يصوّر الورقة ويسرّبها */}
             <Watermark name={studentName || 'طالب كَنترول'} phone={parentPhone || 'حماية كَنترول'} count={9} className="opacity-20" />
-            <iframe
-              src={`${BACKEND_URL}${examData.pdfUrl}#toolbar=0&navpanes=0&scrollbar=0`}
-              className="w-full h-full border-0"
-              title="ورقة الأسئلة"
-            />
+            {paperPages.length > 0 ? <ExamPaper pages={paperPages} /> : (
+              <iframe
+                src={`${BACKEND_URL}${examData.pdfUrl}#toolbar=0&navpanes=0&scrollbar=0`}
+                className="w-full h-full border-0"
+                title="ورقة الأسئلة"
+              />
+            )}
           </div>
         )}
 
@@ -517,6 +556,7 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
                   image={essayImages[q.id]}
                   uploading={uploadingImageQId === q.id}
                   onAnswer={(v) => handleSelectAnswer(q.id, v)}
+                  onPickPhoto={() => { photoRef.current = { openedAt: Date.now() }; }}
                   onUpload={(f) => handleUploadEssayImage(q.id, f)}
                   onRemoveImage={() => handleRemoveEssayImage(q.id)}
                 />
@@ -524,7 +564,7 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
             </ol>
           </div>
           <button onClick={askToSubmit} disabled={loading} className="btn-primary btn-lg w-full mt-4">
-            {loading ? 'بنسلّم الامتحان…' : 'سلّم الامتحان'}
+            {loading ? 'بنسلّم وبنصحّح، ممكن ياخد دقيقة…' : 'سلّم الامتحان'}
           </button>
         </div>
       </main>
@@ -569,7 +609,7 @@ function Watermark({ name, phone, count, className }) {
   );
 }
 
-function Question({ q, value, image, uploading, onAnswer, onUpload, onRemoveImage }) {
+function Question({ q, value, image, uploading, onAnswer, onPickPhoto, onUpload, onRemoveImage }) {
   const { type, title, options, image: diagram } = parseQuestion(q);
   const fieldId = `answer-${q.id}`;
 
@@ -579,7 +619,7 @@ function Question({ q, value, image, uploading, onAnswer, onUpload, onRemoveImag
         <h2 className="text-sm font-bold text-ink tabular">سؤال {q.questionIndex}</h2>
         <span className="text-xs text-ink-500 tabular">{marksLabel(q.degree || 1)}</span>
       </div>
-      {title && <p className="mt-1.5 text-base font-medium text-ink whitespace-pre-line">{title}</p>}
+      {title && <p className="mt-1.5 text-base font-medium text-ink whitespace-pre-line"><MathText>{title}</MathText></p>}
       {diagram && (
         <img
           src={diagram.startsWith('http') || diagram.startsWith('data:') ? diagram : `${BACKEND_URL}${diagram}`}
@@ -603,7 +643,7 @@ function Question({ q, value, image, uploading, onAnswer, onUpload, onRemoveImag
                 className={`flex items-center gap-3 rounded-lg border p-2.5 text-right transition-colors ${picked ? 'border-ink bg-paper' : 'border-rule-strong hover:border-ink-400'}`}
               >
                 <span className={`bubble w-9 h-9 text-sm shrink-0 ${picked ? 'bubble-filled animate-bubble-fill' : ''}`}>{opt}</span>
-                <span className="text-sm text-ink">{options[opt]}</span>
+                <span className="text-sm text-ink"><MathText>{options[opt]}</MathText></span>
               </button>
             );
           })}
@@ -655,9 +695,11 @@ function Question({ q, value, image, uploading, onAnswer, onUpload, onRemoveImag
                 capture="environment"
                 disabled={uploading}
                 className="sr-only"
+                onClick={onPickPhoto}
                 onChange={(e) => {
                   const f = e.target.files?.[0];
-                  if (f) onUpload(f);
+                  e.target.value = '';
+                  onUpload(f);
                 }}
               />
             </label>

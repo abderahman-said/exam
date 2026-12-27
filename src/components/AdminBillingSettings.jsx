@@ -3,7 +3,7 @@ import { Plus, Save, Trash2 } from 'lucide-react';
 import { adminAPI } from '../services/api';
 
 const FIELDS = [
-  'paymentChannel', 'whatsappNumber', 'plans', 'freeStudents', 'freePapers', 'aiMonthlyLimit', 'pilotMode',
+  'paymentChannel', 'whatsappNumber', 'plans', 'freeStudents', 'freePapers', 'freeEssays', 'aiMonthlyLimit', 'pilotMode',
   'aiInputUsdPerM', 'aiOutputUsdPerM', 'usdToEgp', 'instapayAccount', 'vodafoneCashAccount',
 ];
 
@@ -62,7 +62,7 @@ export default function AdminBillingSettings({ settings, onSaved }) {
           <label htmlFor="set-channel" className="field-label">طريقة الاشتراك</label>
           <select id="set-channel" value={form.paymentChannel} onChange={(e) => set('paymentChannel', e.target.value)} className="field">
             <option value="WHATSAPP">واتساب (بتفعّل الباقة بنفسك)</option>
-            <option value="TRANSFER">إشعار تحويل من الموقع</option>
+            <option value="TRANSFER">تحويل وإيصال من الموقع</option>
           </select>
         </div>
         <div>
@@ -100,13 +100,18 @@ export default function AdminBillingSettings({ settings, onSaved }) {
         {form.plans.map((p, i) => {
           const perStudent = Number(p.students) > 0 && Number(p.price) > 0 ? Number(p.price) / Number(p.students) : null;
           return (
-            <div key={i} className="flex items-center gap-2 text-sm text-ink-600">
+            <div key={i} className="flex flex-wrap sm:flex-nowrap items-center gap-2 text-sm text-ink-600 max-sm:border-b max-sm:border-rule max-sm:pb-3">
               <span className="shrink-0">لحد</span>
-              <input type="number" min="1" required value={p.students} onChange={(e) => setPlan(i, 'students', e.target.value)} aria-label={`طلاب الباقة ${i + 1}`} className="field w-20 sm:w-24 px-2 text-center tabular" />
+              <input type="number" min="1" required value={p.students} onChange={(e) => setPlan(i, 'students', e.target.value)} aria-label={`طلاب الباقة ${i + 1}`} className="field w-16 sm:w-24 px-1 text-center tabular" />
               <span className="shrink-0">طالب بـ</span>
-              <input type="number" min="1" required value={p.price} onChange={(e) => setPlan(i, 'price', e.target.value)} aria-label={`سعر الباقة ${i + 1}`} className="field w-20 sm:w-28 px-2 text-center tabular" />
+              <input type="number" min="1" required value={p.price} onChange={(e) => setPlan(i, 'price', e.target.value)} aria-label={`سعر الباقة ${i + 1}`} className="field w-16 sm:w-28 px-1 text-center tabular" />
               <span className="shrink-0">ج.م</span>
-              {perStudent && <span className="hidden sm:inline text-xs text-ink-500 tabular">({perStudent.toFixed(1)} للطالب)</span>}
+              <span className="max-sm:order-last max-sm:w-full flex items-center gap-2">
+                <span className="shrink-0">و</span>
+                <input type="number" min="0" max="100000" required value={p.essays ?? ''} onChange={(e) => setPlan(i, 'essays', e.target.value)} aria-label={`إجابات المقالي في الباقة ${i + 1}`} className="field w-20 sm:w-24 px-2 text-center tabular" />
+                <span className="shrink-0">إجابة مقالي</span>
+                {perStudent && <span className="text-xs text-ink-500 tabular">({perStudent.toFixed(1)} ج.م للطالب)</span>}
+              </span>
               <button
                 type="button"
                 onClick={() => set('plans', form.plans.filter((_, idx) => idx !== i))}
@@ -121,26 +126,28 @@ export default function AdminBillingSettings({ settings, onSaved }) {
           );
         })}
         {form.plans.length < 8 && (
-          <button type="button" onClick={() => set('plans', [...form.plans, { students: '', price: '' }])} className="btn-outline btn-sm">
+          <button type="button" onClick={() => set('plans', [...form.plans, { students: '', price: '', essays: '' }])} className="btn-outline btn-sm">
             <Plus className="w-4 h-4" /> ضيف باقة
           </button>
         )}
+        <span className="field-hint">إجابة المقالي: كل إجابة طالب بيصحّحها الذكاء الاصطناعي في الشهر. الزيادة بيصحّحها المدرس بنفسه. صفر يقفلها.</span>
       </fieldset>
 
       <div>
         <h3 className="field-label">الباقة المجانية</h3>
-        <div className="grid sm:grid-cols-2 gap-4">
+        <div className="grid sm:grid-cols-3 gap-4">
           {numberField('freeStudents', 'عدد الطلاب', { min: 1, max: 1000, required: true })}
           {numberField('freePapers', 'ورق في الشهر', { min: 1, max: 10000, required: true })}
+          {numberField('freeEssays', 'إجابات مقالي في الشهر', { min: 0, max: 10000, required: true })}
         </div>
-        <span className="field-hint">من غير مدة. أدوات الـ AI (الشرح والمقالي واستخراج الأسئلة) للباقات المدفوعة بس.</span>
+        <span className="field-hint">من غير مدة. الشرح واستخراج الأسئلة بالـ AI للباقات المدفوعة بس.</span>
       </div>
 
       {/* الـ AI والتجربة */}
       <div className="grid sm:grid-cols-2 gap-4">
         <div>
           {numberField('aiMonthlyLimit', 'شرح وشات الـ AI لكل طالب في الشهر (المدفوع)', { min: 0, max: 1000, required: true })}
-          <span className="field-hint">صفر يقفل الشات والشرح. تصحيح الورق مش محسوب من الحد ده.</span>
+          <span className="field-hint">صفر يقفل الشات والشرح. تصحيح الورق والمقالي مش محسوبين من الحد ده.</span>
         </div>
         <label className="flex items-start gap-3 rounded-lg border border-rule p-3 cursor-pointer">
           <input type="checkbox" checked={form.pilotMode === true} onChange={(e) => set('pilotMode', e.target.checked)} className="mt-1 w-4 h-4 " />
