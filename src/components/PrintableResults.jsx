@@ -1,6 +1,7 @@
 import React from 'react';
 import Logo, { LogoMark } from './Logo';
 import { answersNote } from '../utils/examDates';
+import { gradingLabel } from '../utils/useAutoGrading';
 
 const formatDate = (date) => (date ? new Date(date).toLocaleDateString('ar-EG-u-nu-latn') : '-');
 
@@ -67,9 +68,15 @@ export function PrintableReport({ report }) {
           ))}
         </dl>
         <div className="w-44 shrink-0 border-2 border-slate-900 rounded-xl flex flex-col items-center justify-center text-center">
-          <p className="text-[36px] leading-[40px] font-black">{report.score}</p>
-          <p className="text-[16px] leading-[24px]">من {report.totalDegree}</p>
-          <p className="mt-1 text-[20px] leading-[28px] font-bold">{report.percentage}%</p>
+          {report.ungraded > 0 ? (
+            <p className="text-[18px] leading-[28px] font-bold">{gradingLabel(report)}</p>
+          ) : (
+            <>
+              <p className="text-[36px] leading-[40px] font-black">{report.score}</p>
+              <p className="text-[16px] leading-[24px]">من {report.totalDegree}</p>
+              <p className="mt-1 text-[20px] leading-[28px] font-bold">{report.percentage}%</p>
+            </>
+          )}
         </div>
       </div>
 
@@ -84,8 +91,8 @@ export function PrintableReport({ report }) {
           {report.answers.map((a) => (
             <li key={a.questionIndex} className="flex items-center justify-between border border-slate-300 rounded-lg px-2 py-1.5">
               <span className="font-bold">{a.questionIndex}</span>
-              <span>{a.isCorrect ? '✓ صح' : a.degreeEarned > 0 ? 'جزئي' : '✗ خطأ'}</span>
-              <span>{a.degreeEarned}</span>
+              <span>{a.ungraded ? 'لسه ماتصحّحش' : a.isCorrect ? '✓ صح' : a.degreeEarned > 0 ? 'جزئي' : '✗ خطأ'}</span>
+              {!a.ungraded && <span>{a.degreeEarned}</span>}
             </li>
           ))}
         </ol>

@@ -9,6 +9,7 @@ import PrintDocument from './PrintDocument';
 import { PrintableCertificate, PrintableReport } from './PrintableResults';
 import { answersNote } from '../utils/examDates';
 import { answerText } from '../utils/answerText';
+import { gradingLabel, useAutoGrading } from '../utils/useAutoGrading';
 
 /** نص الاختيار جنب حرفه. متخزنة {أ: ...} أو [..., ...] بالترتيب */
 const optionText = (options, letter) => {
@@ -26,6 +27,12 @@ export default function ParentReportView({ attemptId, onBack }) {
       loadReport();
     }
   }, [attemptId]);
+
+  // إجابة اتصحّحت وولي الأمر فاتح التقرير: بنجيبه تاني بدرجته الجديدة
+  useAutoGrading(attemptId, report?.autoGrading || 0, async (after) => {
+    if (after.ungraded >= report.ungraded) return;
+    try { setReport((await examsAPI.getParentReport(attemptId)).data.report); } catch { /* التقرير القديم لسه ظاهر */ }
+  });
 
   const loadReport = async () => {
     try {
@@ -69,6 +76,7 @@ export default function ParentReportView({ attemptId, onBack }) {
   }
 
   const { percentage, isHonored } = report;
+  const ungraded = report.ungraded || 0; // من غير درجة، فالمجموع لسه ناقص
   const passed = percentage >= 50;
   const wrongCount = report.wrongCount ?? report.answers.filter((a) => !a.isCorrect).length;
   const level = percentage >= 85 ? 'ممتاز' : percentage >= 70 ? 'جيد جداً' : passed ? 'ناجح' : 'محتاج متابعة';
@@ -113,17 +121,23 @@ export default function ParentReportView({ attemptId, onBack }) {
           </div>
           <div
             role="img"
-            aria-label={`الدرجة ${report.score} من ${report.totalDegree}، ${level}`}
-            className={`w-28 h-28 sm:w-36 sm:h-36 shrink-0 rounded-full border-[3px] -rotate-6 flex flex-col items-center justify-center ${passed ? 'text-grade-700 border-grade' : 'text-pen border-pen'}`}
+            aria-label={ungraded > 0 ? gradingLabel(report) : `الدرجة ${report.score} من ${report.totalDegree}، ${level}`}
+            className={`w-28 h-28 sm:w-36 sm:h-36 shrink-0 rounded-full border-[3px] -rotate-6 flex flex-col items-center justify-center ${ungraded > 0 ? 'text-ink border-ink' : passed ? 'text-grade-700 border-grade' : 'text-pen border-pen'}`}
           >
-            <span className="text-2xl sm:text-3xl font-bold leading-none tabular">{report.score}</span>
-            <span className="mt-1 text-xs sm:text-sm tabular">من {report.totalDegree}</span>
-            <span className="mt-1 text-xs font-semibold tabular">{percentage}%</span>
+            {ungraded > 0 ? (
+              <span className="px-2 text-center text-sm sm:text-base font-bold">{gradingLabel(report)}</span>
+            ) : (
+              <>
+                <span className="text-2xl sm:text-3xl font-bold leading-none tabular">{report.score}</span>
+                <span className="mt-1 text-xs sm:text-sm tabular">من {report.totalDegree}</span>
+                <span className="mt-1 text-xs font-semibold tabular">{percentage}%</span>
+              </>
+            )}
           </div>
         </div>
         <dl className="border-t border-rule grid grid-cols-3 text-center">
           {[
-            ['التقدير', level, passed ? 'text-ink' : 'text-pen'],
+            ['التقدير', ungraded > 0 ? '-' : level, passed || ungraded > 0 ? 'text-ink' : 'text-pen'],
             ['أسئلة غلط', wrongCount, wrongCount ? 'text-pen' : 'text-grade-700'],
             ['خروج من الصفحة', report.tabSwitchCount || 'مفيش', report.tabSwitchCount ? 'text-pen' : 'text-grade-700'],
           ].map(([label, value, tone], i) => (
@@ -135,7 +149,12 @@ export default function ParentReportView({ attemptId, onBack }) {
         </dl>
       </section>
 
-      {report.pendingReview > 0 && (
+      {ungraded > 0 && (
+        <p className="note mt-4">
+          {answersLabel(ungraded)} {report.autoGrading > 0 ? 'لسه بتتصحّح' : 'مستنية المدرس يصحّحها'}، والدرجة هتظهر هنا أول ما تخلص.
+        </p>
+      )}
+      {report.pendingReview > 0 && ungraded === 0 && (
         <p className="note mt-4">{answersLabel(report.pendingReview)} لسه المدرس هيراجعها، والدرجة ممكن تتغيّر بعدها.</p>
       )}
 
@@ -164,14 +183,14 @@ export default function ParentReportView({ attemptId, onBack }) {
             const isEssay = ans.questionType === 'ESSAY';
             return (
               <li key={ans.questionIndex} className="px-4 sm:px-6 py-4 flex gap-3">
-                <span className={`bubble w-8 h-8 text-xs shrink-0 tabular ${ans.isCorrect ? 'bubble-right' : 'bubble-wrong'}`} aria-label={ans.isCorrect ? 'صح' : 'غلط'}>
+                <span className={`bubble w-8 h-8 text-xs shrink-0 tabular ${ans.ungraded ? '' : ans.isCorrect ? 'bubble-right' : 'bubble-wrong'}`} aria-label={ans.ungraded ? 'لسه ماتصحّحتش' : ans.isCorrect ? 'صح' : 'غلط'}>
                   {ans.questionIndex}
                 </span>
                 <div className="min-w-0 flex-1 space-y-1 text-sm">
                   {ans.questionText && <p className="font-semibold text-ink whitespace-pre-line"><MathText>{ans.questionText}</MathText></p>}
                   <p className="text-ink-600 whitespace-pre-line">
                     إجابة الطالب:{' '}
-                    <span className={`font-semibold ${ans.isCorrect ? 'text-grade-700' : 'text-pen'}`}>
+                    <span className={`font-semibold ${ans.ungraded ? 'text-ink' : ans.isCorrect ? 'text-grade-700' : 'text-pen'}`}>
                       <MathText>{answerText(ans.studentAnswer, ans.hasAnswerPhoto, 'ساب السؤال')}</MathText>
                       {isMcq && optionText(ans.options, ans.studentAnswer)}
                     </span>
@@ -193,7 +212,7 @@ export default function ParentReportView({ attemptId, onBack }) {
                   )}
                 </div>
                 <span className={`shrink-0 text-sm font-semibold tabular ${ans.isCorrect ? 'text-grade-700' : 'text-ink-500'}`}>
-                  {ans.degreeEarned > 0 && ans.degreeEarned < ans.maxDegree
+                  {ans.ungraded ? 'لسه' : ans.degreeEarned > 0 && ans.degreeEarned < ans.maxDegree
                     ? `${ans.degreeEarned} من ${ans.maxDegree}`
                     : ans.degreeEarned ? marksLabel(ans.degreeEarned) : '0'}
                 </span>

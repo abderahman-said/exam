@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Sparkles } from 'lucide-react';
+import { CheckCheck, Sparkles } from 'lucide-react';
 import { BACKEND_URL } from '../services/api';
 import MathText from './MathText';
 import { answersLabel } from '../utils/arabicCount';
@@ -9,7 +9,8 @@ const TYPE_LABELS = { ESSAY: 'مقالي', FILL_BLANK: 'أكمل', MCQ: 'اخت�
 const imageSrc = (url) => (url.startsWith('http') || url.startsWith('data:') ? url : `${BACKEND_URL}${url}`);
 
 // إجابات التصحيح التلقائي مش متأكد منها، وطلبات المراجعة من الطلبة
-export default function ReviewQueue({ items, ungradedCount, essaysOverLimit, grading, savingId, onGradePending, onResolve }) {
+export default function ReviewQueue({ items, ungradedCount, essaysOverLimit, grading, savingId, approving, onGradePending, onApproveAll, onResolve }) {
+  const suggested = items.filter((item) => item.hasSuggestion);
   return (
     <>
       {ungradedCount > 0 && (
@@ -32,6 +33,17 @@ export default function ReviewQueue({ items, ungradedCount, essaysOverLimit, gra
           </p>
         </div>
       )}
+      {suggested.length > 1 && (
+        <div className="border-t border-rule px-4 sm:px-5 py-4 flex flex-col sm:flex-row sm:items-center gap-3">
+          <p className="text-sm text-ink-700 flex-1">
+            {answersLabel(suggested.length)} ليها درجة مقترحة. راجعها تحت، عدّل اللي مش عاجبك، واعتمد الباقي مرة واحدة.
+          </p>
+          <button type="button" onClick={() => onApproveAll(suggested)} disabled={approving || grading} className="btn-primary shrink-0">
+            {approving ? <span className="spinner" aria-hidden="true" /> : <CheckCheck className="w-4 h-4" />}
+            {approving ? 'بنعتمد…' : 'اعتمد كل الدرجات المقترحة'}
+          </button>
+        </div>
+      )}
       <ul className="divide-y divide-rule border-t border-rule">
         {items.map((item) => (
           <ReviewItem key={`${item.answerId}-${item.degreeEarned}`} item={item} saving={savingId === item.answerId} onResolve={onResolve} />
@@ -42,7 +54,8 @@ export default function ReviewQueue({ items, ungradedCount, essaysOverLimit, gra
 }
 
 function ReviewItem({ item, saving, onResolve }) {
-  const [degree, setDegree] = useState(String(item.degreeEarned));
+  // من غير درجة مقترحة الخانة بتبدأ فاضية، علشان الصفر مايتعتمدش بالغلط
+  const [degree, setDegree] = useState(item.hasSuggestion === false && item.appealStatus !== 'PENDING' ? '' : String(item.degreeEarned));
   const value = Number(degree);
   const valid = degree !== '' && value >= 0 && value <= item.maxDegree;
   const quick = [['صفر', 0], ['نصها', item.maxDegree / 2], ['كاملة', item.maxDegree]];

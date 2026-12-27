@@ -9,6 +9,7 @@ import ExamPaper from './ExamPaper';
 import Modal from './Modal';
 import MathText from './MathText';
 import { answersNote } from '../utils/examDates';
+import { gradingLabel, useAutoGrading } from '../utils/useAutoGrading';
 import { fileToJpeg } from '../utils/image';
 import { countBlanks } from '../utils/extraction';
 import { joinBlanks, splitBlanks } from '../utils/answerText';
@@ -48,6 +49,7 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
   const [cheatAlert, setCheatAlert] = useState(false);
   const [result, setResult] = useState(null);
   const [autoSubmitReason, setAutoSubmitReason] = useState('');
+  useAutoGrading(result?.attemptId, result?.autoGrading || 0, setResult);
   const timerRef = useRef(null);
   const tabSwitchCountRef = useRef(0);
   const submitAnswersRef = useRef(null);
@@ -419,26 +421,43 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
   if (stage === 'submitted' && result) {
     const pct = result.totalDegree > 0 ? Math.round((result.score / result.totalDegree) * 100) : 0;
     const pending = result.pendingReview || 0;
+    const ungraded = result.ungraded || 0; // من غير درجة، فالمجموع لسه ناقص
     const level = pending > 0 ? 'درجة مبدئية' : pct >= 85 ? 'ممتاز' : pct >= 65 ? 'جيد جداً' : pct >= 50 ? 'ناجح' : 'محتاج مراجعة';
     return (
       <main className="max-w-md mx-auto px-4 py-10 sm:py-16 text-center animate-fade-in">
         <h1 className="text-xl sm:text-2xl font-bold text-ink">{pending > 0 ? 'امتحانك اتسلّم' : 'امتحانك اتسلّم واتصحّح'}</h1>
-        <p className="mt-1.5 text-sm text-ink-600">الدرجة اتسجلت عند مدرسك وفي حسابك.</p>
+        <p className="mt-1.5 text-sm text-ink-600">{ungraded > 0 ? 'إجاباتك اتسجلت كلها عند مدرسك.' : 'الدرجة اتسجلت عند مدرسك وفي حسابك.'}</p>
         {result.answersVisibility?.visible === false && <p className="mt-1 text-sm text-ink-600">{answersNote(result.answersVisibility.at)}</p>}
 
         <div className="my-10 flex justify-center">
           <div
             role="img"
             className={`w-44 h-44 rounded-full border-[3px] flex flex-col items-center justify-center -rotate-6 animate-bubble-fill ${pending > 0 ? 'text-ink border-ink' : pct >= 50 ? 'text-grade-700 border-grade' : 'text-pen border-pen'}`}
-            aria-label={`درجتك ${result.score} من ${result.totalDegree}، ${level}`}
+            aria-label={ungraded > 0 ? gradingLabel(result) : `درجتك ${result.score} من ${result.totalDegree}، ${level}`}
           >
-            <span className="font-bold text-4xl leading-none tabular">{result.score}</span>
-            <span className="mt-1 text-base tabular">من {result.totalDegree}</span>
-            <span className="mt-2 text-sm font-semibold tabular">{level} {pct}%</span>
+            {ungraded > 0 ? (
+              <>
+                {result.autoGrading > 0 ? <span className="spinner" aria-hidden="true" /> : <Clock className="w-6 h-6" />}
+                <span className="mt-3 text-base font-bold">{gradingLabel(result)}</span>
+              </>
+            ) : (
+              <>
+                <span className="font-bold text-4xl leading-none tabular">{result.score}</span>
+                <span className="mt-1 text-base tabular">من {result.totalDegree}</span>
+                <span className="mt-2 text-sm font-semibold tabular">{level} {pct}%</span>
+              </>
+            )}
           </div>
         </div>
 
-        {pending > 0 && (
+        {ungraded > 0 && (
+          <p className="note mb-3 text-right" role="status">
+            {result.autoGrading > 0
+              ? `${answersLabel(ungraded)} لسه بتتصحّح. درجتك هتظهر هنا لوحدها، وتقدر تقفل الصفحة وتلاقيها بعدين في حسابك.`
+              : `${answersLabel(ungraded)} مستنية مدرسك يصحّحها، ودرجتك هتظهر في حسابك بعدها.`}
+          </p>
+        )}
+        {pending > 0 && ungraded === 0 && (
           <p className="note mb-3 text-right">{answersLabel(pending)} لسه مدرسك هيراجعها بنفسه، والدرجة ممكن تتغيّر بعدها.</p>
         )}
         {autoSubmitReason && <p className="note note-warn mb-3 text-right">{autoSubmitReason}</p>}

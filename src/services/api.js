@@ -85,7 +85,9 @@ export const examsAPI = {
     return api.post('/exams/ai-extract-questions', data, { timeout: 200 * 1000 });
   },
   aiCheckKey: (data) => api.post('/exams/ai-check-key', data),
-  gradePending: (id) => api.post(`/exams/${id}/grade-pending`),
+  gradePending: (id, auto = false) => api.post(`/exams/${id}/grade-pending`, { auto }),
+  approveSuggested: (id, answerIds) => api.post(`/exams/${id}/approve-suggested`, { answerIds }),
+  retryGrading: (attemptId) => api.post(`/exams/attempts/${attemptId}/grade-pending`),
   // Student Portal
   studentJoin: (data) => api.post('/exams/student/join', data),
   uploadAnswerImage: (formData) => api.post('/exams/upload-answer-image', formData, { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 60 * 1000 }),

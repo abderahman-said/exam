@@ -3,7 +3,7 @@ import { examsLabel, marksLabel, minutesLabel, questionsLabel } from '../utils/a
 import {
   ArrowLeft, CheckCircle2, Clock, MessageSquare, Printer, Sparkles, Trophy,
 } from 'lucide-react';
-import { studentAPI, BACKEND_URL } from '../services/api';
+import { examsAPI, studentAPI, BACKEND_URL } from '../services/api';
 import { PageHeader } from './AppShell';
 import Certificate from './Certificate';
 import Modal, { ModalHeader } from './Modal';
@@ -14,6 +14,7 @@ import StudentPayments from './StudentPayments';
 import { PrintableCertificate } from './PrintableResults';
 import { answersNote, formatDeadline } from '../utils/examDates';
 import { answerText } from '../utils/answerText';
+import { gradingLabel } from '../utils/useAutoGrading';
 
 export const TAB_TITLES = {
   available: 'امتحاناتك المفتوحة',
@@ -52,6 +53,7 @@ export default function StudentDashboard({ onStartExam, onLogout, onOpenChatWith
       setLoading(true);
       const res = await studentAPI.getDashboard();
       setData(res.data);
+      finishGrading(res.data.completedExams);
       // إذا لم تكن هناك امتحانات مفتوحة وفيه امتحانات مكتملة، نفتح تبويب النتائج تلقائياً
       if ((!res.data.availableExams || res.data.availableExams.length === 0) && res.data.completedExams && res.data.completedExams.length > 0) {
         setActiveTab('completed');
@@ -61,6 +63,20 @@ export default function StudentDashboard({ onStartExam, onLogout, onOpenChatWith
     } finally {
       setLoading(false);
     }
+  };
+
+  // امتحانات فيها إجابات لسه ماتصحّحتش: بنطلب تصحيحها في الخلفية ونحدّث النتايج
+  const finishGrading = async (exams = []) => {
+    const waiting = exams.filter((e) => e.autoGrading > 0).slice(0, 3);
+    let graded = false;
+    for (const exam of waiting) {
+      try {
+        const { data: after } = await examsAPI.retryGrading(exam.attemptId);
+        if (after.ungraded < exam.ungraded) graded = true;
+      } catch { /* هنجرّب المرة الجاية */ }
+    }
+    if (!graded) return;
+    try { setData((await studentAPI.getDashboard()).data); } catch { /* النتايج القديمة لسه ظاهرة */ }
   };
 
   const handleRequestAiExplain = async (errItem) => {
@@ -211,12 +227,18 @@ export default function StudentDashboard({ onStartExam, onLogout, onOpenChatWith
                   </p>
                   {att.answersHidden && <p className="mt-1 text-xs text-ink-600">{answersNote(att.answersAt)}</p>}
                 </div>
-                <p className="tabular text-sm text-ink-500">
-                  <span className="text-lg font-bold text-ink">{att.score}</span> من {att.totalDegree}
-                </p>
-                <span className={`w-14 justify-center tabular ${att.percentage >= 85 ? 'chip-grade' : att.percentage >= 50 ? 'chip-warn' : 'chip-pen'}`}>
-                  {att.percentage}%
-                </span>
+                {att.ungraded > 0 ? (
+                  <span className="chip-ink"><Clock className="w-3.5 h-3.5" />{gradingLabel(att)}</span>
+                ) : (
+                  <>
+                    <p className="tabular text-sm text-ink-500">
+                      <span className="text-lg font-bold text-ink">{att.score}</span> من {att.totalDegree}
+                    </p>
+                    <span className={`w-14 justify-center tabular ${att.percentage >= 85 ? 'chip-grade' : att.percentage >= 50 ? 'chip-warn' : 'chip-pen'}`}>
+                      {att.percentage}%
+                    </span>
+                  </>
+                )}
                 {att.isHonorRoll && (
                   <button onClick={() => setCertificateModal({ open: true, exam: att })} className="btn-outline btn-sm">
                     <Trophy className="w-4 h-4" />

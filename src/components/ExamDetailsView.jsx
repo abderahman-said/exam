@@ -62,6 +62,8 @@ export default function ExamDetailsView({ examId, onBack }) {
   const [savingGradeId, setSavingGradeId] = useState(null);
   const [distributingBonusId, setDistributingBonusId] = useState(null);
   const [gradingPending, setGradingPending] = useState(false);
+  const [approving, setApproving] = useState(false);
+  const autoGradedRef = useRef(null); // الامتحان اللي حاولنا نصحّح الباقي منه لوحدنا
 
   const videoRef = useRef(null);
   const streamRef = useRef(null);
@@ -147,25 +149,52 @@ export default function ExamDetailsView({ examId, onBack }) {
   };
 
   // السيرفر بيصحّح مجموعة في كل مرة، فبنكمّل لحد ما يخلصوا أو التصحيح يقف
-  const handleGradePending = async () => {
+  const handleGradePending = async ({ auto = false } = {}) => {
     setGradingPending(true);
     let graded = 0;
     try {
       let last;
       do {
-        last = (await examsAPI.gradePending(exam.id)).data;
+        last = (await examsAPI.gradePending(examId, auto)).data;
         graded += last.graded;
       } while (last.more);
-      notify(last.remaining > 0
+      // المحاولة اللي من غير ضغطة المدرس مابتزعجوش لو ماكملتش، والزرار لسه موجود
+      if (!auto || (graded > 0 && last.remaining === 0)) notify(last.remaining > 0
         ? `التصحيح وقف. اتصحّح ${graded}، وفاضل ${last.remaining}. جرّب تاني بعد شوية.`
         : last.overLimit > 0
           ? `اتصحّح ${graded}. ${answersLabel(last.overLimit)} مقالي زيادة عن حد باقتك، صحّحها بنفسك.`
           : 'كل الإجابات اتصحّحت', last.remaining > 0 ? 'error' : undefined);
     } catch (err) {
-      notify(err.response?.data?.error || 'فشل تصحيح الإجابات. جرّب تاني.', 'error');
+      if (!auto) notify(err.response?.data?.error || 'فشل تصحيح الإجابات. جرّب تاني.', 'error');
     } finally {
       setGradingPending(false);
       await loadExamDetails();
+    }
+  };
+
+  // إجابات التصحيح وقف قبل ما يخلّصها: بنكمّلها أول ما المدرس يفتح الامتحان
+  useEffect(() => {
+    if (!data?.ungradedCount || String(data.exam?.id) !== String(examId) || autoGradedRef.current === examId) return;
+    autoGradedRef.current = examId;
+    handleGradePending({ auto: true });
+  }, [data, examId]);
+
+  const handleApproveAll = async (items) => {
+    const ok = await confirmAction({
+      title: `تعتمد ${answersLabel(items.length)} بدرجاتها المقترحة؟`,
+      body: 'هتخرج من القائمة، وتقدر تعدّل أي درجة بعدها من «الإجابات».',
+      confirmLabel: 'اعتمدها',
+    });
+    if (!ok) return;
+    setApproving(true);
+    try {
+      const res = await examsAPI.approveSuggested(examId, items.map((item) => item.answerId));
+      notify(`اتعتمدت ${answersLabel(res.data.approved)}`);
+      await loadExamDetails();
+    } catch (err) {
+      notify(err.response?.data?.error || 'الدرجات مااتعتمدتش. جرّب تاني.', 'error');
+    } finally {
+      setApproving(false);
     }
   };
 
@@ -529,7 +558,9 @@ export default function ExamDetailsView({ examId, onBack }) {
             essaysOverLimit={data.essaysOverLimit}
             grading={gradingPending}
             savingId={savingGradeId}
-            onGradePending={handleGradePending}
+            approving={approving}
+            onGradePending={() => handleGradePending()}
+            onApproveAll={handleApproveAll}
             onResolve={handleResolveReview}
           />
         </section>
