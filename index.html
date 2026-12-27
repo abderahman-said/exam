@@ -17,9 +17,15 @@
     <meta property="og:image" content="https://exam-coral-beta-27.vercel.app/og.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <!-- الخط متستضاف على نفس الموقع، والوزنين دول بيظهروا في أول شاشة -->
-    <link rel="preload" href="/fonts/plex-arabic-400.woff2" as="font" type="font/woff2" crossorigin>
-    <link rel="preload" href="/fonts/plex-arabic-700.woff2" as="font" type="font/woff2" crossorigin>
+    <!-- الخط متستضاف على نفس الموقع. الصفحة الرئيسية ليها خط، وباقي المنصة ليها خط، فبنجهّز اللي هيظهر بس -->
+    <script>
+      ['400', '700'].forEach(function (w) {
+        var l = document.createElement('link');
+        l.rel = 'preload'; l.as = 'font'; l.type = 'font/woff2'; l.crossOrigin = '';
+        l.href = '/fonts/' + (location.pathname === '/' ? 'readex-arabic-' : 'plex-arabic-') + w + '.woff2';
+        document.head.appendChild(l);
+      });
+    </script>
   </head>
   <body class="antialiased selection:bg-grade selection:text-white">
     <div id="root"></div>

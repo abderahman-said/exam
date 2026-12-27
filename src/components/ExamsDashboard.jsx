@@ -93,7 +93,7 @@ export default function ExamsDashboard({
         actions={
           <>
             {onOpenAiGrader && (
-              <button onClick={onOpenAiGrader} className="btn-outline hidden sm:inline-flex">
+              <button onClick={onOpenAiGrader} className="btn-outline">
                 <Sparkles className="w-4 h-4" />
                 صحّح مقالي
               </button>

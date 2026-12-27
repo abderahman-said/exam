@@ -1,5 +1,5 @@
 import React, { Suspense, lazy, useState, useEffect, useRef } from 'react';
-import { marksLabel, minutesLabel, questionsLabel, timesLabel } from '../utils/arabicCount';
+import { answersLabel, marksLabel, minutesLabel, questionsLabel, timesLabel } from '../utils/arabicCount';
 import {
   AlertTriangle, ArrowRight, Camera, Check, Copy, CopyPlus, Download, Image as ImageIcon,
   MessageSquare, Printer, Share2, Shuffle, Sparkles,
@@ -9,7 +9,9 @@ import { createParentResultWhatsAppLink, createExamShareWhatsAppLink } from '../
 import DuplicateExamModal from './DuplicateExamModal';
 import AnswerSheet from './AnswerSheet';
 import ExamSchedule from './ExamSchedule';
-import { fileToSheetImage } from '../utils/image';
+import MathText from './MathText';
+import ReviewQueue from './ReviewQueue';
+import { fileToSheetImage, fitInRequest } from '../utils/image';
 import { PageHeader } from './AppShell';
 import Modal, { ModalHeader } from './Modal';
 import { confirmAction, notify } from './Feedback';
@@ -53,32 +55,15 @@ export default function ExamDetailsView({ examId, onBack }) {
   const [gradingDegreeMap, setGradingDegreeMap] = useState({});
   const [savingGradeId, setSavingGradeId] = useState(null);
   const [distributingBonusId, setDistributingBonusId] = useState(null);
+  const [gradingPending, setGradingPending] = useState(false);
 
   const videoRef = useRef(null);
   const streamRef = useRef(null);
 
-  const handleAiReviewQuestion = async (q, ans, studentName) => {
-    let qDetails = null;
-    try {
-      if (q.text && q.text.startsWith('{')) {
-        qDetails = JSON.parse(q.text);
-      }
-    } catch(e) {}
-
-    const qText = qDetails?.question || q.text || `السؤال ${q.questionIndex}`;
-    const modelAns = qDetails?.steps || q.explanation || q.correctAnswer || '';
-    const studentAns = ans?.answerGiven || '';
-
+  const handleAiReviewQuestion = async (q, ans) => {
     setAiReviewLoading(prev => ({ ...prev, [q.id]: true }));
     try {
-      const res = await examsAPI.aiGradeEssay({
-        questionText: qText,
-        modelAnswer: modelAns,
-        studentAnswer: studentAns,
-        maxDegree: q.degree,
-        subject: exam.groups?.[0]?.group?.subject || 'عام',
-        studentName: studentName || 'طالب'
-      });
+      const res = await examsAPI.aiGradeEssay({ answerId: ans.id });
       if (res.data.success && res.data.grading) {
         setAiReviewResults(prev => ({ ...prev, [q.id]: res.data.grading }));
         if (ans?.id && res.data.grading.score !== undefined) {
@@ -86,8 +71,7 @@ export default function ExamDetailsView({ examId, onBack }) {
         }
       }
     } catch (err) {
-      console.error(err);
-      notify('مقدرناش نراجع الإجابة دلوقتي. جرّب تاني.', 'error');
+      notify(err.response?.data?.error || 'مقدرناش نراجع الإجابة دلوقتي. جرّب تاني.', 'error');
     } finally {
       setAiReviewLoading(prev => ({ ...prev, [q.id]: false }));
     }
@@ -135,21 +119,47 @@ export default function ExamDetailsView({ examId, onBack }) {
     }
   };
 
-  const handleResolveTriage = async (item, newDegree, status = 'APPROVED') => {
+  const handleResolveReview = async (item, degree) => {
     try {
       setSavingGradeId(item.answerId);
+      const raised = degree !== item.degreeEarned;
       await examsAPI.updateAnswerGrade(item.attemptId, item.answerId, {
-        degreeEarned: Number(newDegree),
-        isCorrect: Number(newDegree) >= (item.maxDegree * 0.5),
-        appealStatus: status,
-        teacherFeedback: status === 'APPROVED' ? 'تم اعتماد الدرجة المستحقة من قِبل المعلم ✓' : 'تم تأكيد التقييم الأصلي.'
+        degreeEarned: degree,
+        isCorrect: degree >= item.maxDegree * 0.5,
+        ...(item.appealStatus === 'PENDING' && {
+          appealStatus: raised ? 'APPROVED' : 'REJECTED',
+          teacherFeedback: raised ? 'المدرس راجع الإجابة وعدّل الدرجة.' : 'المدرس راجع الإجابة وأكّد الدرجة.'
+        })
       });
-      notify('قرارك اتسجل');
+      notify('الدرجة اتحفظت ومجموع الطالب اتحدّث');
       await loadExamDetails();
     } catch (err) {
-      notify(err.response?.data?.error || 'فشل اعتماد القرار', 'error');
+      notify(err.response?.data?.error || 'فشل حفظ الدرجة', 'error');
     } finally {
       setSavingGradeId(null);
+    }
+  };
+
+  // السيرفر بيصحّح مجموعة في كل مرة، فبنكمّل لحد ما يخلصوا أو التصحيح يقف
+  const handleGradePending = async () => {
+    setGradingPending(true);
+    let graded = 0;
+    try {
+      let last;
+      do {
+        last = (await examsAPI.gradePending(exam.id)).data;
+        graded += last.graded;
+      } while (last.more);
+      notify(last.remaining > 0
+        ? `التصحيح وقف. اتصحّح ${graded}، وفاضل ${last.remaining}. جرّب تاني بعد شوية.`
+        : last.overLimit > 0
+          ? `اتصحّح ${graded}. ${answersLabel(last.overLimit)} مقالي زيادة عن حد باقتك، صحّحها بنفسك.`
+          : 'كل الإجابات اتصحّحت', last.remaining > 0 ? 'error' : undefined);
+    } catch (err) {
+      notify(err.response?.data?.error || 'فشل تصحيح الإجابات. جرّب تاني.', 'error');
+    } finally {
+      setGradingPending(false);
+      await loadExamDetails();
     }
   };
 
@@ -318,7 +328,7 @@ export default function ExamDetailsView({ examId, onBack }) {
         studentName: scannedName.trim(),
         parentPhone: scannedParentPhone.trim(),
         modelCode: scanModel,
-        images: pages
+        images: await fitInRequest(pages)
       });
 
       if (res.data.needsConfirmation) {
@@ -496,60 +506,32 @@ export default function ExamDetailsView({ examId, onBack }) {
         </section>
       )}
 
+      {/* ===== الإجابة النموذجية نفسها فيها مشكلة ===== */}
+      {data.keyWarnings?.length > 0 && (
+        <section className="note note-warn space-y-1.5" aria-label="راجع الإجابات النموذجية">
+          <p className="font-semibold">راجع إجابتك النموذجية، ممكن يكون فيها غلط</p>
+          {data.keyWarnings.map((w) => <p key={w.questionIndex}>سؤال {w.questionIndex}: {w.problem}</p>)}
+          <p>الطلبة اتصحّحوا على إجابتك زي ما هي. لو الغلط صح، عدّل درجاتهم من «الإجابات».</p>
+        </section>
+      )}
+
       {/* ===== طلبات المراجعة ===== */}
       {triageQueue.length > 0 && (
         <section className="sheet">
           <SectionHead
             title="إجابات مستنية قرارك"
             count={triageQueue.length}
-            description="طلبة طلبوا مراجعة، أو إجابات التصحيح التلقائي مش متأكد منها."
+            description="إجابات التصحيح التلقائي مش متأكد منها، وطلبة طلبوا مراجعة. درجتها الحالية مؤقتة."
           />
-          <ul className="divide-y divide-rule border-t border-rule">
-            {triageQueue.map((item) => {
-              const half = Math.max(1, Math.round(item.maxDegree / 2));
-              const saving = savingGradeId === item.answerId;
-              return (
-                <li key={item.answerId} className="p-4 sm:p-5 space-y-3">
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                    <h3 className="text-sm font-semibold text-ink">{item.studentName}</h3>
-                    <span className="text-xs text-ink-500">
-                      سؤال {item.questionIndex} {item.questionType === 'ESSAY' ? '(مقالي)' : '(أكمل)'}
-                    </span>
-                    {item.appealStatus === 'PENDING' && <span className="chip-warn">الطالب طلب مراجعة</span>}
-                    {item.reviewReason && <span className="chip-ink whitespace-normal h-auto py-0.5">{item.reviewReason}</span>}
-                    <span className="mr-auto text-sm text-ink-600 tabular">الدرجة الحالية {item.degreeEarned} من {item.maxDegree}</span>
-                  </div>
-
-                  <dl className="grid md:grid-cols-2 gap-3 text-sm">
-                    <div>
-                      <dt className="text-xs text-ink-500">إجابة الطالب</dt>
-                      <dd className="text-ink break-words">{item.studentAnswer || 'فارغ'}</dd>
-                    </div>
-                    <div>
-                      <dt className="text-xs text-ink-500">الإجابة النموذجية</dt>
-                      <dd className="text-grade-700 break-words">{item.correctAnswer || item.explanation || 'غير محددة'}</dd>
-                    </div>
-                  </dl>
-
-                  {item.appealNote && <p className="note note-warn">كلام الطالب: «{item.appealNote}»</p>}
-
-                  <div className="flex flex-wrap gap-2">
-                    <button onClick={() => handleResolveTriage(item, item.maxDegree, 'APPROVED')} disabled={saving} className="btn-primary btn-sm">
-                      الدرجة كاملة ({item.maxDegree})
-                    </button>
-                    {item.maxDegree > 1 && (
-                      <button onClick={() => handleResolveTriage(item, half, 'APPROVED')} disabled={saving} className="btn-outline btn-sm">
-                        نص الدرجة ({half})
-                      </button>
-                    )}
-                    <button onClick={() => handleResolveTriage(item, item.degreeEarned, 'REJECTED')} disabled={saving} className="btn-ghost btn-sm">
-                      سيب الدرجة زي ما هي
-                    </button>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
+          <ReviewQueue
+            items={triageQueue}
+            ungradedCount={data.ungradedCount || 0}
+            essaysOverLimit={data.essaysOverLimit}
+            grading={gradingPending}
+            savingId={savingGradeId}
+            onGradePending={handleGradePending}
+            onResolve={handleResolveReview}
+          />
         </section>
       )}
 
@@ -607,6 +589,7 @@ export default function ExamDetailsView({ examId, onBack }) {
                       <p className="text-sm font-semibold text-ink">{att.studentName}</p>
                       {att.parentPhone && <p className="text-xs text-ink-500 tabular">{att.parentPhone}</p>}
                       <TabSwitch count={att.tabSwitchCount} />
+                      <PendingReview answers={att.answers} />
                     </div>
                     <p className="text-left tabular shrink-0">
                       <span className="text-lg font-bold text-ink">{att.score}</span>
@@ -645,6 +628,7 @@ export default function ExamDetailsView({ examId, onBack }) {
                       <td>
                         <span className="font-semibold text-ink">{att.studentName}</span>
                         {att.parentPhone && <span className="block text-xs text-ink-500 tabular">{att.parentPhone}</span>}
+                        <PendingReview answers={att.answers} />
                       </td>
                       <td className="whitespace-nowrap tabular">
                         <span className="font-bold text-ink">{att.score}</span>
@@ -962,7 +946,7 @@ export default function ExamDetailsView({ examId, onBack }) {
                   <span className={`bubble w-8 h-8 text-sm shrink-0 ${isCorrect ? 'bubble-right' : 'bubble-wrong'}`}>{q.questionIndex}</span>
                   <div className="min-w-0 flex-1 space-y-2 text-sm">
                     <div className="flex items-start justify-between gap-3">
-                      <h3 className="font-semibold text-ink">{qDetails?.question || q.text || `السؤال ${q.questionIndex}`}</h3>
+                      <h3 className="font-semibold text-ink"><MathText>{qDetails?.question || q.text || `السؤال ${q.questionIndex}`}</MathText></h3>
                       <span className={`shrink-0 text-xs font-semibold tabular ${isCorrect ? 'text-grade' : 'text-pen'}`}>
                         {ans ? `${ans.degreeEarned ?? 0} من ${q.degree}` : 'لم يجب'}
                       </span>
@@ -979,7 +963,7 @@ export default function ExamDetailsView({ examId, onBack }) {
 
                     <p>
                       <span className="text-ink-500">إجابة الطالب: </span>
-                      <span className="font-medium text-ink">{ans?.answerGiven || 'فارغ'}</span>
+                      <span className="font-medium text-ink"><MathText>{ans?.answerGiven || 'فارغ'}</MathText></span>
                     </p>
 
                     {ans?.answerImageUrl && (
@@ -992,10 +976,13 @@ export default function ExamDetailsView({ examId, onBack }) {
                       <p><span className="text-ink-500">الإجابة الصحيحة: </span><span className="font-medium text-grade-700">{q.correctAnswer}</span></p>
                     )}
                     {isEssay && modelSteps && (
-                      <p><span className="text-ink-500">خطوات الحل: </span><span className="text-ink-700">{modelSteps}</span></p>
+                      <p><span className="text-ink-500">خطوات الحل: </span><span className="text-ink-700 whitespace-pre-line"><MathText>{modelSteps}</MathText></span></p>
                     )}
                     {ans?.aiFeedback && !review && (
-                      <p><span className="text-ink-500">ملاحظة التصحيح التلقائي: </span><span className="text-ink-700">{ans.aiFeedback}</span></p>
+                      <div>
+                        <p className="text-ink-500">التصحيح التلقائي:</p>
+                        <p className="text-ink-700 whitespace-pre-line"><MathText>{ans.aiFeedback}</MathText></p>
+                      </div>
                     )}
 
                     {(isEssay || isFill) && (ans?.answerGiven || ans?.answerImageUrl) && (
@@ -1003,7 +990,7 @@ export default function ExamDetailsView({ examId, onBack }) {
                         <button
                           type="button"
                           disabled={aiReviewLoading[q.id]}
-                          onClick={() => handleAiReviewQuestion(q, ans, selectedAttemptForDetails.studentName)}
+                          onClick={() => handleAiReviewQuestion(q, ans)}
                           className="btn-outline btn-sm"
                         >
                           <Sparkles className="w-4 h-4" />
@@ -1015,14 +1002,13 @@ export default function ExamDetailsView({ examId, onBack }) {
                             الدرجة المقترحة {review.score} من {review.maxDegree} ({review.percentage}%)
                           </p>
                           <p>{review.verdict}</p>
-                          {review.strengths?.length > 0 && <p><span className="font-semibold text-grade-700">صح: </span>{review.strengths.join('، ')}</p>}
-                          {review.missedPoints?.length > 0 && <p><span className="font-semibold text-pen">ناقص: </span>{review.missedPoints.join('، ')}</p>}
-                          {review.constructiveFeedback && <p><span className="font-semibold text-ink">نصيحة للطالب: </span>{review.constructiveFeedback}</p>}
+                          {review.needsReview && <p className="font-semibold text-warn-700">{review.reviewReason}. راجعها بنفسك قبل ما تعتمد.</p>}
+                          {review.note && <p className="whitespace-pre-line"><MathText>{review.note}</MathText></p>}
                         </div>
                       )
                     )}
 
-                    {isEssay && ans && (
+                    {(isEssay || isFill) && ans && (
                       <div className="flex flex-wrap items-center gap-2 pt-1">
                         <label htmlFor={`grade-${ans.id}`} className="text-ink-600">درجتك للسؤال</label>
                         <input
@@ -1030,7 +1016,7 @@ export default function ExamDetailsView({ examId, onBack }) {
                           type="number"
                           min="0"
                           max={q.degree}
-                          step="0.5"
+                          step="0.25"
                           value={shownDegree}
                           onChange={(e) => setGradingDegreeMap(prev => ({ ...prev, [ans.id]: parseFloat(e.target.value) || 0 }))}
                           className="field h-9 w-20 px-2 text-center"
@@ -1098,6 +1084,11 @@ function SectionHead({ title, description, count }) {
       {description && <p className="text-sm text-ink-600">{description}</p>}
     </div>
   );
+}
+
+function PendingReview({ answers = [] }) {
+  const count = answers.filter((a) => a.needsReview).length;
+  return count > 0 ? <span className="block text-xs text-warn-700">{answersLabel(count)} مستنية قرارك</span> : null;
 }
 
 function Percent({ value }) {

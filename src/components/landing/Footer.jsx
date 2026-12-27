@@ -1,0 +1,20 @@
+import React from 'react';
+import { Link } from 'react-router-dom';
+import { Lock } from 'lucide-react';
+
+export default function Footer() {
+  return (
+    <footer className="lp-footer">
+      <h2>خلّص ورق الأسبوع ده</h2>
+      <Link to="/teacher/login?register" className="lp-btn lp-btn-white">ابدأ مجاناً</Link>
+      <div className="lp-footer-end">
+        <span>© {new Date().getFullYear()} كنترول، منصة امتحانات السناتر المصرية</span>
+        <nav aria-label="دخول الحسابات">
+          <Link to="/teacher/login">لوحة المعلم</Link>
+          <Link to="/student/login">حساب الطالب</Link>
+          <Link to="/owner-portal" aria-label="لوحة الإدارة" title="لوحة الإدارة"><Lock className="w-4 h-4" aria-hidden="true" /></Link>
+        </nav>
+      </div>
+    </footer>
+  );
+}

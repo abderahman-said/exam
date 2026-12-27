@@ -1,27 +1,29 @@
 import React, { Suspense, lazy, useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { BookOpen, Users, CreditCard, Plus, Sparkles } from 'lucide-react';
+import { BookOpen, Users, CreditCard, Plus, Sparkles, Wallet } from 'lucide-react';
 import AppShell from '../components/AppShell';
 import ExamsDashboard from '../components/ExamsDashboard';
 import ExamDetailsView from '../components/ExamDetailsView';
 import GroupsManager from '../components/GroupsManager';
 import TeacherSubscriptionView from '../components/TeacherSubscriptionView';
+import StudentFees from '../components/StudentFees';
 import RenewalNotice from '../components/RenewalNotice';
 import { confirmAction } from '../components/Feedback';
-import { examsAPI, groupsAPI } from '../services/api';
+import { examsAPI, groupsAPI, studentFeesAPI } from '../services/api';
 
 // النوافذ والشاشات التقيلة بتتحمّل لما المعلم يفتحها
 const AIEssayGraderModal = lazy(() => import('../components/AIEssayGraderModal'));
 
 export default function TeacherDashboardPage() {
   const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState('exams'); // 'exams' | 'groups' | 'subscription'
+  const [activeTab, setActiveTab] = useState('exams'); // 'exams' | 'groups' | 'fees' | 'subscription'
   const [teacher, setTeacher] = useState(null);
   const [exams, setExams] = useState([]);
   const [groups, setGroups] = useState([]);
   const [selectedExamId, setSelectedExamId] = useState(null);
   const [isAiGraderOpen, setIsAiGraderOpen] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [pendingFees, setPendingFees] = useState(0); // إيصالات طلاب مستنية المراجعة
 
   useEffect(() => {
     const token = localStorage.getItem('teacher_token');
@@ -37,6 +39,8 @@ export default function TeacherDashboardPage() {
     }
 
     loadData();
+    // رقم إضافي في القايمة: لو ماتحمّلش، اللوحة تفضل شغالة من غيره
+    studentFeesAPI.getPendingCount().then((res) => setPendingFees(res.data.pending)).catch(() => {});
   }, []);
 
   const loadData = async () => {
@@ -78,6 +82,7 @@ export default function TeacherDashboardPage() {
   const nav = [
     { id: 'exams', label: 'الامتحانات', icon: BookOpen, count: exams.length, active: activeTab === 'exams', onClick: () => goTo('exams') },
     { id: 'groups', label: 'المجموعات والطلاب', shortLabel: 'المجموعات', icon: Users, count: groups.length, active: activeTab === 'groups', onClick: () => goTo('groups') },
+    { id: 'fees', label: 'مصاريف الطلاب', shortLabel: 'المصاريف', icon: Wallet, count: pendingFees || undefined, dot: pendingFees > 0, active: activeTab === 'fees', onClick: () => goTo('fees') },
     { id: 'subscription', label: 'الاشتراك', icon: CreditCard, active: activeTab === 'subscription', onClick: () => goTo('subscription') },
   ];
 
@@ -123,6 +128,8 @@ export default function TeacherDashboardPage() {
       )}
 
       {activeTab === 'groups' && <GroupsManager />}
+
+      {activeTab === 'fees' && <StudentFees onPendingChange={setPendingFees} />}
 
       {activeTab === 'subscription' && (
         <TeacherSubscriptionView />

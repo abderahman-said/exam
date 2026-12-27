@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { marksLabel, questionsLabel, studentsLabel } from '../utils/arabicCount';
+import { answersLabel, marksLabel, questionsLabel, studentsLabel } from '../utils/arabicCount';
 import { useNavigate } from 'react-router-dom';
 import {
   AlertCircle, ArrowLeft, ArrowRight, Camera, Check, Copy, FileText, Image as ImageIcon,
@@ -8,9 +8,19 @@ import {
 import ChoiceCard from '../components/ChoiceCard';
 import FileDrop from '../components/FileDrop';
 import { notify } from '../components/Feedback';
-import { examsAPI, groupsAPI, BACKEND_URL } from '../services/api';
+import { examsAPI, groupsAPI, subscriptionAPI, BACKEND_URL } from '../services/api';
 import { createExamShareWhatsAppLink } from '../utils/whatsapp';
 import { daysFromNow, endOfDayISO, formatDeadline, toDayInput } from '../utils/examDates';
+import { fileToSheetImage } from '../utils/image';
+import { paperToPages } from '../utils/paper';
+
+const MAX_UPLOAD_BYTES = 4.2 * 1024 * 1024; // السيرفر بيرفض أي طلب أكبر من 4.5 ميجا
+
+// رسمة السؤال بتتبعت جوه بيانات السؤال، فلازم تكون صغيرة
+async function shrinkDiagram(image) {
+  if (!image?.startsWith('data:') || image.length < 150_000) return image;
+  return fileToSheetImage(await (await fetch(image)).blob(), 1000, 0.75);
+}
 
 const MAX_AI_IMAGE_BYTES = 2.8 * 1024 * 1024;
 const MAX_AI_IMAGE_EDGE = 2400;
@@ -96,6 +106,8 @@ export default function NewExamPage() {
   const [title, setTitle] = useState('');
   const [file, setFile] = useState(null);
   const [filePreviewUrl, setFilePreviewUrl] = useState(null);
+  const [pagesCount, setPagesCount] = useState(0); // 0: الورقة لسه بتتجهّز
+  const paperRef = useRef(null); // { file, pages: Promise } صفحات الورقة صور جاهزة للرفع
   const [durationMins, setDurationMins] = useState(30);
   const [deadlineDate, setDeadlineDate] = useState(() => toDayInput(daysFromNow(7)));
   const [showAnswersSetting, setShowAnswersSetting] = useState('AFTER_DEADLINE');
@@ -145,6 +157,48 @@ export default function NewExamPage() {
   const [isExtractingAI, setIsExtractingAI] = useState(false);
   const [aiSuccessMsg, setAiSuccessMsg] = useState('');
 
+  // المقالي ليه حد شهري: ننبّه المدرس قبل النشر لو الامتحان هيعدّيه
+  const [essayPlan, setEssayPlan] = useState(null); // { left, students }
+  const essayCount = questions.filter((q) => q.type === 'ESSAY').length;
+  const hasEssays = essayCount > 0;
+  useEffect(() => {
+    if (!hasEssays) return;
+    subscriptionAPI.get()
+      .then(({ data }) => {
+        const { essays, activeStudentsCount } = data.subscription;
+        if (essays) setEssayPlan({ left: essays.left, students: activeStudentsCount });
+      })
+      .catch(() => {}); // تنبيه بس، والامتحان بيتعمل من غيره
+  }, [hasEssays]);
+  const essaysNeeded = essayPlan ? essayCount * essayPlan.students : 0;
+
+  // مراجعة إجابات المدرس: كل ملاحظة مربوطة بالسؤال نفسه، فبتختفي أول ما يتعدّل
+  const [keyIssues, setKeyIssues] = useState([]);
+  const [keyCheck, setKeyCheck] = useState({ status: 'idle', message: '' }); // idle | checking | clean | issues | failed
+
+  const checkKey = async (list) => {
+    setKeyIssues([]);
+    setKeyCheck({ status: 'checking', message: '' });
+    try {
+      const payload = await Promise.all(list.map(async (q) => ({
+        type: q.type, text: q.text, options: q.type === 'MCQ' ? q.options : null,
+        correctAnswer: q.correctAnswer, steps: q.steps,
+        imageUrl: await shrinkDiagram(q.diagramBase64 || q.imageUrl || q.diagramUrl || null)
+      })));
+      // رسومات كتير على طلب واحد: نراجع من غيرها
+      const tooBig = new Blob([JSON.stringify(payload)]).size > MAX_UPLOAD_BYTES;
+      const { data } = await examsAPI.aiCheckKey({
+        subject: title, questions: tooBig ? payload.map((q) => ({ ...q, imageUrl: null })) : payload
+      });
+      setKeyIssues(data.issues.map((issue) => ({ ...issue, question: list[issue.index] })));
+      setKeyCheck(data.issues.length > 0
+        ? { status: 'issues', message: `راجع ${questionsLabel(data.issues.length)}. الملاحظة مكتوبة تحت السؤال.` }
+        : { status: 'clean', message: 'راجعنا الإجابات ومالقيناش غلط واضح. المراجعة دي بتساعدك، والقرار ليك.' });
+    } catch (err) {
+      setKeyCheck({ status: 'failed', message: err.response?.data?.error || 'مقدرناش نراجع الإجابات دلوقتي. راجعها بنفسك.' });
+    }
+  };
+
   const handleAIExtractQuestions = async () => {
     if (!file) {
       setError('يرجى اختيار ملف ورقة الامتحان أو تصويرها بالكاميرا أولاً للبدء بالاستخراج');
@@ -192,6 +246,7 @@ export default function NewExamPage() {
 
           setQuestions(mappedQuestions);
           setExamType('CUSTOM_QUESTIONS');
+          checkKey(mappedQuestions);
           setAiSuccessMsg(`استخرجنا ${questionsLabel(mappedQuestions.length)} بإجاباتهم. راجعهم قبل النشر.`);
 
           setTimeout(() => {
@@ -298,31 +353,43 @@ export default function NewExamPage() {
     canvas.toBlob((blob) => {
       if (blob) {
         const photoFile = new File([blob], `exam-camera-${Date.now()}.jpg`, { type: 'image/jpeg' });
-        setFile(photoFile);
-        if (filePreviewUrl) URL.revokeObjectURL(filePreviewUrl);
-        setFilePreviewUrl(URL.createObjectURL(blob));
+        choosePaper(photoFile);
         stopCamera();
       }
     }, 'image/jpeg', 0.92);
   };
 
+  // الورقة بتتجهّز أول ما تتختار، علشان أي مشكلة فيها تبان هنا مش وقت النشر
+  const choosePaper = async (selected) => {
+    setError('');
+    setFile(selected);
+    setPagesCount(0);
+    if (filePreviewUrl) URL.revokeObjectURL(filePreviewUrl);
+    setFilePreviewUrl(selected.type.startsWith('image/') ? URL.createObjectURL(selected) : null);
+
+    const paper = { file: selected, pages: paperToPages(selected) };
+    paperRef.current = paper;
+    try {
+      const pages = await paper.pages;
+      if (paperRef.current === paper) setPagesCount(pages.length);
+    } catch (err) {
+      if (paperRef.current !== paper) return; // اختار ورقة تانية خلاص
+      handleClearFile();
+      notify(err.message, 'error');
+    }
+  };
+
   const handleDeviceFileChange = (e) => {
     const selected = e.target.files?.[0];
-    if (selected) {
-      setFile(selected);
-      if (filePreviewUrl) URL.revokeObjectURL(filePreviewUrl);
-      if (selected.type.startsWith('image/')) {
-        setFilePreviewUrl(URL.createObjectURL(selected));
-      } else {
-        setFilePreviewUrl(null);
-      }
-    }
+    e.target.value = '';
+    if (selected) choosePaper(selected);
   };
 
   const handleClearFile = () => {
     if (filePreviewUrl) URL.revokeObjectURL(filePreviewUrl);
     setFile(null);
     setFilePreviewUrl(null);
+    paperRef.current = null;
     stopCamera();
   };
 
@@ -482,9 +549,9 @@ export default function NewExamPage() {
         formData.append('groupIds', groupToAssign);
       }
 
-      if (file) {
-        formData.append('pdfFile', file);
-      }
+      const pages = paperRef.current ? await paperRef.current.pages : [];
+      pages.forEach((page) => formData.append('paperPages', page));
+      let uploadBytes = pages.reduce((sum, page) => sum + page.size, 0);
 
       let activeQCount = 0;
 
@@ -497,7 +564,15 @@ export default function NewExamPage() {
           return;
         }
 
-        const questionsPayload = questions.map(q => ({
+        const noAnswer = questions.findIndex(q => q.type !== 'MCQ' && !(q.correctAnswer || q.steps || '').trim());
+        if (noAnswer !== -1) {
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+          setError(`اكتب الإجابة الصح لسؤال ${noAnswer + 1}، علشان الطلبة يتصحّحوا عليها`);
+          setLoading(false);
+          return;
+        }
+
+        const questionsPayload = await Promise.all(questions.map(async (q) => ({
           type: q.type,
           text: q.text.trim(),
           options: q.type === 'MCQ' ? q.options : null,
@@ -508,10 +583,12 @@ export default function NewExamPage() {
           modelAnswer: q.steps || q.correctAnswer || '',
           degree: parseFloat(q.degree) || 1.0,
           explanation: q.explanation || q.steps || '',
-          imageUrl: q.diagramBase64 || q.imageUrl || q.diagramUrl || null
-        }));
+          imageUrl: await shrinkDiagram(q.diagramBase64 || q.imageUrl || q.diagramUrl || null)
+        })));
 
-        formData.append('questionsData', JSON.stringify(questionsPayload));
+        const questionsJson = JSON.stringify(questionsPayload);
+        uploadBytes += new Blob([questionsJson]).size;
+        formData.append('questionsData', questionsJson);
         const keyString = questions.map(q => q.correctAnswer || 'أ').join(' ');
         formData.append('quickKey', keyString);
         activeQCount = questions.length;
@@ -520,6 +597,12 @@ export default function NewExamPage() {
         const keyString = Array.from({ length: bubbleCount }, (_, i) => bubbleAnswersKey[i + 1] || 'أ').join(' ');
         formData.append('quickKey', keyString);
         activeQCount = bubbleCount;
+      }
+
+      if (uploadBytes > MAX_UPLOAD_BYTES) {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        setError('صور الامتحان ده كتير على رفعة واحدة. شيل شوية رسومات، أو قسّمه على امتحانين.');
+        return;
       }
 
       const res = await examsAPI.create(formData);
@@ -545,7 +628,8 @@ export default function NewExamPage() {
       }
     } catch (err) {
       console.error(err);
-      setError(err.response?.data?.error || 'حدث خطأ أثناء حفظ ونشر الاختبار');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      setError(err.response?.data?.error || 'الامتحان مااتنشرش. راجع النت وجرّب تاني، شغلك لسه موجود.');
     } finally {
       setLoading(false);
     }
@@ -698,7 +782,9 @@ export default function NewExamPage() {
                       )}
                       <div className="min-w-0 flex-1">
                         <p className="text-sm font-semibold text-ink truncate">{paperSource === 'CAMERA' ? 'صورة الورقة' : file.name}</p>
-                        <p className="text-xs text-ink-500 tabular">{(file.size / (1024 * 1024)).toFixed(2)} ميجا</p>
+                        <p role="status" className="text-xs text-ink-500 tabular">
+                          {pagesCount === 0 ? 'بنجهّز الورقة…' : pagesCount === 1 ? 'صفحة واحدة، جاهزة' : `${pagesCount} صفحات، جاهزة`}
+                        </p>
                       </div>
                       {paperSource === 'CAMERA' ? (
                         <button
@@ -742,7 +828,7 @@ export default function NewExamPage() {
                     inputRef={fileInputRef}
                     accept=".pdf,image/*"
                     title="اختار ملف الورقة"
-                    hint="PDF أو صورة، لحد 50 ميجا"
+                    hint="صورة، أو PDF لحد 20 صفحة"
                     onChange={handleDeviceFileChange}
                   />
                 ) : (
@@ -858,6 +944,7 @@ export default function NewExamPage() {
               <div className="mt-6 space-y-4">
                 {questions.map((q, qIndex) => {
                   const diagram = q.diagramUrl || q.imageUrl || q.diagramBase64;
+                  const issue = keyIssues.find((item) => item.question === q);
                   return (
                     <section key={qIndex} className="sheet sheet-pad space-y-4" aria-label={`سؤال ${qIndex + 1}`}>
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-3">
@@ -940,14 +1027,14 @@ export default function NewExamPage() {
                               className="sr-only"
                               onChange={(e) => {
                                 const selected = e.target.files?.[0];
-                                if (selected) {
-                                  const r = new FileReader();
-                                  r.onload = () => {
-                                    handleUpdateQuestion(qIndex, 'diagramBase64', r.result);
-                                    handleUpdateQuestion(qIndex, 'imageUrl', r.result);
-                                  };
-                                  r.readAsDataURL(selected);
-                                }
+                                e.target.value = '';
+                                if (!selected) return;
+                                fileToSheetImage(selected, 1000, 0.75)
+                                  .then((image) => {
+                                    handleUpdateQuestion(qIndex, 'diagramBase64', image);
+                                    handleUpdateQuestion(qIndex, 'imageUrl', image);
+                                  })
+                                  .catch(() => notify('مقدرناش نفتح الصورة. جرّب صورة JPG أو PNG.', 'error'));
                               }}
                             />
                           </label>
@@ -999,7 +1086,7 @@ export default function NewExamPage() {
                             className="field"
                             required
                           />
-                          <span className="field-hint">لو فيه أكتر من إجابة مقبولة افصلهم بفاصلة. المسافات والهمزات مابتفرقش.</span>
+                          <span className="field-hint">لو فيه أكتر من إجابة مقبولة افصلهم بفاصلة. المسافات والهمزات وشكل الأرقام مابتفرقش. لو الوحدة مهمة اكتبها.</span>
                         </div>
                       )}
 
@@ -1014,11 +1101,24 @@ export default function NewExamPage() {
                               handleUpdateQuestion(qIndex, 'steps', e.target.value);
                               handleUpdateQuestion(qIndex, 'correctAnswer', e.target.value);
                             }}
-                            placeholder="القانون، ثم التعويض بالأرقام، ثم الناتج ووحدة القياس"
+                            placeholder={'القانون (درجة)\nالتعويض بالأرقام (درجة)\nالناتج ووحدة القياس (درجة)'}
                             className="field"
                             required
                           />
-                          <span className="field-hint">الطالب يكتب خطواته أو يصوّر ورقة حله ويرفعها.</span>
+                          <span className="field-hint">اكتب كل النقط المطلوبة، ودرجة كل نقطة لو حابب. التصحيح بيمشي عليها مع كل الطلبة.</span>
+                        </div>
+                      )}
+
+                      {issue && (
+                        <div className="note note-warn space-y-1" role="status">
+                          <p className="font-semibold">راجع إجابة السؤال ده</p>
+                          <p>{issue.reason}</p>
+                          {q.type !== 'ESSAY' && <p>الإجابة المقترحة: <span className="font-semibold">{issue.suggestedAnswer}</span></p>}
+                          {(q.type === 'FILL_BLANK' || letters.includes(issue.suggestedAnswer)) && q.type !== 'ESSAY' && (
+                            <button type="button" onClick={() => handleUpdateQuestion(qIndex, 'correctAnswer', issue.suggestedAnswer)} className="btn-outline btn-sm">
+                              استخدم الإجابة دي
+                            </button>
+                          )}
                         </div>
                       )}
 
@@ -1044,6 +1144,32 @@ export default function NewExamPage() {
                     <button type="button" onClick={() => handleAddQuestion('FILL_BLANK')} className="btn-outline px-2 sm:px-4"><Plus className="w-4 h-4" />أكمل</button>
                     <button type="button" onClick={() => handleAddQuestion('ESSAY')} className="btn-outline px-2 sm:px-4"><Plus className="w-4 h-4" />مقالي</button>
                   </div>
+                </div>
+
+                {hasEssays && essaysNeeded > essayPlan?.left && (
+                  <p className="note note-warn" role="status">
+                    {essayPlan.left === 0
+                      ? 'إجابات المقالي في الامتحان ده هتصحّحها بنفسك، لأن مفيش رصيد تصحيح مقالي في باقتك دلوقتي.'
+                      : `لو كل طلابك سلّموا، المقالي هيوصل لـ ${answersLabel(essaysNeeded)}، وفاضل في باقتك ${answersLabel(essayPlan.left)} الشهر ده. الزيادة هتصحّحها بنفسك.`}
+                  </p>
+                )}
+
+                <div className="sheet p-4 flex flex-col sm:flex-row sm:items-center gap-3">
+                  <div className="flex-1 text-sm">
+                    <p className="font-semibold text-ink">راجع إجاباتك قبل النشر</p>
+                    <p role="status" className={keyCheck.status === 'issues' ? 'text-warn-700' : 'text-ink-600'}>
+                      {keyCheck.message || 'الذكاء الاصطناعي بيحل الامتحان لوحده، وينبّهك لو إجابة شكلها غلط.'}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={keyCheck.status === 'checking' || questions.some((q) => !q.text.trim())}
+                    onClick={() => checkKey(questions)}
+                    className="btn-outline shrink-0"
+                  >
+                    {keyCheck.status === 'checking' ? <span className="spinner" aria-hidden="true" /> : <Sparkles className="w-4 h-4" />}
+                    {keyCheck.status === 'checking' ? 'بيراجع الإجابات…' : 'راجع الإجابات'}
+                  </button>
                 </div>
               </div>
             )}

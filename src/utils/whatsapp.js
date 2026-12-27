@@ -1,4 +1,5 @@
 import { formatDeadline } from './examDates';
+import { monthLabel, teacherAccounts } from './payments';
 
 /**
  * توليد رابط واتساب لمشاركة نتيجة الامتحان مع ولي الأمر
@@ -89,4 +90,32 @@ export function createSubscriptionWhatsAppLink(sub, plan) {
   ].filter(Boolean);
 
   return `https://wa.me/${sub.whatsappNumber}?text=${encodeURIComponent(lines.join('\n'))}`;
+}
+
+/**
+ * تنبيه من المعلم لإدارة المنصة إن إيصال الاشتراك مستني المراجعة
+ */
+export function createReceiptAlertLink(sub, payment) {
+  const lines = [
+    'السلام عليكم، بعت إيصال اشتراك على كَنترول ومستني المراجعة.',
+    `الاسم: ${sub.teacher.name}`,
+    `موبايل الحساب: ${sub.teacher.phone}`,
+    `المبلغ: ${payment.amount} ج.م`,
+  ];
+  return `https://wa.me/${sub.whatsappNumber}?text=${encodeURIComponent(lines.join('\n'))}`;
+}
+
+/**
+ * تذكير من المعلم لولي الأمر بمصاريف الشهر
+ */
+export function createFeeReminderLink(student, { month, fee, collection }) {
+  const accounts = teacherAccounts(collection);
+  const lines = [
+    'السلام عليكم ورحمة الله،',
+    `مصاريف ${student.name} عن ${monthLabel(month)}: ${fee} ج.م.`,
+    ...accounts.map((a) => `${a.label}: ${a.account}`),
+    accounts.length > 0 && `بعد التحويل، ارفعوا صورة الإيصال من صفحة المصاريف في حساب الطالب:\n${window.location.origin}/student/login`,
+  ].filter(Boolean);
+  const phone = student.parentPhone.replace(/[^0-9]/g, '').replace(/^0/, '20');
+  return `https://wa.me/${phone}?text=${encodeURIComponent(lines.join('\n'))}`;
 }

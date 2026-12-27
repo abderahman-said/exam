@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { marksLabel } from '../utils/arabicCount';
+import MathText from './MathText';
+import { answersLabel, marksLabel } from '../utils/arabicCount';
 import { ArrowRight, Printer } from 'lucide-react';
 import { examsAPI } from '../services/api';
 import Certificate from './Certificate';
@@ -133,6 +134,10 @@ export default function ParentReportView({ attemptId, onBack }) {
         </dl>
       </section>
 
+      {report.pendingReview > 0 && (
+        <p className="note mt-4">{answersLabel(report.pendingReview)} لسه المدرس هيراجعها، والدرجة ممكن تتغيّر بعدها.</p>
+      )}
+
       {isHonored && (
         <div className="mt-4">
           <Certificate
@@ -162,11 +167,11 @@ export default function ParentReportView({ attemptId, onBack }) {
                   {ans.questionIndex}
                 </span>
                 <div className="min-w-0 flex-1 space-y-1 text-sm">
-                  {ans.questionText && <p className="font-semibold text-ink whitespace-pre-line">{ans.questionText}</p>}
+                  {ans.questionText && <p className="font-semibold text-ink whitespace-pre-line"><MathText>{ans.questionText}</MathText></p>}
                   <p className="text-ink-600 whitespace-pre-line">
                     إجابة الطالب:{' '}
                     <span className={`font-semibold ${ans.isCorrect ? 'text-grade-700' : 'text-pen'}`}>
-                      {ans.studentAnswer || 'ساب السؤال'}
+                      <MathText>{ans.studentAnswer || 'ساب السؤال'}</MathText>
                       {isMcq && optionText(ans.options, ans.studentAnswer)}
                     </span>
                   </p>
@@ -174,13 +179,13 @@ export default function ParentReportView({ attemptId, onBack }) {
                     <p className="text-ink-600 whitespace-pre-line">
                       الإجابة الصح:{' '}
                       <span className="font-semibold text-grade-700">
-                        {ans.correctAnswer}
+                        <MathText>{ans.correctAnswer}</MathText>
                         {isMcq && optionText(ans.options, ans.correctAnswer)}
                       </span>
                     </p>
                   )}
                   {isEssay && ans.modelSteps && ans.modelSteps !== ans.correctAnswer && (
-                    <p className="text-ink-600 whitespace-pre-line">خطوات الحل: {ans.modelSteps}</p>
+                    <p className="text-ink-600 whitespace-pre-line">خطوات الحل: <MathText>{ans.modelSteps}</MathText></p>
                   )}
                   {ans.explanation && ans.explanation !== ans.correctAnswer && ans.explanation !== ans.modelSteps && (
                     <p className="text-ink-500 whitespace-pre-line">{ans.explanation}</p>
