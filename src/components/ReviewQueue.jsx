@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { CheckCheck, Sparkles } from 'lucide-react';
 import { BACKEND_URL } from '../services/api';
-import MathText from './MathText';
+import MathText, { MathBlock } from './MathText';
 import { answersLabel } from '../utils/arabicCount';
 import { answerText } from '../utils/answerText';
 
@@ -71,7 +71,7 @@ function ReviewItem({ item, saving, onResolve }) {
           : <span className="chip-ink whitespace-normal h-auto py-0.5">{item.reviewReason}</span>}
       </div>
 
-      {item.questionText && <p className="text-sm font-medium text-ink whitespace-pre-line break-words"><MathText>{item.questionText}</MathText></p>}
+      {item.questionText && <MathBlock className="text-sm font-medium text-ink whitespace-pre-line break-words">{item.questionText}</MathBlock>}
       {item.questionImageUrl && (
         <img src={imageSrc(item.questionImageUrl)} alt="رسمة السؤال" loading="lazy" className="max-h-40 w-auto rounded-lg border border-rule object-contain" />
       )}

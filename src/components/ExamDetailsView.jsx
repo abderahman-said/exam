@@ -2,14 +2,15 @@ import React, { Suspense, lazy, useState, useEffect, useRef } from 'react';
 import { answersLabel, marksLabel, minutesLabel, questionsLabel, timesLabel } from '../utils/arabicCount';
 import {
   AlertTriangle, ArrowRight, Camera, Check, Copy, CopyPlus, Download, Image as ImageIcon,
-  MessageSquare, Printer, Share2, Shuffle, Sparkles,
+  MessageSquare, Pencil, Printer, Share2, Shuffle, Sparkles,
 } from 'lucide-react';
 import { examsAPI, BACKEND_URL } from '../services/api';
 import { createParentResultWhatsAppLink, createExamShareWhatsAppLink } from '../utils/whatsapp';
 import DuplicateExamModal from './DuplicateExamModal';
 import AnswerSheet from './AnswerSheet';
 import ExamSchedule from './ExamSchedule';
-import MathText from './MathText';
+import MathText, { MathBlock } from './MathText';
+import QuestionsEditor from './QuestionsEditor';
 import ReviewQueue from './ReviewQueue';
 import SendResults, { sortForSending } from './SendResults';
 import { fileToSheetImage, fitInRequest } from '../utils/image';
@@ -63,6 +64,7 @@ export default function ExamDetailsView({ examId, onBack }) {
   const [distributingBonusId, setDistributingBonusId] = useState(null);
   const [gradingPending, setGradingPending] = useState(false);
   const [reopeningId, setReopeningId] = useState(null);
+  const [showQuestions, setShowQuestions] = useState(false);
   const [approving, setApproving] = useState(false);
   const autoGradedRef = useRef(null); // الامتحان اللي حاولنا نصحّح الباقي منه لوحدنا
 
@@ -494,6 +496,10 @@ export default function ExamDetailsView({ examId, onBack }) {
             <button onClick={() => setShowPrintModal(true)} className="btn-outline">
               <Printer className="w-4 h-4" />
               اطبع الورقة
+            </button>
+            <button type="button" onClick={() => setShowQuestions(true)} className="btn-outline">
+              <Pencil className="w-4 h-4" />
+              الأسئلة
             </button>
             <button onClick={() => setShowModels(!showModels)} aria-pressed={showModels} className={showModels ? 'btn-ink' : 'btn-outline'}>
               <Shuffle className="w-4 h-4" />
@@ -1022,6 +1028,18 @@ export default function ExamDetailsView({ examId, onBack }) {
       )}
 
       {/* ===== إجابات طالب ===== */}
+      {showQuestions && (
+        <QuestionsEditor
+          exam={exam}
+          onClose={() => setShowQuestions(false)}
+          onSaved={async (open) => {
+            // إجابات محتاجة تصحيح تلقائي على الإجابة الجديدة
+            if (open > 0) await handleGradePending();
+            else await loadExamDetails();
+          }}
+        />
+      )}
+
       {selectedAttemptForDetails && (
         <Modal onClose={() => setSelectedAttemptForDetails(null)} label="إجابات الطالب" className="sm:max-w-2xl">
           <ModalHeader
@@ -1053,7 +1071,7 @@ export default function ExamDetailsView({ examId, onBack }) {
                   <span className={`bubble w-8 h-8 text-sm shrink-0 ${isCorrect ? 'bubble-right' : 'bubble-wrong'}`}>{q.questionIndex}</span>
                   <div className="min-w-0 flex-1 space-y-2 text-sm">
                     <div className="flex items-start justify-between gap-3">
-                      <h3 className="font-semibold text-ink whitespace-pre-line"><MathText>{qDetails?.question || q.text || `السؤال ${q.questionIndex}`}</MathText></h3>
+                      <MathBlock as="h3" className="flex-1 min-w-0 font-semibold text-ink whitespace-pre-line">{qDetails?.question || q.text || `السؤال ${q.questionIndex}`}</MathBlock>
                       <span className={`shrink-0 text-xs font-semibold tabular ${isCorrect ? 'text-grade' : 'text-pen'}`}>
                         {ans ? `${ans.degreeEarned ?? 0} من ${q.degree}` : 'لم يجب'}
                       </span>

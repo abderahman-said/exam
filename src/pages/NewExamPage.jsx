@@ -9,12 +9,12 @@ import ChoiceCard from '../components/ChoiceCard';
 import FigureCropper from '../components/FigureCropper';
 import FileDrop from '../components/FileDrop';
 import MathText from '../components/MathText';
+import MathPreview from '../components/MathPreview';
 import { confirmAction, notify } from '../components/Feedback';
 import { examsAPI, groupsAPI, subscriptionAPI } from '../services/api';
 import { createExamShareWhatsAppLink } from '../utils/whatsapp';
 import { daysFromNow, endOfDayISO, formatDeadline, toDayInput } from '../utils/examDates';
 import { LETTERS as letters, countBlanks, findProblem, mergePages, newQuestion } from '../utils/extraction';
-import { hasMathShape } from '../utils/mathText';
 import { fileToSheetImage, fitFigures } from '../utils/image';
 import { paperToPages, paperToScans } from '../utils/paper';
 
@@ -997,6 +997,7 @@ export default function NewExamPage() {
                           rows={Math.min(8, Math.max(2, q.text.split('\n').length + Math.floor(q.text.length / 90)))}
                           value={q.text}
                           onChange={(e) => handleUpdateQuestion(qIndex, 'text', e.target.value)}
+                          dir={q.text ? 'auto' : undefined}
                           placeholder={
                             q.type === 'MCQ'
                               ? 'مثال: ما هي وحدة قياس شدة التيار الكهربائي؟'
@@ -1349,23 +1350,6 @@ function ActionBar({ children }) {
   return (
     <div className="fixed bottom-0 inset-x-0 z-30 bg-white shadow-bar pb-[env(safe-area-inset-bottom)]">
       <div className="max-w-4xl mx-auto px-4 sm:px-6 py-3 flex items-center gap-2 sm:justify-between">{children}</div>
-    </div>
-  );
-}
-
-/** الكسور والأسس بتتكتب سطر عادي، فالمدرس يشوف شكلها عند الطالب قبل ما ينشر */
-function MathPreview({ question }) {
-  const options = question.type === 'MCQ' ? letters.filter((l) => question.options[l]) : [];
-  if (![question.text, ...options.map((l) => question.options[l])].some(hasMathShape)) return null;
-  return (
-    <div className="mt-2 rounded-lg bg-paper px-3.5 py-3">
-      <p className="text-xs text-ink-500">هتظهر للطالب كده</p>
-      <p className="mt-1 text-sm font-medium text-ink whitespace-pre-line break-words"><MathText>{question.text}</MathText></p>
-      {options.length > 0 && (
-        <p className="mt-2 flex flex-wrap gap-x-6 gap-y-2 text-sm text-ink-700">
-          {options.map((l) => <span key={l} className="inline-flex items-center gap-1.5">{l})<MathText>{question.options[l]}</MathText></span>)}
-        </p>
-      )}
     </div>
   );
 }

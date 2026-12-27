@@ -2,7 +2,7 @@ import React from 'react';
 import { CheckCircle2, Clock, MessageSquare, Sparkles } from 'lucide-react';
 import { BACKEND_URL } from '../services/api';
 import { answerText } from '../utils/answerText';
-import MathText from './MathText';
+import MathText, { MathBlock, optionsDir } from './MathText';
 
 const OPTION_LETTERS = ['أ', 'ب', 'ج', 'د', 'هـ', 'و'];
 const imageSrc = (url) => (url.startsWith('http') || url.startsWith('data:') ? url : `${BACKEND_URL}${url}`);
@@ -34,7 +34,7 @@ export default function QuestionReview({ item, title, onExplain, onChat, onAppea
         <span className={`bubble w-8 h-8 text-xs shrink-0 tabular ${state.bubble}`} aria-hidden="true">{item.questionIndex}</span>
         <div className="min-w-0 flex-1">
           <p className="text-xs text-ink-500">{title || `سؤال ${item.questionIndex}`}</p>
-          {hasText && <h3 className="mt-0.5 text-sm font-semibold text-ink whitespace-pre-line break-words"><MathText>{item.questionText}</MathText></h3>}
+          {hasText && <MathBlock as="h3" className="mt-0.5 text-sm font-semibold text-ink whitespace-pre-line break-words">{item.questionText}</MathBlock>}
         </div>
         {state.label && (
           <div className="shrink-0 text-left">
@@ -49,7 +49,7 @@ export default function QuestionReview({ item, title, onExplain, onChat, onAppea
       )}
 
       {options.length > 0 ? (
-        <ul className="mt-3 space-y-1.5 text-sm">
+        <ul dir={optionsDir(item.questionText, item.options)} className="mt-3 space-y-1.5 text-sm">
           {options.map(({ letter, value }) => {
             const correct = graded && letter === item.correctAnswer;
             const chosen = letter === item.studentAnswer;

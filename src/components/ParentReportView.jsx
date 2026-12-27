@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import MathText from './MathText';
+import MathText, { MathBlock } from './MathText';
 import { answersLabel, marksLabel } from '../utils/arabicCount';
 import { ArrowRight, Printer } from 'lucide-react';
 import { examsAPI } from '../services/api';
@@ -187,7 +187,7 @@ export default function ParentReportView({ attemptId, onBack }) {
                   {ans.questionIndex}
                 </span>
                 <div className="min-w-0 flex-1 space-y-1 text-sm">
-                  {ans.questionText && <p className="font-semibold text-ink whitespace-pre-line"><MathText>{ans.questionText}</MathText></p>}
+                  {ans.questionText && <MathBlock className="font-semibold text-ink whitespace-pre-line">{ans.questionText}</MathBlock>}
                   <p className="text-ink-600 whitespace-pre-line">
                     إجابة الطالب:{' '}
                     <span className={`font-semibold ${ans.ungraded ? 'text-ink' : ans.isCorrect ? 'text-grade-700' : 'text-pen'}`}>

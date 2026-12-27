@@ -132,3 +132,12 @@ export const hasMathShape = (text) => {
   const shaped = (parts) => parts.some((p) => ['fraction', 'power', 'root', 'box'].includes(p.type) || (p.parts && shaped(p.parts)));
   return shaped(parseMath(text));
 };
+
+/** سؤال إنجليزي أو معادلة من غير كلام عربي: بيبدأ من الشمال. كلمة عربي جوه سؤال إنجليزي مابتقلبوش */
+export function isLtrText(text) {
+  const value = String(text ?? '');
+  const arabic = (value.match(/[\u0621-\u064A]+/g) || []).length;
+  if (arabic === 0) return /[A-Za-zΑ-Ωα-ω0-9]/.test(value);
+  const latin = (value.match(/[A-Za-z]{2,}/g) || []).length;
+  return /^[^\u0621-\u064A]*[A-Za-z]{2,}/.test(value) && latin > arabic * 2;
+}

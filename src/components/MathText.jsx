@@ -1,10 +1,21 @@
 import React from 'react';
-import { parseMath } from '../utils/mathText';
+import { isLtrText, parseMath } from '../utils/mathText';
 
 /** نص فيه معادلات: الاتجاه مظبوط، والكسر بسط فوق مقام، والأس والجذر في مكانهم */
 export default function MathText({ children }) {
   return <Parts parts={parseMath(children)} />;
 }
+
+/** فقرة نص سؤال: لو السؤال إنجليزي أو معادلة، بتبدأ من الشمال */
+export function MathBlock({ as: Tag = 'p', className = '', children }) {
+  const ltr = isLtrText(children);
+  return <Tag dir={ltr ? 'ltr' : undefined} className={`${className} ${ltr ? 'text-left' : ''}`}><MathText>{children}</MathText></Tag>;
+}
+
+/** الاختيارات بتمشي مع اتجاه السؤال، إلا لو فيها كلام عربي */
+export const optionsDir = (question, options) => (
+  isLtrText(question) && !Object.values(options || {}).some((o) => /[\u0621-\u064A]{2}/.test(String(o ?? ''))) ? 'ltr' : undefined
+);
 
 function Parts({ parts }) {
   return parts.map((part, i) => <Part key={i} part={part} />);

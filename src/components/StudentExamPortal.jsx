@@ -7,10 +7,11 @@ import AuthLayout, { FormError } from './AuthLayout';
 import { confirmAction, notify } from './Feedback';
 import ExamPaper from './ExamPaper';
 import Modal from './Modal';
-import MathText from './MathText';
+import MathText, { MathBlock, optionsDir } from './MathText';
 import { answersNote } from '../utils/examDates';
 import { gradingLabel, useAutoGrading } from '../utils/useAutoGrading';
 import { fileToJpeg } from '../utils/image';
+import { isLtrText } from '../utils/mathText';
 import { countBlanks } from '../utils/extraction';
 import { joinBlanks, splitBlanks } from '../utils/answerText';
 
@@ -706,7 +707,7 @@ function Question({ q, value, image, uploading, onAnswer, onPickPhoto, onUpload,
         <h2 className="text-sm font-bold text-ink tabular">سؤال {q.questionIndex}</h2>
         <span className="text-xs text-ink-500 tabular">{marksLabel(q.degree || 1)}</span>
       </div>
-      {title && <p className="mt-1.5 text-base font-medium text-ink whitespace-pre-line"><MathText>{title}</MathText></p>}
+      {title && <MathBlock className="mt-1.5 text-base font-medium text-ink whitespace-pre-line">{title}</MathBlock>}
       {diagram && (
         <img
           src={diagram.startsWith('http') || diagram.startsWith('data:') ? diagram : `${BACKEND_URL}${diagram}`}
@@ -717,7 +718,7 @@ function Question({ q, value, image, uploading, onAnswer, onPickPhoto, onUpload,
       )}
 
       {type === 'MCQ' && (options ? (
-        <div className="mt-3 grid sm:grid-cols-2 gap-2">
+        <div dir={optionsDir(title, options)} className="mt-3 grid sm:grid-cols-2 gap-2">
           {Object.keys(options).map((opt) => {
             const picked = value === opt;
             return (
@@ -727,7 +728,7 @@ function Question({ q, value, image, uploading, onAnswer, onPickPhoto, onUpload,
                 onClick={() => onAnswer(opt)}
                 aria-pressed={picked}
                 aria-label={`السؤال ${q.questionIndex}: اختيار ${opt}، ${options[opt]}`}
-                className={`flex items-center gap-3 rounded-lg border p-2.5 text-right transition-colors ${picked ? 'border-ink bg-paper' : 'border-rule-strong hover:border-ink-400'}`}
+                className={`flex items-center gap-3 rounded-lg border p-2.5 text-start transition-colors ${picked ? 'border-ink bg-paper' : 'border-rule-strong hover:border-ink-400'}`}
               >
                 <span className={`bubble w-9 h-9 text-sm shrink-0 ${picked ? 'bubble-filled animate-bubble-fill' : ''}`}>{opt}</span>
                 <span className="text-sm text-ink"><MathText>{options[opt]}</MathText></span>
@@ -777,7 +778,7 @@ function Question({ q, value, image, uploading, onAnswer, onPickPhoto, onUpload,
           ) : (
             <>
               <label htmlFor={fieldId} className="field-label">إجابتك</label>
-              <input id={fieldId} type="text" value={value} onChange={(e) => onAnswer(e.target.value)} className="field" autoComplete="off" />
+              <input id={fieldId} type="text" value={value} onChange={(e) => onAnswer(e.target.value)} dir={isLtrText(title) ? 'ltr' : value ? 'auto' : undefined} className="field" autoComplete="off" />
             </>
           )}
         </div>
@@ -786,7 +787,7 @@ function Question({ q, value, image, uploading, onAnswer, onPickPhoto, onUpload,
       {type === 'ESSAY' && (
         <div className="mt-3">
           <label htmlFor={fieldId} className="field-label">اكتب خطوات الحل والناتج</label>
-          <textarea id={fieldId} rows={4} value={value} onChange={(e) => onAnswer(e.target.value)} className="field" />
+          <textarea id={fieldId} rows={4} value={value} onChange={(e) => onAnswer(e.target.value)} dir={isLtrText(title) ? 'ltr' : value ? 'auto' : undefined} className="field" />
           {image ? (
             <div className="mt-2 flex items-center gap-3 rounded-lg border border-rule p-2">
               <img src={`${BACKEND_URL}${image}`} alt="ورقة حلك" className="w-12 h-12 rounded-md object-cover" />
