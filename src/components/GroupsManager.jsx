@@ -1,19 +1,25 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { groupsLabel, studentsLabel } from '../utils/arabicCount';
 import {
-  Camera, Check, Copy, FileSpreadsheet, MessageSquare, Plus, QrCode, Search, Share2, Trash2, UserPlus, Users,
+  Camera, Check, Copy, FileSpreadsheet, KeyRound, MessageSquare, Pencil, Plus, QrCode, Search, Share2, Trash2, UserPlus, Users,
 } from 'lucide-react';
+import CredentialsModal from './CredentialsModal';
+import EditStudentModal from './EditStudentModal';
 import FileDrop from './FileDrop';
 import { fileToJpeg } from '../utils/image';
 import Modal, { ModalHeader } from './Modal';
 import { confirmAction, notify } from './Feedback';
 import { groupsAPI } from '../services/api';
+import { whatsappPhone } from '../utils/whatsapp';
 import { PageHeader } from './AppShell';
 
 export default function GroupsManager() {
   const [groups, setGroups] = useState([]);
   const [selectedGroup, setSelectedGroup] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [credentials, setCredentials] = useState(null); // كلمات مرور جديدة، بتظهر مرة واحدة
+  const [editingStudent, setEditingStudent] = useState(null);
+  const [resetting, setResetting] = useState(false);
   const [studentSearch, setStudentSearch] = useState('');
   const [activeTab, setActiveTab] = useState('approved'); // 'approved' | 'pending'
 
@@ -128,12 +134,37 @@ export default function GroupsManager() {
     }
   };
 
+  const showCredentials = (list) => { if (list?.length > 0) setCredentials(list); };
+  const refreshGroup = async () => {
+    await loadGroupDetails(selectedGroup.id);
+    await loadGroups();
+  };
+
+  // اللي لسه على كلمة المرور الافتراضية القديمة: كل واحد ياخد كلمة خاصة بيه
+  const handleReplaceDefaults = async () => {
+    if (!(await confirmAction({
+      title: 'تعمل كلمات مرور لكل اللي لسه على 123456؟',
+      body: 'كل طالب هياخد كلمة خاصة بيه، و123456 مش هتنفع معاه تاني. اللي غيّر كلمته قبل كده مش هيتأثر.',
+      confirmLabel: 'اعمل كلمات مرور',
+    }))) return;
+    setResetting(true);
+    try {
+      const { data } = await groupsAPI.resetPasswords(selectedGroup.id);
+      if (data.credentials.length > 0) setCredentials(data.credentials);
+      else notify('كل طلاب المجموعة عندهم كلمات مرور خاصة بيهم');
+    } catch (err) {
+      notify(err.response?.data?.error || 'كلمات المرور مااتغيّرتش. جرّب تاني.', 'error');
+    } finally {
+      setResetting(false);
+    }
+  };
+
   // 1. إضافة طالب مفرد
   const handleAddStudent = async (e) => {
     e.preventDefault();
     if (!studentName.trim() || !parentPhone.trim() || !selectedGroup) return;
     try {
-      await groupsAPI.addStudent(selectedGroup.id, {
+      const { data } = await groupsAPI.addStudent(selectedGroup.id, {
         name: studentName.trim(),
         parentPhone: parentPhone.trim(),
         studentPhone: studentPhone.trim() || undefined
@@ -142,6 +173,7 @@ export default function GroupsManager() {
       setParentPhone('');
       setStudentPhone('');
       setIsAddStudentOpen(false);
+      showCredentials(data.credentials);
       await loadGroupDetails(selectedGroup.id);
       await loadGroups();
     } catch (err) {
@@ -165,6 +197,7 @@ export default function GroupsManager() {
       notify(res.data.message || 'الطلاب اتضافوا');
       setExcelFile(null);
       setIsAddStudentOpen(false);
+      showCredentials(res.data.credentials);
       await loadGroupDetails(selectedGroup.id);
       await loadGroups();
     } catch (err) {
@@ -200,9 +233,10 @@ export default function GroupsManager() {
 
     try {
       setBatchLoading(true);
-      await groupsAPI.addStudentsBatch(selectedGroup.id, students);
+      const { data } = await groupsAPI.addStudentsBatch(selectedGroup.id, students);
       setBatchText('');
       setIsAddStudentOpen(false);
+      showCredentials(data.credentials);
       await loadGroupDetails(selectedGroup.id);
       await loadGroups();
     } catch (err) {
@@ -257,7 +291,8 @@ export default function GroupsManager() {
     if (scannedStudents.length === 0 || !selectedGroup) return;
     try {
       setSavingScanned(true);
-      await groupsAPI.addStudentsBatch(selectedGroup.id, scannedStudents);
+      const { data } = await groupsAPI.addStudentsBatch(selectedGroup.id, scannedStudents);
+      showCredentials(data.credentials);
       notify(`${studentsLabel(scannedStudents.length)} اتضافوا للمجموعة`);
       setScannedStudents([]);
       setPaperImage(null);
@@ -423,6 +458,12 @@ export default function GroupsManager() {
                     <QrCode className="w-4 h-4" />
                     رابط الانضمام
                   </button>
+                  {approvedList.length > 0 && (
+                    <button onClick={handleReplaceDefaults} disabled={resetting} className="btn-outline flex-1 sm:flex-none">
+                      <KeyRound className="w-4 h-4" />
+                      كلمات المرور
+                    </button>
+                  )}
                   <button
                     onClick={() => handleDeleteGroup(selectedGroup.id, selectedGroup.name)}
                     className="btn-icon hover:text-pen hover:bg-pen-100"
@@ -499,7 +540,7 @@ export default function GroupsManager() {
                           <p className="text-sm font-semibold text-ink">{st.name}</p>
                           <p className="text-xs text-ink-500 tabular">{st.parentPhone}</p>
                         </div>
-                        <StudentActions st={st} pending={activeTab === 'pending'} busy={approvingId === st.id} onApprove={handleApproveStudent} onReject={handleRejectStudent} />
+                        <StudentActions st={st} pending={activeTab === 'pending'} busy={approvingId === st.id} onApprove={handleApproveStudent} onReject={handleRejectStudent} onEdit={setEditingStudent} />
                       </li>
                     ))}
                   </ul>
@@ -523,7 +564,7 @@ export default function GroupsManager() {
                             <td className="tabular text-ink-500">{st.studentPhone || '-'}</td>
                             <td>
                               <div className="flex justify-end">
-                                <StudentActions st={st} pending={activeTab === 'pending'} busy={approvingId === st.id} onApprove={handleApproveStudent} onReject={handleRejectStudent} />
+                                <StudentActions st={st} pending={activeTab === 'pending'} busy={approvingId === st.id} onApprove={handleApproveStudent} onReject={handleRejectStudent} onEdit={setEditingStudent} />
                               </div>
                             </td>
                           </tr>
@@ -583,6 +624,18 @@ export default function GroupsManager() {
           </button>
         </Modal>
       )}
+
+      {editingStudent && selectedGroup && (
+        <EditStudentModal
+          student={editingStudent}
+          group={selectedGroup}
+          groups={groups}
+          onClose={() => setEditingStudent(null)}
+          onChanged={refreshGroup}
+          onCredentials={setCredentials}
+        />
+      )}
+      {credentials && <CredentialsModal credentials={credentials} onClose={() => setCredentials(null)} />}
 
       {/* ===== إضافة الطلاب ===== */}
       {isAddStudentOpen && (
@@ -714,7 +767,7 @@ export default function GroupsManager() {
   );
 }
 
-function StudentActions({ st, pending, busy, onApprove, onReject }) {
+function StudentActions({ st, pending, busy, onApprove, onReject, onEdit }) {
   if (pending) {
     return (
       <div className="flex gap-2">
@@ -724,15 +777,21 @@ function StudentActions({ st, pending, busy, onApprove, onReject }) {
     );
   }
   return (
-    <a
-      href={`https://wa.me/2${st.parentPhone.replace(/[^0-9]/g, '')}`}
-      target="_blank"
-      rel="noreferrer"
-      className="btn-outline btn-sm"
-      aria-label={`راسل ولي أمر ${st.name} على واتساب`}
-    >
-      <MessageSquare className="w-4 h-4 text-grade" />
-      واتساب
-    </a>
+    <div className="flex gap-2">
+      <button type="button" onClick={() => onEdit(st)} className="btn-outline btn-sm" aria-label={`عدّل بيانات ${st.name}`}>
+        <Pencil className="w-4 h-4" />
+        عدّل
+      </button>
+      <a
+        href={`https://wa.me/${whatsappPhone(st.parentPhone) || ''}`}
+        target="_blank"
+        rel="noreferrer"
+        className="btn-outline btn-sm"
+        aria-label={`راسل ولي أمر ${st.name} على واتساب`}
+      >
+        <MessageSquare className="w-4 h-4 text-grade" />
+        واتساب
+      </a>
+    </div>
   );
 }

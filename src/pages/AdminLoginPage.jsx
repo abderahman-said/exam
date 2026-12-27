@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { authAPI } from '../services/api';
+import { ChangePasswordForm } from '../components/ChangePassword';
 import AuthLayout, { FormError } from '../components/AuthLayout';
 
 export default function AdminLoginPage() {
@@ -9,6 +10,13 @@ export default function AdminLoginPage() {
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [pending, setPending] = useState(null); // دخل بكلمة مرور افتراضية
+
+  const enter = (token, user) => {
+    localStorage.setItem('admin_token', token);
+    localStorage.setItem('admin_user', JSON.stringify(user));
+    navigate('/admin/dashboard');
+  };
 
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -17,15 +25,22 @@ export default function AdminLoginPage() {
 
     try {
       const res = await authAPI.adminLogin({ email, password });
-      localStorage.setItem('admin_token', res.data.token);
-      localStorage.setItem('admin_user', JSON.stringify(res.data.user));
-      navigate('/admin/dashboard');
+      if (res.data.mustChangePassword) setPending({ token: res.data.token, user: res.data.user });
+      else enter(res.data.token, res.data.user);
     } catch (err) {
       setError(err.response?.data?.error || 'البريد أو كلمة المرور غير صحيحة.');
     } finally {
       setLoading(false);
     }
   };
+
+  if (pending) {
+    return (
+      <AuthLayout title="اختار كلمة مرور جديدة" description="كلمة المرور الحالية سهلة وأي حد يخمّنها، فلازم تغيّرها قبل ما تدخل." aside={{ title: 'حسابك ليك انت بس', body: 'كلمة مرور خاصة بيك بتحمي بياناتك ونتايجك.' }}>
+        <ChangePasswordForm known={password} token={pending.token} onDone={(token) => enter(token, pending.user)} />
+      </AuthLayout>
+    );
+  }
 
   return (
     <AuthLayout

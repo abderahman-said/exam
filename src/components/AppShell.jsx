@@ -1,5 +1,6 @@
-import React from 'react';
-import { LogOut } from 'lucide-react';
+import React, { useState } from 'react';
+import { KeyRound, LogOut } from 'lucide-react';
+import ChangePasswordModal from './ChangePassword';
 import Logo from './Logo';
 
 /**
@@ -23,12 +24,20 @@ export default function AppShell({
   children,
   contentClassName = '',
 }) {
+  const [changingPassword, setChangingPassword] = useState(false);
+  const tokenKey = { طالب: 'student_token', إدارة: 'admin_token' }[badge] || 'teacher_token';
+  const passwordButton = (
+    <button type="button" onClick={() => setChangingPassword(true)} className="btn-icon" aria-label="غيّر كلمة المرور" title="غيّر كلمة المرور">
+      <KeyRound className="w-[18px] h-[18px]" />
+    </button>
+  );
   const tabItems = [...nav, ...tools].slice(0, 4);
   const hasTabBar = tabItems.length > 1 || (primaryAction && tabItems.length > 0);
   const half = Math.ceil(tabItems.length / 2);
 
   return (
     <div className="min-h-screen bg-paper text-ink">
+      {changingPassword && <ChangePasswordModal tokenKey={tokenKey} onClose={() => setChangingPassword(false)} />}
 
       {/* ================= القائمة الجانبية (lg+) ================= */}
       <aside className="on-ink hidden lg:flex fixed inset-y-0 right-0 z-40 w-60 flex-col bg-ink text-white">
@@ -65,6 +74,7 @@ export default function AppShell({
               <p className="text-sm font-semibold truncate">{user.name}</p>
               <p className="text-xs text-ink-300 truncate">{context?.value || user.subtitle}</p>
             </div>
+            {passwordButton}
             {onLogout && (
               <button onClick={onLogout} className="btn-icon -ml-2" aria-label="تسجيل الخروج" title="تسجيل الخروج">
                 <LogOut className="w-[18px] h-[18px]" />
@@ -82,6 +92,7 @@ export default function AppShell({
           </button>
           <div className="flex items-center gap-1 min-w-0">
             {user && <span className="text-xs text-ink-200 truncate max-w-[160px]">{context?.value || user.name}</span>}
+            {passwordButton}
             {onLogout && (
               <button onClick={onLogout} className="btn-icon -ml-2" aria-label="تسجيل الخروج" title="تسجيل الخروج">
                 <LogOut className="w-[18px] h-[18px]" />

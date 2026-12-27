@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { authAPI } from '../services/api';
+import { ChangePasswordForm } from '../components/ChangePassword';
 import AuthLayout, { FormError } from '../components/AuthLayout';
 
 export default function StudentLoginPage() {
@@ -10,6 +11,13 @@ export default function StudentLoginPage() {
   const [directExamCode, setDirectExamCode] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [pending, setPending] = useState(null); // دخل بكلمة مرور افتراضية
+
+  const enter = (token, user) => {
+    localStorage.setItem('student_token', token);
+    localStorage.setItem('student_user', JSON.stringify(user));
+    navigate('/student/dashboard');
+  };
 
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -18,9 +26,8 @@ export default function StudentLoginPage() {
 
     try {
       const res = await authAPI.studentLogin({ phone, password });
-      localStorage.setItem('student_token', res.data.token);
-      localStorage.setItem('student_user', JSON.stringify(res.data.user));
-      navigate('/student/dashboard');
+      if (res.data.mustChangePassword) setPending({ token: res.data.token, user: res.data.user });
+      else enter(res.data.token, res.data.user);
     } catch (err) {
       setError(err.response?.data?.error || 'الرقم ده مش مسجّل عند أي مدرس، أو كلمة المرور غير صحيحة.');
     } finally {
@@ -34,6 +41,14 @@ export default function StudentLoginPage() {
     navigate(`/student/exam/${directExamCode.trim().toUpperCase()}`);
   };
 
+  if (pending) {
+    return (
+      <AuthLayout title="اختار كلمة مرور جديدة" description="كلمة المرور الحالية سهلة وأي حد يخمّنها، فلازم تغيّرها قبل ما تدخل." aside={{ title: 'حسابك ليك انت بس', body: 'كلمة مرور خاصة بيك بتحمي بياناتك ونتايجك.' }}>
+        <ChangePasswordForm known={password} token={pending.token} onDone={(token) => enter(token, pending.user)} />
+      </AuthLayout>
+    );
+  }
+
   return (
     <AuthLayout
       title="دخول الطالب"
@@ -42,7 +57,7 @@ export default function StudentLoginPage() {
         title: 'كل امتحاناتك عند كل مدرسينك في حساب واحد.',
         points: [
           'الامتحانات المفتوحة ومواعيدها',
-          'درجاتك وترتيبك في كل امتحان',
+          'درجاتك والصح والغلط في كل امتحان',
           'شرح أخطائك خطوة بخطوة',
         ],
       }}
@@ -104,7 +119,7 @@ export default function StudentLoginPage() {
             autoComplete="current-password"
             required
           />
-          <span className="field-hint">لو المدرس هو اللي سجّلك، كلمة المرور الافتراضية 123456.</span>
+          <span className="field-hint">أول مرة تدخل أو نسيتها؟ اطلبها من مدرسك.</span>
         </div>
 
         <button type="submit" disabled={loading} className="btn-primary btn-lg w-full">

@@ -4,7 +4,8 @@ import { RefreshCw } from 'lucide-react';
 import { adminAPI } from '../services/api';
 import { PageHeader } from './AppShell';
 import ActivatePlanModal from './ActivatePlanModal';
-import { notify } from './Feedback';
+import { confirmAction, notify } from './Feedback';
+import Modal, { ModalHeader } from './Modal';
 import ReceiptModal from './ReceiptModal';
 import AdminBillingSettings from './AdminBillingSettings';
 import AdminPilotMetrics from './AdminPilotMetrics';
@@ -30,6 +31,7 @@ export default function AdminPortal() {
 
   const [settings, setSettings] = useState(null);
   const [loadError, setLoadError] = useState('');
+  const [newPassword, setNewPassword] = useState(null); // { teacher, password } بتظهر مرة واحدة
   const [reviewing, setReviewing] = useState(null); // التحويل اللي بنراجع إيصاله
   const [activating, setActivating] = useState(null); // المعلم اللي بنفعّل له باقة
 
@@ -61,6 +63,11 @@ export default function AdminPortal() {
         setAiStatus(aiRes.data.status);
       }
     } catch (err) {
+      if (err.response?.status === 401) {
+        localStorage.removeItem('admin_token');
+        window.location.href = '/admin/login';
+        return;
+      }
       console.error(err);
       const message = err.response?.data?.error || 'راجع النت وجرّب تاني.';
       setLoadError(message);
@@ -87,6 +94,20 @@ export default function AdminPortal() {
   const refreshPlans = async () => {
     const res = await adminAPI.getTeachers();
     setTeachers(res.data.teachers || []);
+  };
+
+  const handleResetPassword = async (t) => {
+    if (!(await confirmAction({
+      title: `كلمة مرور جديدة لـ ${t.name}؟`,
+      body: 'اتأكد الأول إن اللي بيكلمك هو صاحب الحساب ومن رقمه. القديمة مش هتنفع بعدها.',
+      confirmLabel: 'اعمل كلمة جديدة',
+    }))) return;
+    try {
+      const { data } = await adminAPI.resetTeacherPassword(t.id);
+      setNewPassword({ teacher: t, password: data.password });
+    } catch (err) {
+      notify(err.response?.data?.error || 'كلمة المرور مااتغيّرتش. جرّب تاني.', 'error');
+    }
   };
 
   const handleSaveAIKey = async (e) => {
@@ -205,6 +226,7 @@ export default function AdminPortal() {
                     فكّره على واتساب
                   </a>
                 )}
+                <button type="button" onClick={() => handleResetPassword(t)} className="btn-ghost btn-sm">نسي كلمة المرور</button>
                 <button type="button" onClick={() => setActivating(t)} disabled={t.hasPendingPayment} className="btn-outline btn-sm">
                   فعّل باقة
                 </button>
@@ -333,6 +355,15 @@ export default function AdminPortal() {
           </div>
         </form>
       </section>
+
+      {newPassword && (
+        <Modal onClose={() => setNewPassword(null)} label="كلمة المرور الجديدة" className="sm:max-w-sm space-y-5">
+          <ModalHeader title="كلمة المرور الجديدة" description={`${newPassword.teacher.name}، ${newPassword.teacher.phone}`} onClose={() => setNewPassword(null)} />
+          <p className="rounded-lg bg-paper py-4 text-center"><bdi dir="ltr" className="text-2xl font-bold text-ink tracking-[0.12em] tabular select-all">{newPassword.password}</bdi></p>
+          <p className="text-sm text-ink-600">بتظهر مرة واحدة بس. ابعتها للمعلم وقوله يغيّرها من جوه حسابه.</p>
+          <button type="button" onClick={() => setNewPassword(null)} className="btn-primary w-full">تمام</button>
+        </Modal>
+      )}
 
       {activating && (
         <ActivatePlanModal teacher={activating} onClose={() => setActivating(null)} onActivated={handleActivated} />

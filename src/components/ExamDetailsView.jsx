@@ -1,8 +1,8 @@
 import React, { Suspense, lazy, useState, useEffect, useRef } from 'react';
-import { answersLabel, marksLabel, minutesLabel, questionsLabel, timesLabel } from '../utils/arabicCount';
+import { answersLabel, marksLabel, minutesLabel, questionsLabel, studentsLabel, timesLabel } from '../utils/arabicCount';
 import {
   AlertTriangle, ArrowRight, Camera, Check, Copy, CopyPlus, Download, Image as ImageIcon,
-  MessageSquare, Pencil, Printer, Share2, Shuffle, Sparkles,
+  MessageSquare, Pencil, Printer, Share2, Shuffle, Sparkles, Trash2,
 } from 'lucide-react';
 import { examsAPI, BACKEND_URL } from '../services/api';
 import { createParentResultWhatsAppLink, createExamShareWhatsAppLink } from '../utils/whatsapp';
@@ -181,6 +181,36 @@ export default function ExamDetailsView({ examId, onBack }) {
     autoGradedRef.current = examId;
     handleGradePending({ auto: true });
   }, [data, examId]);
+
+  const handleExportExcel = async () => {
+    try {
+      const { data: file } = await examsAPI.exportExcel(examId);
+      const url = URL.createObjectURL(file);
+      const link = Object.assign(document.createElement('a'), { href: url, download: `نتائج ${data.exam.title}.xlsx` });
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+    } catch {
+      notify('ملف Excel مااتحمّلش. جرّب تاني.', 'error');
+    }
+  };
+
+  const handleDeleteExam = async () => {
+    const taken = data.exam.attempts?.length || 0;
+    const ok = await confirmAction({
+      title: `تحذف امتحان ${data.exam.title}؟`,
+      body: taken > 0 ? `نتايج ${studentsLabel(taken)} هتتمسح معاه، من عندك ومن حساباتهم. الحذف مابيرجعش، فنزّل Excel الأول لو محتاجها.` : 'الحذف مابيرجعش.',
+      confirmLabel: 'احذف الامتحان',
+      danger: true,
+    });
+    if (!ok) return;
+    try {
+      await examsAPI.delete(examId);
+      notify('الامتحان اتحذف');
+      onBack();
+    } catch (err) {
+      notify(err.response?.data?.error || 'الامتحان مااتحذفش. جرّب تاني.', 'error');
+    }
+  };
 
   const handleReopen = async (item) => {
     const ok = await confirmAction({
@@ -402,14 +432,30 @@ export default function ExamDetailsView({ examId, onBack }) {
     setScanSubmitting(true);
     try {
       const { studentName, parentPhone, modelCode, answers, readingId } = scanReview;
-      await finishScan(await examsAPI.omrScanSubmit(exam.id, {
+      const paper = {
         studentName: studentName.trim(),
         parentPhone: parentPhone.trim(),
         modelCode,
         answers,
         readingId,
         confirmed: true
-      }));
+      };
+      let res;
+      try {
+        res = await examsAPI.omrScanSubmit(exam.id, paper);
+      } catch (err) {
+        const old = err.response?.data;
+        if (!old?.duplicate) throw err;
+        const replace = await confirmAction({
+          title: `${old.studentName} ليه نتيجة متسجلة`,
+          body: `درجته المتسجلة ${old.score} من ${exam.totalDegree}. لو بدّلتها، القديمة هتتمسح. ولو ده طالب تاني بنفس الاسم، ارجع واكتب رقم ولي أمره.`,
+          confirmLabel: 'بدّلها بالورقة دي',
+          danger: true,
+        });
+        if (!replace) return;
+        res = await examsAPI.omrScanSubmit(exam.id, { ...paper, replace: true });
+      }
+      await finishScan(res);
     } catch (err) {
       notify(err.response?.data?.error || 'فشل تسجيل الورقة', 'error');
     } finally {
@@ -505,13 +551,17 @@ export default function ExamDetailsView({ examId, onBack }) {
               <Shuffle className="w-4 h-4" />
               النماذج
             </button>
-            <a href={examsAPI.exportExcelUrl(exam.id)} download className="btn-outline">
+            <button type="button" onClick={handleExportExcel} className="btn-outline">
               <Download className="w-4 h-4" />
               Excel
-            </a>
+            </button>
             <button onClick={() => setShowDuplicateModal(true)} className="btn-outline" title="انسخ الامتحان لمجموعات تانية بمواعيد جديدة">
               <CopyPlus className="w-4 h-4" />
               كرّر
+            </button>
+            <button type="button" onClick={handleDeleteExam} className="btn-outline hover:text-pen hover:border-pen">
+              <Trash2 className="w-4 h-4" />
+              احذف
             </button>
           </div>
         </div>
@@ -683,6 +733,7 @@ export default function ExamDetailsView({ examId, onBack }) {
                       <p className="text-sm font-semibold text-ink">{att.studentName}</p>
                       {att.parentPhone && <p className="text-xs text-ink-500 tabular">{att.parentPhone}</p>}
                       <TabSwitch count={att.tabSwitchCount} />
+                      <LateSubmit att={att} minutes={exam.durationMins} />
                       <PendingReview answers={att.answers} />
                     </div>
                     <p className="text-left tabular shrink-0">
@@ -729,7 +780,7 @@ export default function ExamDetailsView({ examId, onBack }) {
                         <span className="text-ink-500"> من {exam.totalDegree}</span>
                       </td>
                       <td><Percent value={percentage} /></td>
-                      <td><TabSwitch count={att.tabSwitchCount} /></td>
+                      <td><TabSwitch count={att.tabSwitchCount} /><LateSubmit att={att} minutes={exam.durationMins} /></td>
                       <td className="text-ink-600 whitespace-nowrap tabular">
                         {att.submittedAt ? new Date(att.submittedAt).toLocaleTimeString('ar-EG-u-nu-latn', { hour: '2-digit', minute: '2-digit' }) : '-'}
                       </td>
@@ -1212,6 +1263,15 @@ function SectionHead({ title, description, count, children }) {
       {children}
     </div>
   );
+}
+
+// الطالب بيسلّم إجاباته المحفوظة لوحدها أول ما يرجع، فالتأخير بيظهر للمدرس ومابيمنعش التسليم
+const LATE_MINUTES = 5;
+function LateSubmit({ att, minutes }) {
+  if (!att.submittedAt || !att.startedAt) return null;
+  const late = Math.floor((new Date(att.submittedAt) - new Date(att.startedAt)) / 60000 - minutes);
+  if (late < LATE_MINUTES) return null;
+  return <span className="block text-xs text-warn-700">سلّم بعد وقته بـ {late < 120 ? minutesLabel(late) : 'أكتر من ساعتين'}</span>;
 }
 
 function PendingReview({ answers = [] }) {

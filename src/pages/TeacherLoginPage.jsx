@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { authAPI } from '../services/api';
+import { ChangePasswordForm } from '../components/ChangePassword';
 import AuthLayout, { FormError } from '../components/AuthLayout';
 
 export default function TeacherLoginPage() {
@@ -12,6 +13,13 @@ export default function TeacherLoginPage() {
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [pending, setPending] = useState(null); // دخل بكلمة مرور افتراضية
+
+  const enter = (token, user) => {
+    localStorage.setItem('teacher_token', token);
+    localStorage.setItem('teacher_user', JSON.stringify(user));
+    navigate('/teacher/dashboard');
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -26,15 +34,22 @@ export default function TeacherLoginPage() {
         res = await authAPI.teacherLogin({ phone, password });
       }
 
-      localStorage.setItem('teacher_token', res.data.token);
-      localStorage.setItem('teacher_user', JSON.stringify(res.data.user));
-      navigate('/teacher/dashboard');
+      if (res.data.mustChangePassword) setPending({ token: res.data.token, user: res.data.user });
+      else enter(res.data.token, res.data.user);
     } catch (err) {
       setError(err.response?.data?.error || 'رقم الموبايل أو كلمة المرور غير صحيحة. راجعهم وحاول مرة أخرى.');
     } finally {
       setLoading(false);
     }
   };
+
+  if (pending) {
+    return (
+      <AuthLayout title="اختار كلمة مرور جديدة" description="كلمة المرور الحالية سهلة وأي حد يخمّنها، فلازم تغيّرها قبل ما تدخل." aside={{ title: 'حسابك ليك انت بس', body: 'كلمة مرور خاصة بيك بتحمي بياناتك ونتايجك.' }}>
+        <ChangePasswordForm known={password} token={pending.token} onDone={(token) => enter(token, pending.user)} />
+      </AuthLayout>
+    );
+  }
 
   return (
     <AuthLayout
@@ -95,6 +110,7 @@ export default function TeacherLoginPage() {
             autoComplete={isRegister ? 'new-password' : 'current-password'}
             required
           />
+          <span className="field-hint">{isRegister ? '6 حروف أو أرقام على الأقل، وماتكونش سهلة زي 123456.' : 'نسيتها؟ كلّم إدارة كَنترول تعملك واحدة جديدة.'}</span>
         </div>
 
         <button type="submit" disabled={loading} className="btn-primary btn-lg w-full">

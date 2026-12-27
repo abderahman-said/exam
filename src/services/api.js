@@ -28,7 +28,7 @@ api.interceptors.request.use((config) => {
     token = localStorage.getItem('admin_token') || localStorage.getItem('teacher_token') || localStorage.getItem('student_token');
   }
 
-  if (token) {
+  if (token && !config.headers.Authorization) {
     config.headers.Authorization = `Bearer ${token}`;
   }
   return config;
@@ -39,6 +39,8 @@ export const authAPI = {
   teacherRegister: (data) => api.post('/auth/teacher/register', data),
   studentLogin: (data) => api.post('/auth/student/login', data),
   adminLogin: (data) => api.post('/auth/admin/login', data),
+  // token: دخول بكلمة مرور افتراضية، لسه ماتحفظش
+  changePassword: (data, token) => api.post('/auth/change-password', data, token ? { headers: { Authorization: `Bearer ${token}` } } : undefined),
   getMe: () => api.get('/auth/me'),
 };
 
@@ -58,6 +60,9 @@ export const groupsAPI = {
   approveStudent: (groupId, studentId) => api.post(`/groups/${groupId}/students/${studentId}/approve`),
   approveAllPending: (groupId) => api.post(`/groups/${groupId}/approve-all`),
   rejectStudent: (groupId, studentId) => api.delete(`/groups/${groupId}/students/${studentId}/reject`),
+  updateStudent: (groupId, studentId, data) => api.patch(`/groups/${groupId}/students/${studentId}`, data),
+  deleteStudent: (groupId, studentId) => api.delete(`/groups/${groupId}/students/${studentId}`),
+  resetPasswords: (groupId, studentIds) => api.post(`/groups/${groupId}/passwords`, studentIds ? { studentIds } : {}),
   importExcel: (groupId, formData) => api.post(`/groups/${groupId}/import-excel`, formData, {
     headers: { 'Content-Type': 'multipart/form-data' }
   }),
@@ -75,7 +80,9 @@ export const examsAPI = {
   }),
   duplicate: (id, data) => api.post(`/exams/${id}/duplicate`, data),
   updateSchedule: (id, data) => api.patch(`/exams/${id}/schedule`, data),
-  exportExcelUrl: (id) => `${API_BASE}/exams/${id}/export-excel?token=${localStorage.getItem('teacher_token') || localStorage.getItem('auth_token') || ''}`,
+  delete: (id) => api.delete(`/exams/${id}`),
+  // ملف مش رابط: التوكن في الرابط كان بيتسجّل في تاريخ المتصفح
+  exportExcel: (id) => api.get(`/exams/${id}/export-excel`, { responseType: 'blob' }),
   omrScanSubmit: (id, data) => api.post(`/exams/${id}/omr-scan`, data),
   aiGradeEssay: (data) => api.post('/exams/ai-grade-essay', data),
   // صفحة واحدة في الطلب
@@ -103,6 +110,7 @@ export const examsAPI = {
 export const adminAPI = {
   getStats: () => api.get('/admin/stats'),
   getTeachers: () => api.get('/admin/teachers'),
+  resetTeacherPassword: (id) => api.post(`/admin/teachers/${id}/reset-password`),
   activatePlan: (teacherId, data) => api.post(`/admin/teachers/${teacherId}/activate`, data),
   getPilotMetrics: (days) => api.get('/admin/pilot', { params: { days } }),
   getPayments: () => api.get('/admin/payments'),
