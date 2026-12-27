@@ -10,6 +10,7 @@ import Modal from './Modal';
 import MathText from './MathText';
 import { answersNote } from '../utils/examDates';
 import { fileToJpeg } from '../utils/image';
+import { countBlanks } from '../utils/extraction';
 
 const LETTERS = ['أ', 'ب', 'ج', 'د'];
 
@@ -596,7 +597,11 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
 /** الاختيارات متخزنة {أ: ...} أو [..., ...] بالترتيب */
 function byLetter(options) {
   if (!options || !Object.values(options).some(Boolean)) return null;
-  return Object.fromEntries(LETTERS.map((l, i) => [l, options[l] || options[i] || `الاختيار ${l}`]));
+  // حرف مش موجود خالص: السؤال فيه اختيارين أو تلاتة. موجود وفاضي: امتحان قديم، والحرف نفسه لسه اختيار
+  return Object.fromEntries(LETTERS
+    .map((l, i) => [l, options[l] ?? options[i]])
+    .filter(([, value]) => value !== undefined)
+    .map(([l, value]) => [l, value || `الاختيار ${l}`]));
 }
 
 /** نص السؤال متخزن JSON لو المدرس كتبه، ونص عادي لو بابل شيت */
@@ -652,7 +657,7 @@ function Question({ q, value, image, uploading, onAnswer, onPickPhoto, onUpload,
 
       {type === 'MCQ' && (options ? (
         <div className="mt-3 grid sm:grid-cols-2 gap-2">
-          {LETTERS.map((opt) => {
+          {Object.keys(options).map((opt) => {
             const picked = value === opt;
             return (
               <button
@@ -693,6 +698,7 @@ function Question({ q, value, image, uploading, onAnswer, onPickPhoto, onUpload,
         <div className="mt-3">
           <label htmlFor={fieldId} className="field-label">إجابتك</label>
           <input id={fieldId} type="text" value={value} onChange={(e) => onAnswer(e.target.value)} className="field" autoComplete="off" />
+          {countBlanks(title) > 1 && <span className="field-hint">فيه أكتر من فراغ. اكتبهم بالترتيب، وافصل بينهم بفاصلة.</span>}
         </div>
       )}
 

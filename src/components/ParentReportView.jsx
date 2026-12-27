@@ -8,6 +8,7 @@ import Logo from './Logo';
 import PrintDocument from './PrintDocument';
 import { PrintableCertificate, PrintableReport } from './PrintableResults';
 import { answersNote } from '../utils/examDates';
+import { answerText } from '../utils/answerText';
 
 /** نص الاختيار جنب حرفه. متخزنة {أ: ...} أو [..., ...] بالترتيب */
 const optionText = (options, letter) => {
@@ -171,7 +172,7 @@ export default function ParentReportView({ attemptId, onBack }) {
                   <p className="text-ink-600 whitespace-pre-line">
                     إجابة الطالب:{' '}
                     <span className={`font-semibold ${ans.isCorrect ? 'text-grade-700' : 'text-pen'}`}>
-                      <MathText>{ans.studentAnswer || 'ساب السؤال'}</MathText>
+                      <MathText>{answerText(ans.studentAnswer, ans.hasAnswerPhoto, 'ساب السؤال')}</MathText>
                       {isMcq && optionText(ans.options, ans.studentAnswer)}
                     </span>
                   </p>

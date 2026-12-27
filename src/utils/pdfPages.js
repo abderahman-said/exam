@@ -10,7 +10,7 @@ const assets = (dir) => new URL(`/pdfjs/${dir}/`, window.location.origin).href;
 const PAGE_SIDE = 1600;
 
 /** كل صفحة في الـ PDF لصورة JPEG. الملف بيتحمّل وقت الحاجة بس (شوف paper.js) */
-export async function pdfToJpegs(file, { maxPages, totalBytes, tooManyPages }) {
+export async function pdfToJpegs(file, { maxPages, totalBytes, pageBytes = Infinity, pageSide = PAGE_SIDE, tooManyPages }) {
   const task = getDocument({
     data: new Uint8Array(await file.arrayBuffer()),
     wasmUrl: assets('wasm'),
@@ -24,11 +24,11 @@ export async function pdfToJpegs(file, { maxPages, totalBytes, tooManyPages }) {
     for (let n = 1; n <= pdf.numPages; n += 1) {
       const page = await pdf.getPage(n);
       const size = page.getViewport({ scale: 1 });
-      const viewport = page.getViewport({ scale: PAGE_SIDE / Math.max(size.width, size.height) });
+      const viewport = page.getViewport({ scale: pageSide / Math.max(size.width, size.height) });
       const canvas = newCanvas(viewport.width, viewport.height);
       // print: الرسم مايقفش لو المدرس راح لتاب تاني
       await page.render({ canvas, viewport, intent: 'print' }).promise;
-      pages.push(await canvasToJpeg(canvas, totalBytes / pdf.numPages, `page-${n}.jpg`));
+      pages.push(await canvasToJpeg(canvas, Math.min(pageBytes, totalBytes / pdf.numPages), `page-${n}.jpg`));
       page.cleanup();
     }
     return pages;

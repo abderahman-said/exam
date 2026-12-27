@@ -1,7 +1,7 @@
 import React from 'react';
 
-/** اختيار ملف أو صورة: مساحة كبيرة للضغط، وبتشتغل من الكيبورد */
-export default function FileDrop({ icon: Icon, inputRef, accept, title, hint, onFile, onChange }) {
+/** اختيار ملف أو صورة: مساحة كبيرة للضغط، وبتشتغل من الكيبورد. multiple مع onChange */
+export default function FileDrop({ icon: Icon, inputRef, accept, title, hint, multiple, onFile, onChange }) {
   return (
     <label className="flex items-center gap-4 rounded-lg border border-dashed border-ink-400 px-4 py-5 cursor-pointer hover:bg-paper focus-within:ring-2 focus-within:ring-grade transition-colors">
       <Icon className="w-6 h-6 text-ink-500 shrink-0" />
@@ -13,6 +13,7 @@ export default function FileDrop({ icon: Icon, inputRef, accept, title, hint, on
         ref={inputRef}
         type="file"
         accept={accept}
+        multiple={multiple}
         className="sr-only"
         onChange={onChange || ((e) => {
           const file = e.target.files?.[0];
