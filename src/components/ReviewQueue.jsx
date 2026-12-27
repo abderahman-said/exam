@@ -3,6 +3,7 @@ import { Sparkles } from 'lucide-react';
 import { BACKEND_URL } from '../services/api';
 import MathText from './MathText';
 import { answersLabel } from '../utils/arabicCount';
+import { answerText } from '../utils/answerText';
 
 const TYPE_LABELS = { ESSAY: 'مقالي', FILL_BLANK: 'أكمل', MCQ: 'اختياري' };
 const imageSrc = (url) => (url.startsWith('http') || url.startsWith('data:') ? url : `${BACKEND_URL}${url}`);
@@ -66,7 +67,7 @@ function ReviewItem({ item, saving, onResolve }) {
         <div className="space-y-2 min-w-0">
           <dt className="text-xs text-ink-500">إجابة الطالب</dt>
           {(item.studentAnswer || !item.answerImageUrl) && (
-            <dd className="text-ink whitespace-pre-line break-words"><MathText>{item.studentAnswer || 'فارغ'}</MathText></dd>
+            <dd className="text-ink whitespace-pre-line break-words"><MathText>{answerText(item.studentAnswer)}</MathText></dd>
           )}
           {item.answerImageUrl && (
             <dd>
