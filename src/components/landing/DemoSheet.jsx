@@ -21,7 +21,7 @@ function parseKey(raw) {
 
 // إجابات طالب افتراضية لعرض التصحيح
 const SAMPLE_STUDENT = [0, 1, 1, 3, 1, 0, 2, 0, 2, 1];
-const SCAN_AT = 1100;
+const SCAN_AT = 500;
 const SCAN_MS = 1300;
 
 const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -35,8 +35,11 @@ export default function DemoSheet() {
   const [mode, setMode] = useState(() => (reducedMotion() ? 'graded' : 'key')); // 'key' | 'graded'
   const [scanning, setScanning] = useState(false);
   const timers = useRef([]);
+  const card = useRef(null);
+  const seen = useRef(null);
 
   const stopDemo = () => {
+    seen.current?.disconnect();
     timers.current.forEach(clearTimeout);
     timers.current = [];
     setScanning(false);
@@ -44,14 +47,23 @@ export default function DemoSheet() {
 
   useEffect(() => {
     if (reducedMotion()) return undefined;
-    timers.current = [
-      setTimeout(() => setScanning(true), SCAN_AT),
-      setTimeout(() => {
-        setScanning(false);
-        setMode('graded');
-      }, SCAN_AT + SCAN_MS),
-    ];
-    return () => timers.current.forEach(clearTimeout);
+    const io = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      io.disconnect();
+      timers.current = [
+        setTimeout(() => setScanning(true), SCAN_AT),
+        setTimeout(() => {
+          setScanning(false);
+          setMode('graded');
+        }, SCAN_AT + SCAN_MS),
+      ];
+    }, { threshold: 0.6 });
+    io.observe(card.current);
+    seen.current = io;
+    return () => {
+      io.disconnect();
+      timers.current.forEach(clearTimeout);
+    };
   }, []);
 
   const key = useMemo(() => parseKey(rawKey), [rawKey]);
@@ -65,7 +77,7 @@ export default function DemoSheet() {
   };
 
   return (
-    <div className="relative bg-white text-ink rounded-sheet shadow-lift">
+    <div ref={card} className="relative bg-white text-ink rounded-sheet shadow-lift">
       <div className="flex items-center justify-between gap-3 px-5 pt-5">
         <div className="min-w-0">
           <p className="font-bold text-base truncate">فيزياء، الوحدة الثالثة</p>

@@ -1,20 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Check } from 'lucide-react';
 import { plansAPI } from '../services/api';
 import { papersLabel, studentsLabel, timesLabel } from '../utils/arabicCount';
-
-function Included({ items, className = '' }) {
-  return (
-    <ul className={`space-y-2.5 text-sm ${className}`}>
-      {items.map((text) => (
-        <li key={text} className="flex items-start gap-2.5">
-          <Check className="w-4 h-4 mt-1 text-grade shrink-0" strokeWidth={2.5} />
-          {text}
-        </li>
-      ))}
-    </ul>
-  );
-}
 
 /** أسعار الصفحة الرئيسية. بتيجي من السيرفر، فأي تعديل من لوحة الأدمن بيظهر هنا */
 export default function PricingSection({ onStart }) {
@@ -26,78 +13,160 @@ export default function PricingSection({ onStart }) {
   }, []);
 
   return (
-    <section id="pricing" className="scroll-mt-16" aria-labelledby="pricing-title">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-16 sm:py-24">
-        <h2 id="pricing-title" className="font-bold text-xl sm:text-3xl">
-          جرّب مجاناً، وادفع على قد طلابك
-        </h2>
-        <p className="mt-3 text-base text-ink-600 max-w-xl">
-          سعر شهري ثابت حسب عدد الطلاب. اللي بتحصّله من طلابك كله ليك.
+    <section id="pricing" className="bg-paper scroll-mt-16" aria-labelledby="pricing-title">
+      <div className="max-w-6xl mx-auto px-5 sm:px-6 py-16 lg:py-28">
+        <h2 id="pricing-title" className="font-bold text-3xl lg:text-4xl">كام طالب عندك؟</h2>
+        <p className="mt-3 text-base text-ink-700 max-w-xl">
+          حرّك المؤشر لعدد طلابك، وهنعلّم على الباقة اللي تكفيك.
         </p>
 
         {failed && (
-          <p role="alert" className="mt-10 text-sm text-ink-600">
+          <p role="alert" className="mt-10 text-base text-ink-700">
             الأسعار ماظهرتش. حدّث الصفحة، أو سجّل مجاناً وهتلاقيها في صفحة «الاشتراك».
           </p>
         )}
-        {!pricing && !failed && <div className="mt-10 h-[420px] rounded-sheet skeleton" aria-hidden="true" />}
-
-        {pricing && (
-          <div className="sheet mt-10 grid lg:grid-cols-[minmax(0,340px)_1fr] animate-fade-in">
-            {/* المجاني */}
-            <div className="p-6 sm:p-8 flex flex-col border-b lg:border-b-0 lg:border-l border-rule">
-              <h3 className="font-bold text-base">مجاني</h3>
-              <p className="mt-2 font-bold text-2xl">0 <span className="text-base font-normal text-ink-500">ج.م</span></p>
-              <p className="mt-2 text-sm text-ink-600">من غير مدة. جرّب من المفتاح لحد تقرير ولي الأمر.</p>
-              <Included
-                className="mt-6 mb-8"
-                items={[
-                  studentsLabel(pricing.freeStudents),
-                  `تصحيح ${papersLabel(pricing.freePapers)} في الشهر`,
-                  'تقرير ولي الأمر على واتساب',
-                ]}
-              />
-              <button type="button" onClick={onStart} className="btn-primary btn-lg w-full mt-auto">
-                ابدأ مجاناً
-                <ArrowLeft className="w-4 h-4" />
-              </button>
-            </div>
-
-            {/* المدفوع: نفس المميزات، والفرق في عدد الطلاب بس */}
-            <div className="p-6 sm:p-8 grid md:grid-cols-2 gap-8">
-              <div>
-                <h3 className="font-bold text-base">الباقات الشهرية</h3>
-                <dl className="mt-3 divide-y divide-rule">
-                  {pricing.plans.map((p) => (
-                    <div key={p.students} className="flex items-baseline justify-between gap-3 py-3.5">
-                      <dt className="text-sm text-ink-700">لحد {studentsLabel(p.students)}</dt>
-                      <dd className="font-bold text-lg tabular whitespace-nowrap">
-                        {p.price.toLocaleString('en')} <span className="text-sm font-normal text-ink-500">ج.م</span>
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
-              </div>
-              <div>
-                <h3 className="font-bold text-base">كل الباقات فيها</h3>
-                <Included
-                  className="mt-5"
-                  items={[
-                    'امتحانات وتصحيح ورق من غير حد شهري',
-                    'تقرير ولي الأمر على واتساب',
-                    'استخراج الأسئلة من صورة الامتحان',
-                    'تصحيح المقالي بالذكاء الاصطناعي',
-                    pricing.aiMonthlyLimit > 0 && `شرح الأخطاء بالذكاء الاصطناعي: ${timesLabel(pricing.aiMonthlyLimit)} لكل طالب في الشهر`,
-                  ].filter(Boolean)}
-                />
-                <p className="mt-6 text-xs text-ink-500">
-                  من غير تجديد تلقائي: بتدفع الشهر اللي محتاجه بس. سجّل مجاناً، ولما تحب تكبر اختار باقتك من صفحة «الاشتراك».
-                </p>
-              </div>
-            </div>
-          </div>
-        )}
+        {!pricing && !failed && <div className="mt-8 lg:mt-12 h-[820px] lg:h-[430px] rounded-sheet skeleton" aria-hidden="true" />}
+        {pricing && <Plans pricing={pricing} onStart={onStart} />}
       </div>
     </section>
   );
+}
+
+const money = (n) => n.toLocaleString('en', { maximumFractionDigits: 1 });
+
+function Plans({ pricing, onStart }) {
+  const { plans, freeStudents, freePapers, aiMonthlyLimit } = pricing;
+  const stops = [{ students: freeStudents, price: 0 }, ...plans];
+  const most = stops[stops.length - 1].students;
+  // عدد الطلاب هو الأصل، والباقة بتتحدد منه: أصغر باقة تكفيه
+  const [count, setCount] = useState(plans[0]?.students ?? freeStudents);
+  const group = useRef(null);
+  const selected = stops.findIndex((s) => s.students >= count);
+  const plan = stops[selected];
+  const isFree = selected === 0;
+
+  // زي أي مجموعة راديو: الأسهم بتنقل الاختيار
+  const onKeyDown = (e) => {
+    const step = { ArrowLeft: 1, ArrowDown: 1, ArrowRight: -1, ArrowUp: -1 }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    const next = (selected + step + stops.length) % stops.length;
+    setCount(stops[next].students);
+    group.current.children[next].focus();
+  };
+
+  return (
+    <div className="animate-fade-in">
+      <div className="mt-8 lg:mt-12 bg-white rounded-sheet border border-rule overflow-hidden">
+        <div className="grid lg:grid-cols-2 gap-8 lg:gap-16 lg:items-center p-5 sm:p-8 lg:p-10">
+          <div>
+            <label htmlFor="students-count" className="block text-base text-ink-700">عدد طلابك</label>
+            <p className="mt-1 font-bold text-3xl lg:text-4xl tabular" aria-hidden="true">{studentsLabel(count)}</p>
+            <input
+              id="students-count"
+              type="range"
+              min={1}
+              max={most}
+              value={count}
+              onChange={(e) => setCount(Number(e.target.value))}
+              aria-valuetext={studentsLabel(count)}
+              className="count mt-3"
+              style={{ '--fill': `${most > 1 ? ((count - 1) / (most - 1)) * 100 : 100}%` }}
+            />
+          </div>
+          <div className="lg:border-s border-rule lg:ps-16">
+            <div aria-live="polite" className="min-h-[7.5rem]">
+              <p className="text-base text-ink-700">{isFree ? 'تكفيك الباقة المجانية' : `تكفيك باقة لحد ${studentsLabel(plan.students)}`}</p>
+              <p key={selected} className="mt-1 font-bold text-3xl lg:text-4xl tabular animate-pop">
+                {isFree ? 'مجاناً' : <>{money(plan.price)}<span className="text-lg font-normal text-ink-700"> ج.م في الشهر</span></>}
+              </p>
+              <p className="mt-1 text-sm text-ink-600 tabular">
+                {isFree ? `${papersLabel(freePapers)} في الشهر، من غير مدة ومن غير كارت بنك.` : `يعني ${money(plan.price / count)} ج.م على كل طالب. من غير تجديد تلقائي.`}
+              </p>
+            </div>
+            <button type="button" onClick={onStart} className="btn-primary btn-lg mt-4 w-full sm:w-auto">
+              ابدأ مجاناً
+              <ArrowLeft className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+
+        <div
+          ref={group}
+          role="radiogroup"
+          aria-labelledby="pricing-title"
+          onKeyDown={onKeyDown}
+          className="plans border-t border-rule"
+          style={{ '--cols': stops.length > 6 ? Math.ceil(stops.length / 2) : stops.length }}
+        >
+          {stops.map((s, i) => (
+            <button
+              key={i}
+              type="button"
+              role="radio"
+              aria-checked={i === selected}
+              aria-label={`${i === 0 ? '' : 'لحد '}${studentsLabel(s.students)}، ${s.price ? `${s.price} جنيه في الشهر` : 'مجاني'}`}
+              tabIndex={i === selected ? 0 : -1}
+              onClick={() => setCount(s.students)}
+              className="plan"
+            >
+              <span className="plan-bubble"><Check className="w-3.5 h-3.5" strokeWidth={3.5} /></span>
+              <span className="plan-name">{i === 0 ? studentsLabel(s.students) : `لحد ${studentsLabel(s.students)}`}</span>
+              <span className="plan-cost">
+                <span className="plan-price">{s.price ? money(s.price) : 'مجاني'}{s.price > 0 && <span className="plan-soft text-sm font-normal"> ج.م</span>}</span>
+                <span className="plan-soft block text-sm tabular">{s.price ? `${money(s.price / s.students)} ج.م للطالب` : 'للتجربة'}</span>
+              </span>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <Compare freePapers={freePapers} aiMonthlyLimit={aiMonthlyLimit} />
+    </div>
+  );
+}
+
+/** مقارنة على شكل ورقة إجابة. الباقات المدفوعة مميزاتها واحدة (requirePaidPlan في السيرفر)، فعمود واحد يكفيها */
+function Compare({ freePapers, aiMonthlyLimit }) {
+  const rows = [
+    ['تصحيح الورق بالكاميرا', `${papersLabel(freePapers)} في الشهر`, 'من غير حد'],
+    ['امتحان أونلاين بكود', true, true],
+    ['4 نماذج وورقة إجابة للطباعة', true, true],
+    ['تقرير ولي الأمر على واتساب', true, true],
+    ['كشف درجات Excel وشهادات', true, true],
+    ['استخراج الأسئلة من صورة', false, true],
+    ['كشف أسماء من صورة', false, true],
+    ['تصحيح المقالي بالذكاء الاصطناعي', false, true],
+    aiMonthlyLimit > 0 && ['مستر كَنترول يشرح للطالب غلطه', false, `${timesLabel(aiMonthlyLimit)} في الشهر للطالب`],
+  ].filter(Boolean);
+
+  return (
+    <div className="mt-14 lg:mt-20 grid lg:grid-cols-[1fr_1.7fr] gap-6 lg:gap-16 items-start">
+      <div className="lg:sticky lg:top-28">
+        <h3 className="font-bold text-2xl text-balance">كل الباقات المدفوعة فيها نفس المميزات</h3>
+        <p className="mt-3 text-base text-ink-700 max-w-sm">الفرق بينها في عدد الطلاب بس. سجّل مجاناً الأول، ولما تكبر اختار باقتك من صفحة «الاشتراك».</p>
+      </div>
+      <table className="compare">
+        <thead>
+          <tr><td><span className="sr-only">الميزة</span></td><th scope="col">المجانية</th><th scope="col">المدفوعة</th></tr>
+        </thead>
+        <tbody>
+          {rows.map(([name, free, paid]) => (
+            <tr key={name}>
+              <th scope="row">{name}</th>
+              <td><Answer value={free} /></td>
+              <td><Answer value={paid} /></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function Answer({ value }) {
+  if (typeof value === 'string') return <span className="block text-sm font-semibold tabular">{value}</span>;
+  return value
+    ? <span className="has"><Check className="w-4 h-4" strokeWidth={3} /><span className="sr-only">متاح</span></span>
+    : <span className="has-not"><span className="sr-only">مش متاح</span></span>;
 }

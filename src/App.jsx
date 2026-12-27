@@ -2,6 +2,7 @@ import React, { Suspense, lazy } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import LandingPage from './pages/LandingPage';
 import FeedbackHost from './components/Feedback';
+import { LogoMark } from './components/Logo';
 
 // تحميل كل بوابة عند الحاجة فقط لتقليل حجم التحميل الأول
 const TeacherLoginPage = lazy(() => import('./pages/TeacherLoginPage'));
@@ -18,7 +19,7 @@ const GroupRegisterPage = lazy(() => import('./pages/GroupRegisterPage'));
 function PageLoader() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-paper" role="status" aria-label="جارٍ التحميل">
-      <span className="spinner w-8 h-8 border-[3px] text-grade" />
+      <LogoMark size={48} className="animate-pulse" />
     </div>
   );
 }
