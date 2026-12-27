@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Bot, BookOpen, Award, AlertCircle, CreditCard } from 'lucide-react';
 import AppShell from '../components/AppShell';
 import StudentDashboard from '../components/StudentDashboard';
@@ -10,10 +10,11 @@ import { paymentsNotReady } from '../utils/payments';
 
 export default function StudentDashboardPage() {
   const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
   const [studentUser, setStudentUser] = useState(null);
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [chatContextQuestion, setChatContextQuestion] = useState(null);
-  const [activeTab, setActiveTab] = useState('available');
+  const [activeTab, setActiveTab] = useState(params.has('result') ? 'completed' : 'available');
   const [fees, setFees] = useState(null); // مصاريف الشهر عند كل معلم
 
   useEffect(() => {
@@ -58,6 +59,7 @@ export default function StudentDashboardPage() {
 
   const goTo = (tab) => {
     setActiveTab(tab);
+    if (params.has('result')) setParams({}); // نتيجة مفتوحة: نقفلها ونروح للقسم
     window.scrollTo({ top: 0 });
   };
 

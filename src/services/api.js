@@ -134,6 +134,7 @@ export const studentFeesAPI = {
 export const studentAPI = {
   login: (data) => api.post('/auth/student/login', data),
   getDashboard: () => api.get('/student/dashboard'),
+  getResult: (attemptId) => api.get(`/student/results/${attemptId}`),
   getPayments: () => api.get('/student/payments'),
   pay: (data) => api.post('/student/payments', data),
   getReceipt: (id) => api.get(`/student/payments/${id}/receipt`),

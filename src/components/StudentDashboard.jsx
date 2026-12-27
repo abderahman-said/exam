@@ -1,13 +1,15 @@
 import React, { useState, useEffect } from 'react';
-import { examsLabel, marksLabel, minutesLabel, questionsLabel } from '../utils/arabicCount';
+import { useSearchParams } from 'react-router-dom';
+import { answersLabel, examsLabel, marksLabel, minutesLabel, questionsLabel } from '../utils/arabicCount';
 import {
-  ArrowLeft, CheckCircle2, Clock, MessageSquare, Printer, Sparkles, Trophy,
+  ArrowLeft, CheckCircle2, Clock, MessageSquare, Printer, Trophy,
 } from 'lucide-react';
-import { examsAPI, studentAPI, BACKEND_URL } from '../services/api';
+import { examsAPI, studentAPI } from '../services/api';
 import { PageHeader } from './AppShell';
 import Certificate from './Certificate';
 import Modal, { ModalHeader } from './Modal';
-import MathText from './MathText';
+import QuestionReview from './QuestionReview';
+import StudentResult from './StudentResult';
 import { notify } from './Feedback';
 import PrintDocument from './PrintDocument';
 import StudentPayments from './StudentPayments';
@@ -24,7 +26,7 @@ export const TAB_TITLES = {
 };
 
 const TAB_HINTS = {
-  completed: 'كل امتحان سلّمته بدرجته، والشهادة لو جبت 85% أو أكتر.',
+  completed: 'افتح أي امتحان تشوف إجاباتك والصح والغلط. والشهادة لو جبت 85% أو أكتر.',
   errors: 'الأسئلة اللي غلطت فيها في كل امتحاناتك. راجعها قبل الامتحان الجاي.',
   payments: 'حوّل للمعلم مباشرة وارفع الإيصال، وهتلاقي الرد هنا.',
 };
@@ -36,6 +38,15 @@ export default function StudentDashboard({ onStartExam, onLogout, onOpenChatWith
   const [innerTab, setInnerTab] = useState('available'); // 'available' | 'completed' | 'errors' | 'payments'
   const activeTab = controlledTab ?? innerTab;
   const setActiveTab = (t) => (onTabChange ? onTabChange(t) : setInnerTab(t));
+  // نتيجة امتحان واحد مفتوحة. في الرابط، علشان زرار الرجوع في الموبايل يرجّع للقايمة
+  const [params, setParams] = useSearchParams();
+  const openAttemptId = params.get('result');
+  const [resultVersion, setResultVersion] = useState(0);
+  const openResult = (attemptId) => {
+    setActiveTab('completed');
+    setParams({ result: attemptId });
+    window.scrollTo({ top: 0 });
+  };
   const [directCode, setDirectCode] = useState('');
   const [errorSubjectFilter, setErrorSubjectFilter] = useState('ALL');
   
@@ -54,11 +65,9 @@ export default function StudentDashboard({ onStartExam, onLogout, onOpenChatWith
       const res = await studentAPI.getDashboard();
       setData(res.data);
       finishGrading(res.data.completedExams);
-      // إذا لم تكن هناك امتحانات مفتوحة وفيه امتحانات مكتملة، نفتح تبويب النتائج تلقائياً
-      if ((!res.data.availableExams || res.data.availableExams.length === 0) && res.data.completedExams && res.data.completedExams.length > 0) {
-        setActiveTab('completed');
-      }
     } catch (err) {
+      // الجلسة خلصت: صفحة الدخول أنفع من «حاول تاني» اللي مش هتنفع
+      if (err.response?.status === 401) onLogout?.();
       console.error(err);
     } finally {
       setLoading(false);
@@ -106,7 +115,8 @@ export default function StudentDashboard({ onStartExam, onLogout, onOpenChatWith
       const res = await studentAPI.submitAppeal(appealModal.item.id, appealModal.note);
       notify(res.data.message || 'طلب المراجعة وصل للمعلم');
       setAppealModal({ open: false, item: null, note: '', submitting: false });
-      await loadDashboard();
+      setResultVersion((v) => v + 1);
+      setData((await studentAPI.getDashboard()).data);
     } catch (err) {
       notify(err.response?.data?.error || 'تعذر إرسال طلب المراجعة حالياً', 'error');
       setAppealModal(prev => ({ ...prev, submitting: false }));
@@ -118,6 +128,17 @@ export default function StudentDashboard({ onStartExam, onLogout, onOpenChatWith
     if (!directCode.trim()) return;
     onStartExam(directCode.trim().toUpperCase(), data?.student?.name || '');
   };
+
+  const openAppeal = (item) => setAppealModal({ open: true, item, note: '', submitting: false });
+  const askTutor = (item) => onOpenChatWithQuestion?.({
+    questionIndex: item.questionIndex || 1,
+    questionText: item.questionText || 'سؤال في ' + (item.subject || 'المادة'),
+    studentAnswer: answerText(item.studentAnswer, item.hasAnswerPhoto),
+    correctAnswer: item.correctAnswer || 'غير محدد',
+    explanation: item.explanation || '',
+    subject: item.subject || 'مادة عامة',
+    examTitle: item.examTitle || 'الامتحان'
+  });
 
   if (loading) return <DashboardSkeleton />;
 
@@ -135,6 +156,8 @@ export default function StudentDashboard({ onStartExam, onLogout, onOpenChatWith
   const honorExamsCount = completedExams.filter(e => e.isHonorRoll).length;
   const firstName = student.name ? student.name.trim().split(/\s+/)[0] : 'يا بطل';
   const availableSubjects = ['ALL', ...new Set(errorBank.map(e => e.subject).filter(Boolean))];
+  const openExam = completedExams.find((e) => e.attemptId === openAttemptId);
+  const withSubject = (q) => ({ ...q, subject: openExam?.subject });
   const closeAi = () => setAiModal({ open: false, loading: false, data: null });
   const closeCertificate = () => setCertificateModal({ open: false, exam: null });
   const closeAppeal = () => setAppealModal({ open: false, item: null, note: '', submitting: false });
@@ -143,7 +166,19 @@ export default function StudentDashboard({ onStartExam, onLogout, onOpenChatWith
     <div className="space-y-6 text-right">
 
       {/* الترحيب + كود الامتحان + الأرقام: في الصفحة الأولى بس، علشان باقي التبويبات تبدأ بمحتواها */}
-      {activeTab === 'available' ? (
+      {openAttemptId ? (
+        <StudentResult
+          attemptId={openAttemptId}
+          version={resultVersion}
+          onBack={() => {
+            setActiveTab('completed');
+            setParams({});
+          }}
+          onExplain={(q) => handleRequestAiExplain(withSubject(q))}
+          onChat={(q) => askTutor(withSubject(q))}
+          onAppeal={openAppeal}
+        />
+      ) : activeTab === 'available' ? (
         <PageHeader
           title={`أهلاً يا ${firstName}`}
           description={
@@ -153,7 +188,7 @@ export default function StudentDashboard({ onStartExam, onLogout, onOpenChatWith
           }
           stats={[
             { label: 'امتحانات خلّصتها', value: stats.totalExamsTaken },
-            { label: 'متوسط درجاتك', value: `${stats.averagePercentage}%`, tone: 'text-grade' },
+            { label: 'متوسط درجاتك', value: stats.gradedExams === 0 ? '-' : `${stats.averagePercentage}%`, tone: stats.gradedExams === 0 ? 'text-ink' : stats.averagePercentage >= 50 ? 'text-grade' : 'text-pen' },
             { label: 'أسئلة للمراجعة', value: stats.totalErrorsToRevise },
             { label: 'شهادات التفوق', value: honorExamsCount },
           ]}
@@ -179,12 +214,12 @@ export default function StudentDashboard({ onStartExam, onLogout, onOpenChatWith
       )}
 
       {/* ================= الامتحانات المفتوحة ================= */}
-      {activeTab === 'available' && (
+      {!openAttemptId && activeTab === 'available' && (
         <section className="space-y-3">
           <h2 className="section-title">{TAB_TITLES.available}</h2>
           {availableExams.length === 0 ? (
-            <EmptyState title="خلّصت كل الامتحانات المتاحة">
-              لما المدرس ينزّل امتحان جديد هتلاقيه هنا. لحد وقتها راجع الأسئلة اللي في بنك أخطائك.
+            <EmptyState title={completedExams.length ? 'خلّصت كل الامتحانات المتاحة' : 'لسه مفيش امتحانات'}>
+              لما المدرس ينزّل امتحان جديد هتلاقيه هنا.{errorBank.length > 0 && ' لحد وقتها راجع الأسئلة اللي في بنك أخطائك.'}
             </EmptyState>
           ) : (
             availableExams.map((exam) => (
@@ -202,60 +237,54 @@ export default function StudentDashboard({ onStartExam, onLogout, onOpenChatWith
                     {exam.endsAt && <span className="font-semibold text-ink-700">آخر موعد {formatDeadline(exam.endsAt)}</span>}
                   </p>
                 </div>
-                <button onClick={() => onStartExam(exam.code, student.name)} className="btn-primary">
-                  ابدأ الامتحان
-                  <ArrowLeft className="w-4 h-4" />
-                </button>
+                {exam.startsAt && new Date(exam.startsAt) > new Date() ? (
+                  <span className="chip-ink h-auto py-1 whitespace-normal"><Clock className="w-3.5 h-3.5 shrink-0" />هيفتح {formatDeadline(exam.startsAt)}</span>
+                ) : (
+                  <button onClick={() => onStartExam(exam.code, student.name)} className="btn-primary">
+                    ابدأ الامتحان
+                    <ArrowLeft className="w-4 h-4" />
+                  </button>
+                )}
               </article>
             ))
           )}
         </section>
       )}
+      {!openAttemptId && activeTab === 'available' && completedExams.length > 0 && (
+        <section className="space-y-3">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="section-title">آخر نتايجك</h2>
+            {completedExams.length > 3 && <button type="button" onClick={() => setActiveTab('completed')} className="btn-ghost btn-sm">كل النتايج</button>}
+          </div>
+          <ul className="sheet divide-y divide-rule">
+            {completedExams.slice(0, 3).map((att) => <ResultRow key={att.attemptId} att={att} onOpen={() => openResult(att.attemptId)} />)}
+          </ul>
+        </section>
+      )}
 
       {/* ================= النتائج والشهادات ================= */}
-      {activeTab === 'completed' && (
+      {!openAttemptId && activeTab === 'completed' && (
         completedExams.length === 0 ? (
           <EmptyState title="لسه مسلّمتش أي امتحان">أول ما تسلّم امتحان هتلاقي درجتك هنا.</EmptyState>
         ) : (
           <ul className="sheet divide-y divide-rule">
             {completedExams.map((att) => (
-              <li key={att.attemptId} className="p-4 sm:px-5 flex flex-wrap items-center gap-x-5 gap-y-3">
-                <div className="min-w-0 flex-1 basis-48">
-                  <h3 className="text-sm font-semibold text-ink">{att.examTitle}</h3>
-                  <p className="text-xs text-ink-500">
-                    {[att.subject, new Date(att.submittedAt).toLocaleString('ar-EG-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short' })].filter(Boolean).join('، ')}
-                  </p>
-                  {att.answersHidden && <p className="mt-1 text-xs text-ink-600">{answersNote(att.answersAt)}</p>}
-                </div>
-                {att.ungraded > 0 ? (
-                  <span className="chip-ink"><Clock className="w-3.5 h-3.5" />{gradingLabel(att)}</span>
-                ) : (
-                  <>
-                    <p className="tabular text-sm text-ink-500">
-                      <span className="text-lg font-bold text-ink">{att.score}</span> من {att.totalDegree}
-                    </p>
-                    <span className={`w-14 justify-center tabular ${att.percentage >= 85 ? 'chip-grade' : att.percentage >= 50 ? 'chip-warn' : 'chip-pen'}`}>
-                      {att.percentage}%
-                    </span>
-                  </>
-                )}
-                {att.isHonorRoll && (
-                  <button onClick={() => setCertificateModal({ open: true, exam: att })} className="btn-outline btn-sm">
-                    <Trophy className="w-4 h-4" />
-                    شهادة التفوق
-                  </button>
-                )}
-              </li>
+              <ResultRow
+                key={att.attemptId}
+                att={att}
+                onOpen={() => openResult(att.attemptId)}
+                onCertificate={() => setCertificateModal({ open: true, exam: att })}
+              />
             ))}
           </ul>
         )
       )}
 
       {/* ================= بنك الأخطاء ================= */}
-      {activeTab === 'errors' && (
+      {!openAttemptId && activeTab === 'errors' && (
         errorBank.length === 0 ? (
           <EmptyState title="بنك أخطائك فاضي">
-            {completedExams.some((e) => e.answersHidden)
+            {completedExams.length === 0 ? 'أي سؤال تغلط فيه هتلاقيه هنا بإجابته الصح علشان تراجعه.' : completedExams.some((e) => e.ungraded > 0) ? 'لسه فيه إجابات بتتصحّح. أي سؤال تغلط فيه هينزل هنا.' : completedExams.some((e) => e.answersHidden)
               ? 'أسئلتك الغلط هتنزل هنا لما الإجابات الصح تظهر.'
               : 'كل إجاباتك في الامتحانات اللي فاتت كانت صح.'}
           </EmptyState>
@@ -285,20 +314,13 @@ export default function StudentDashboard({ onStartExam, onLogout, onOpenChatWith
               {errorBank
                 .filter(e => errorSubjectFilter === 'ALL' || e.subject === errorSubjectFilter)
                 .map((errItem) => (
-                  <ErrorCard
+                  <QuestionReview
                     key={errItem.id}
                     item={errItem}
+                    title={`سؤال ${errItem.questionIndex}، ${errItem.examTitle}`}
                     onExplain={() => handleRequestAiExplain(errItem)}
-                    onAppeal={() => setAppealModal({ open: true, item: errItem, note: '', submitting: false })}
-                    onChat={() => onOpenChatWithQuestion?.({
-                      questionIndex: errItem.questionIndex || errItem.questionNumber || 1,
-                      questionText: errItem.questionText || errItem.question || 'سؤال في ' + (errItem.subject || 'المادة'),
-                      studentAnswer: answerText(errItem.studentAnswer, errItem.hasAnswerPhoto),
-                      correctAnswer: errItem.correctAnswer || 'غير محدد',
-                      explanation: errItem.explanation || 'راجع المفهوم مع معلمك',
-                      subject: errItem.subject || 'مادة عامة',
-                      examTitle: errItem.examTitle || errItem.exam || 'الامتحان'
-                    })}
+                    onAppeal={() => openAppeal(errItem)}
+                    onChat={() => askTutor(errItem)}
                   />
                 ))}
             </div>
@@ -307,7 +329,7 @@ export default function StudentDashboard({ onStartExam, onLogout, onOpenChatWith
       )}
 
       {/* ================= سداد المصاريف ================= */}
-      {activeTab === 'payments' && <StudentPayments fees={fees} onReload={onFeesReload} />}
+      {!openAttemptId && activeTab === 'payments' && <StudentPayments fees={fees} onReload={onFeesReload} />}
 
       {/* ================= شرح السؤال بالذكاء الاصطناعي ================= */}
       {aiModal.open && (
@@ -466,90 +488,42 @@ function EmptyState({ title, children }) {
   );
 }
 
-const OPTION_LETTERS = ['أ', 'ب', 'ج', 'د', 'هـ', 'و'];
-
-function ErrorCard({ item, onExplain, onAppeal, onChat }) {
-  // الاختيارات ممكن تيجي مصفوفة (مفاتيحها أرقام) أو كائن بالحروف
-  const options = Object.entries(item.options && typeof item.options === 'object' ? item.options : {})
-    .filter(([, value]) => value)
-    .map(([key, value]) => ({ letter: /^\d+$/.test(key) ? OPTION_LETTERS[key] : key, value }));
-  const hasText = item.questionText && item.questionText !== `السؤال ${item.questionIndex}`;
-
+/** امتحان مسلّم: الدرجة أو حالتها، والدخول لتفاصيله */
+function ResultRow({ att, onOpen, onCertificate }) {
   return (
-    <article className="sheet p-4 sm:p-5">
-      <p className="text-xs text-ink-500">سؤال {item.questionIndex}، {item.examTitle}</p>
-      {hasText && <h3 className="mt-1 text-sm font-semibold text-ink whitespace-pre-line"><MathText>{item.questionText}</MathText></h3>}
-      {item.imageUrl && (
-        <img
-          src={item.imageUrl.startsWith('http') || item.imageUrl.startsWith('data:') ? item.imageUrl : `${BACKEND_URL}${item.imageUrl}`}
-          alt={`رسمة سؤال ${item.questionIndex}`}
-          loading="lazy"
-          className="mt-3 max-h-48 rounded-lg object-contain border border-rule"
-        />
-      )}
-
-      {options.length > 0 ? (
-        <ul className="mt-3 space-y-1.5 text-sm">
-          {options.map(({ letter, value }) => {
-            const correct = letter === item.correctAnswer;
-            const chosen = letter === item.studentAnswer;
-            return (
-              <li key={letter} className="flex items-center gap-2.5">
-                <span className={`bubble w-7 h-7 text-xs shrink-0 ${correct ? 'bubble-right' : chosen ? 'bubble-wrong' : ''}`}>{letter}</span>
-                <span className={correct ? 'font-semibold text-ink' : 'text-ink-600'}><MathText>{value}</MathText></span>
-                {correct && <span className="text-xs text-grade">الصح</span>}
-                {chosen && !correct && <span className="text-xs text-pen">إجابتك</span>}
-              </li>
-            );
-          })}
-          {!item.studentAnswer && <li className="text-xs text-pen">سبت السؤال ده فاضي.</li>}
-        </ul>
-      ) : (
-        <dl className="mt-3 space-y-2 text-sm">
-          <div>
-            <dt className="text-xs text-ink-500">إجابتك</dt>
-            <dd className="text-pen font-medium">{answerText(item.studentAnswer, item.hasAnswerPhoto)}</dd>
-          </div>
-          <div>
-            <dt className="text-xs text-ink-500">الإجابة الصحيحة</dt>
-            <dd className="text-grade-700 font-medium">{item.correctAnswer}</dd>
-          </div>
-        </dl>
-      )}
-
-      {item.explanation && (
-        <p className="mt-4 pt-3 border-t border-rule text-sm text-ink-600">
-          <span className="font-semibold text-ink-700">توضيح المعلم: </span>{item.explanation}
+    <li className="p-4 sm:px-5 flex flex-wrap items-center gap-x-5 gap-y-3">
+      <div className="min-w-0 flex-1 basis-48">
+        <h3 className="text-sm font-semibold text-ink break-words">{att.examTitle}</h3>
+        <p className="text-xs text-ink-500">
+          {[att.subject, new Date(att.submittedAt).toLocaleString('ar-EG-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short' })].filter(Boolean).join('، ')}
         </p>
-      )}
-
-      <div className="mt-4 flex flex-wrap gap-2">
-        <button onClick={onExplain} className="btn-primary btn-sm">
-          <Sparkles className="w-4 h-4" />
-          اشرحلي السؤال
-        </button>
-        <button onClick={onChat} className="btn-outline btn-sm">
-          <MessageSquare className="w-4 h-4" />
-          اسأل مستر كَنترول
-        </button>
-        {!['PENDING', 'APPROVED', 'REJECTED'].includes(item.appealStatus) && (
-          <button type="button" onClick={onAppeal} className="btn-ghost btn-sm">اطلب مراجعة الدرجة</button>
-        )}
+        {att.answersHidden && <p className="mt-1 text-xs text-ink-600">{answersNote(att.answersAt)}</p>}
+        {att.pendingReview > 0 && !att.ungraded && <p className="mt-1 text-xs text-warn-700">درجة مبدئية، المدرس لسه هيراجع {answersLabel(att.pendingReview)}.</p>}
       </div>
-
-      {item.needsReview && item.appealStatus !== 'PENDING' && (
-        <p className="mt-3 text-xs text-warn-700 flex items-center gap-1.5"><Clock className="w-4 h-4" />الإجابة دي لسه المدرس هيراجعها.</p>
+      {att.ungraded > 0 ? (
+        <span className="chip-ink"><Clock className="w-3.5 h-3.5" />{gradingLabel(att)}</span>
+      ) : (
+        <div className="flex items-center gap-4">
+          <p className="tabular text-sm text-ink-500">
+            <span className="text-lg font-bold text-ink">{att.score}</span> من {att.totalDegree}
+          </p>
+          <span className={`w-14 justify-center tabular ${att.percentage >= 85 ? 'chip-grade' : att.percentage >= 50 ? 'chip-warn' : 'chip-pen'}`}>
+            {att.percentage}%
+          </span>
+        </div>
       )}
-      {item.appealStatus === 'PENDING' && (
-        <p className="mt-3 text-xs text-warn-700 flex items-center gap-1.5"><Clock className="w-4 h-4" />طلب المراجعة عند المعلم.</p>
-      )}
-      {item.appealStatus === 'APPROVED' && (
-        <p className="mt-3 text-xs text-grade-700 flex items-center gap-1.5">
-          <CheckCircle2 className="w-4 h-4" />
-          المعلم قبل الطلب، والدرجة بقت {item.degreeEarned || 0} من {item.maxDegree || item.degree || 1}.
-        </p>
-      )}
-      {item.appealStatus === 'REJECTED' && <p className="mt-3 text-xs text-ink-600">المعلم راجع الطلب وأكّد الدرجة الأصلية.</p>}
-    </article>
+      <div className="flex gap-2">
+        {att.isHonorRoll && onCertificate && (
+          <button type="button" onClick={onCertificate} className="btn-ghost btn-sm">
+            <Trophy className="w-4 h-4" />
+            الشهادة
+          </button>
+        )}
+        <button type="button" onClick={onOpen} className="btn-outline btn-sm" aria-label={`${att.answersHidden ? 'شوف إجاباتك' : 'شوف الصح والغلط'} في ${att.examTitle}`}>
+          {att.answersHidden ? 'شوف إجاباتك' : 'الصح والغلط'}
+          <ArrowLeft className="w-4 h-4" />
+        </button>
+      </div>
+    </li>
   );
 }
