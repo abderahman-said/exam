@@ -1,39 +1,41 @@
 import { formatDeadline } from './examDates';
 import { monthLabel, teacherAccounts } from './payments';
 
-/**
- * توليد رابط واتساب لمشاركة نتيجة الامتحان مع ولي الأمر
- */
-export function createParentResultWhatsAppLink(parentPhone, studentName, examTitle, score, totalDegree, cheatCount, attemptId) {
-  if (!parentPhone) return '#';
-  
-  // تنظيف رقم الهاتف المصري (010, 011, 012, 015) وتحويله إلى صيغة دولية (2010...)
-  let cleanPhone = parentPhone.trim().replace(/[^0-9]/g, '');
-  if (cleanPhone.startsWith('0')) {
-    cleanPhone = '2' + cleanPhone;
-  }
+/** رقم واتساب بالصيغة الدولية، أو null لو الرقم ناقص */
+export function whatsappPhone(raw) {
+  const digits = String(raw || '')
+    .replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))
+    .replace(/[^0-9]/g, '')
+    .replace(/^00/, '');
+  const egyptian = digits.match(/^(?:20)?0?(1[0125]\d{8})$/);
+  if (egyptian) return `20${egyptian[1]}`;
+  // رقم من بره مصر بكود دولته
+  return /^(?!0|20)\d{11,15}$/.test(digits) ? digits : null;
+}
 
-  const percentage = totalDegree > 0 ? Math.round((score / totalDegree) * 100) : 0;
-  let statusEmoji = percentage >= 85 ? '🌟 ممتاز جداً' : percentage >= 70 ? '👏 جيد جداً' : percentage >= 50 ? '👍 تم الاجتياز' : '⚠️ يحتاج للمتابعة والمذاكرة';
+/** رسالة نتيجة الامتحان لولي الأمر */
+export function parentResultMessage(att, exam) {
+  const percentage = exam.totalDegree > 0 ? Math.round((att.score / exam.totalDegree) * 100) : 0;
+  const rating = percentage >= 85 ? '🌟 ممتاز جداً' : percentage >= 70 ? '👏 جيد جداً' : percentage >= 50 ? '👍 تم الاجتياز' : '⚠️ يحتاج للمتابعة والمذاكرة';
 
-  let message = `السلام عليكم ورحمة الله وبركاته 🌹%0A` +
-    `نود إبلاغ سيادتكم بنتيجة امتحان: *${examTitle}*%0A` +
-    `الطالب: *${studentName}*%0A` +
-    `الدرجة: *${score} من ${totalDegree}* (${percentage}%)%0A` +
-    `التقييم: *${statusEmoji}*%0A`;
+  return [
+    'السلام عليكم ورحمة الله وبركاته 🌹',
+    `نود إبلاغ سيادتكم بنتيجة امتحان: *${exam.title}*`,
+    `الطالب: *${att.studentName}*`,
+    `الدرجة: *${att.score} من ${exam.totalDegree}* (${percentage}%)`,
+    `التقييم: *${rating}*`,
+    ...(att.tabSwitchCount > 0 ? [`⚠️ *ملاحظة النظام:* تم رصد مغادرة صفحة الامتحان أثناء الحل ${att.tabSwitchCount} مرات.`] : []),
+    '',
+    '📄 *رابط التقرير الكامل وشهادة التقدير:*',
+    `${window.location.origin}/parent/report/${att.id}`,
+    '',
+    'مع تمنياتنا للطالب بالتوفيق والتميز المستمر 📚',
+  ].join('\n');
+}
 
-  if (cheatCount && cheatCount > 0) {
-    message += `⚠️ *ملاحظة النظام:* تم رصد مغادرة صفحة الامتحان أثناء الحل ${cheatCount} مرات.%0A`;
-  }
-
-  if (attemptId) {
-    const reportUrl = `${window.location.origin}/parent/report/${attemptId}`;
-    message += `%0A📄 *رابط التقرير الكامل وشهادة التقدير:*%0A${reportUrl}%0A`;
-  }
-
-  message += `%0Aمع تمنياتنا للطالب بالتوفيق والتميز المستمر 📚`;
-
-  return `https://wa.me/${cleanPhone}?text=${message}`;
+/** رابط واتساب بنتيجة الطالب. من غير رقم سليم، واتساب بيخلي المدرس يختار ولي الأمر بنفسه */
+export function createParentResultWhatsAppLink(att, exam) {
+  return `https://wa.me/${whatsappPhone(att.parentPhone) || ''}?text=${encodeURIComponent(parentResultMessage(att, exam))}`;
 }
 
 /**
@@ -59,10 +61,12 @@ export function createRenewalReminderLink(teacher) {
   const ended = new Date(teacher.subscriptionExpiresAt) < new Date();
   const date = new Date(teacher.subscriptionExpiresAt).toLocaleDateString('ar-EG-u-nu-latn');
   const plan = teacher.suggestedPlan;
-  const subject = teacher.hasPaid ? 'اشتراكك' : 'شهرك المجاني';
+  const [subject, over, ending] = teacher.hasPaid
+    ? ['اشتراكك', 'خلص', 'بيخلص']
+    : ['تجربتك المجانية', 'خلصت', 'بتخلص'];
   const lines = [
     `السلام عليكم ${teacher.name}، معاك كَنترول.`,
-    ended ? `${subject} خلص يوم ${date}، ونتايج طلابك محفوظة.` : `${subject} بيخلص يوم ${date}.`,
+    ended ? `${subject} ${over} يوم ${date}، ونتايج طلابك محفوظة.` : `${subject} ${ending} يوم ${date}.`,
     plan
       ? `باقة لحد ${plan.students} طالب بـ ${plan.price} ج.م في الشهر. تحب نفعّلها لك؟`
       : 'عدد طلابك أكبر من باقاتنا، نتفق على سعر خاص؟',

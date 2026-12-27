@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { ChevronDown } from 'lucide-react';
 import Brand from './Brand';
 
@@ -42,6 +42,7 @@ function useDisclosure() {
 export default function Header() {
   const login = useDisclosure();
   const menu = useDisclosure();
+  const home = useLocation().pathname === '/' ? '' : '/'; // الأقسام في الصفحة الرئيسية بس
 
   return (
     <header className="lp-sky">
@@ -49,7 +50,7 @@ export default function Header() {
         <Brand />
 
         <nav className="lp-nav" aria-label="أقسام الصفحة">
-          {SECTIONS.map(([href, label]) => <a key={href} href={href}>{label}</a>)}
+          {SECTIONS.map(([href, label]) => <a key={href} href={home + href}>{label}</a>)}
         </nav>
 
         <div className="lp-header-end">
@@ -85,7 +86,7 @@ export default function Header() {
               <span className="lp-burger" aria-hidden="true"><i /><i /><i /></span>
             </button>
             <nav id="mobile-menu" className="lp-pop" aria-label="القايمة" data-open={menu.open}>
-              {SECTIONS.map(([href, label]) => <a key={href} href={href} onClick={() => menu.setOpen(false)}>{label}</a>)}
+              {SECTIONS.map(([href, label]) => <a key={href} href={home + href} onClick={() => menu.setOpen(false)}>{label}</a>)}
               <hr />
               {LOGINS.map(([to, label]) => <Link key={to} to={to}>{label}</Link>)}
             </nav>

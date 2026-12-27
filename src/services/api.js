@@ -112,6 +112,7 @@ export const adminAPI = {
 
 export const subscriptionAPI = {
   get: () => api.get('/subscription'),
+  startTrial: () => api.post('/subscription/trial'),
   pay: (data) => api.post('/subscription/pay', data),
   getReceipt: (id) => api.get(`/subscription/payments/${id}/receipt`),
   updatePricing: (data) => api.put('/subscription/pricing', data),

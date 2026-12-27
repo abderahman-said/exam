@@ -71,7 +71,7 @@ function ConfirmDialog({ request }) {
 }
 
 export default function FeedbackHost() {
-  const { toasts, confirm } = useSyncExternalStore(subscribe, () => state);
+  const { toasts, confirm } = useSyncExternalStore(subscribe, () => state, () => state);
   const host = useRef(null);
 
   // popover بيخلي الرسالة تظهر فوق أي <dialog> مفتوح

@@ -1,7 +1,8 @@
-import { readFileSync, readdirSync } from 'node:fs'
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
+import { createServer, defineConfig } from 'vite'
 
 // ملفات pdf.js اللي بيطلبها وقت التشغيل بأسمائها: بتتنسخ من الحزمة نفسها علشان تفضل نفس إصدارها
 function pdfjsAssets() {
@@ -26,7 +27,52 @@ function pdfjsAssets() {
   }
 }
 
+/**
+ * بعد الـ build: كل صفحة في src/seo/pages.js بتتكتب HTML كامل، ومعاها sitemap.xml و robots.txt.
+ * باقي الموقع (الحسابات والتقارير) بياخد app.html الفاضية اللي فيها noindex. التوزيع في vercel.json
+ */
+function prerenderPages() {
+  let out
+  return {
+    name: 'prerender-pages',
+    apply: 'build',
+    configResolved(config) { out = join(config.root, config.build.outDir) },
+    async closeBundle(error) {
+      if (error) return
+      const shell = readFileSync(join(out, 'index.html'), 'utf8')
+      const swap = (html, name, value) => {
+        const parts = html.split(new RegExp(`<!--/?${name}-->`))
+        if (parts.length !== 3) throw new Error(`index.html: <!--${name}--> مش موجودة`)
+        return parts[0] + value + parts[2]
+      }
+      const fonts = ['400', '700'].map((w) => `<link rel="preload" as="font" type="font/woff2" crossorigin href="/fonts/readex-arabic-${w}.woff2" />`).join('\n    ')
+      const save = (name, text) => {
+        mkdirSync(dirname(join(out, name)), { recursive: true })
+        writeFileSync(join(out, name), text)
+      }
+
+      const server = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', logLevel: 'error' })
+      try {
+        const { PAGES, headOf, render, robots, sitemap } = await server.ssrLoadModule('/src/entry-prerender.jsx')
+        for (const page of PAGES) {
+          const body = await render(page.path)
+          if (!body.includes('<h1')) throw new Error(`${page.path} اترسمت من غير عنوان`)
+          const html = swap(swap(shell, 'head', headOf(page)), 'fonts', fonts)
+          if (!html.includes('<div id="root"></div>')) throw new Error('index.html: مكان الصفحة مش موجود')
+          save(join(page.path, 'index.html'), html.replace('<div id="root"></div>', () => `<div id="root">${body}</div>`))
+        }
+        save('app.html', shell)
+        save('404.html', shell)
+        save('robots.txt', robots())
+        save('sitemap.xml', sitemap())
+      } finally {
+        await server.close()
+      }
+    },
+  }
+}
+
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react(), pdfjsAssets()],
+  plugins: [react(), pdfjsAssets(), prerenderPages()],
 })

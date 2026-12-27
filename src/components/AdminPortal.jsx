@@ -14,10 +14,13 @@ import { PAYMENT_METHODS, formatDate } from '../utils/payments';
 const PLAN_STATES = {
   PAID: { label: 'مشترك', chip: 'chip-grade' },
   FREE: { label: 'مجاني', chip: 'chip-ink' },
-  TRIAL: { label: 'شهر مجاني', chip: 'chip-warn' },
+  TRIAL: { label: 'بيجرّب', chip: 'chip-warn' },
+  TRIAL_ENDED: { label: 'تجربته خلصت', chip: 'chip-pen' },
   GRACE: { label: 'في المهلة', chip: 'chip-warn' },
   EXPIRED: { label: 'منتهي', chip: 'chip-pen' },
 };
+
+const stateOf = (teacher) => (teacher.trialEnded ? 'TRIAL_ENDED' : teacher.planState);
 
 export default function AdminPortal() {
   const [stats, setStats] = useState(null);
@@ -186,11 +189,11 @@ export default function AdminPortal() {
               <div className="min-w-0">
                 <p className="flex items-center gap-2 flex-wrap text-sm font-semibold text-ink">
                   {t.name}
-                  <span className={PLAN_STATES[t.planState].chip}>{PLAN_STATES[t.planState].label}</span>
+                  <span className={PLAN_STATES[stateOf(t)].chip}>{PLAN_STATES[stateOf(t)].label}</span>
                   {t.hasPendingPayment && <span className="chip-ink">تحويل منتظر</span>}
                 </p>
                 <p className="mt-0.5 text-xs text-ink-600 tabular">
-                  {t.studentCount} من {studentsLabel(t.studentLimit)}، {examsLabel(t.examCount)}، {t.planState === 'FREE' ? 'من غير مدة' : `${t.planState === 'EXPIRED' || t.planState === 'GRACE' ? 'انتهى' : 'لحد'} ${formatDate(t.subscriptionExpiresAt)}`}
+                  {t.studentCount} من {studentsLabel(t.studentLimit)}، {examsLabel(t.examCount)}، {stateOf(t) === 'FREE' ? 'من غير مدة' : `${['EXPIRED', 'GRACE', 'TRIAL_ENDED'].includes(stateOf(t)) ? 'انتهى' : 'لحد'} ${formatDate(t.subscriptionExpiresAt)}`}
                 </p>
                 <p className="text-xs text-ink-500 tabular">
                   {t.centerName ? `${t.centerName}، ` : ''}<span dir="ltr">{t.phone}</span>

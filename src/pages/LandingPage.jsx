@@ -6,6 +6,7 @@ import Features from '../components/landing/Features';
 import Pricing from '../components/landing/Pricing';
 import Faq from '../components/landing/Faq';
 import Footer from '../components/landing/Footer';
+import { usePageTitle } from '../seo/usePageTitle';
 import '../components/landing/landing.css';
 
 // GSAP بيتحمّل لوحده بعد ما الصفحة تظهر، فلو اتأخر أو فشل المحتوى كله ظاهر في شكله النهائي.
@@ -18,6 +19,7 @@ const fontReady = () => Promise.all([400, 500, 600, 700].map((w) => document.fon
 export default function LandingPage() {
   const [motion, setMotion] = useState(loadedMotion);
   const moved = useRef(false);
+  usePageTitle('/');
 
   useEffect(() => {
     let left = false;

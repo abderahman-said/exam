@@ -1,8 +1,11 @@
 import React, { Suspense, lazy } from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { Routes, Route, Navigate } from 'react-router-dom';
 import LandingPage from './pages/LandingPage';
 import FeedbackHost from './components/Feedback';
 import { LogoMark } from './components/Logo';
+import { PAGES } from './seo/pages';
+
+const GUIDES = PAGES.filter((p) => p.path !== '/');
 
 // تحميل كل بوابة عند الحاجة فقط لتقليل حجم التحميل الأول
 const TeacherLoginPage = lazy(() => import('./pages/TeacherLoginPage'));
@@ -14,6 +17,7 @@ const StudentExamPage = lazy(() => import('./pages/StudentExamPage'));
 const AdminLoginPage = lazy(() => import('./pages/AdminLoginPage'));
 const AdminDashboardPage = lazy(() => import('./pages/AdminDashboardPage'));
 const ParentReportPage = lazy(() => import('./pages/ParentReportPage'));
+const GuidePage = lazy(() => import('./pages/GuidePage'));
 const GroupRegisterPage = lazy(() => import('./pages/GroupRegisterPage'));
 
 function PageLoader() {
@@ -26,11 +30,12 @@ function PageLoader() {
 
 export default function App() {
   return (
-    <BrowserRouter>
+    <>
       <Suspense fallback={<PageLoader />}>
         <Routes>
           {/* 1. البوابة العامة */}
           <Route path="/" element={<LandingPage />} />
+          {GUIDES.map(({ path }) => <Route key={path} path={path} element={<GuidePage path={path} />} />)}
 
           {/* 1.1 رابط انضمام الطلاب المباشر للمجموعة عبر الرابط أو QR كود */}
           <Route path="/join/group/:groupId" element={<GroupRegisterPage />} />
@@ -57,6 +62,6 @@ export default function App() {
         </Routes>
       </Suspense>
       <FeedbackHost />
-    </BrowserRouter>
+    </>
   );
 }

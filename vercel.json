@@ -1,13 +1,43 @@
 {
+  "trailingSlash": false,
   "rewrites": [
     {
-      "source": "/(.*)",
-      "destination": "/index.html"
+      "source": "/teacher/:path*",
+      "destination": "/app.html"
+    },
+    {
+      "source": "/student/:path*",
+      "destination": "/app.html"
+    },
+    {
+      "source": "/admin/:path*",
+      "destination": "/app.html"
+    },
+    {
+      "source": "/parent/:path*",
+      "destination": "/app.html"
+    },
+    {
+      "source": "/join/:path*",
+      "destination": "/app.html"
+    },
+    {
+      "source": "/owner-portal",
+      "destination": "/app.html"
     }
   ],
   "headers": [
     {
       "source": "/fonts/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    },
+    {
+      "source": "/assets/(.*)",
       "headers": [
         {
           "key": "Cache-Control",
