@@ -86,6 +86,7 @@ export const examsAPI = {
   },
   aiCheckKey: (data) => api.post('/exams/ai-check-key', data),
   gradePending: (id, auto = false) => api.post(`/exams/${id}/grade-pending`, { auto }),
+  reopenAttempt: (id, attemptId) => api.post(`/exams/${id}/attempts/${attemptId}/reopen`),
   approveSuggested: (id, answerIds) => api.post(`/exams/${id}/approve-suggested`, { answerIds }),
   retryGrading: (attemptId) => api.post(`/exams/attempts/${attemptId}/grade-pending`),
   // Student Portal

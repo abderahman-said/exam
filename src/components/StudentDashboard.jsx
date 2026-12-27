@@ -241,7 +241,7 @@ export default function StudentDashboard({ onStartExam, onLogout, onOpenChatWith
                   <span className="chip-ink h-auto py-1 whitespace-normal"><Clock className="w-3.5 h-3.5 shrink-0" />هيفتح {formatDeadline(exam.startsAt)}</span>
                 ) : (
                   <button onClick={() => onStartExam(exam.code, student.name)} className="btn-primary">
-                    ابدأ الامتحان
+                    {exam.inProgress ? 'كمّل الامتحان' : 'ابدأ الامتحان'}
                     <ArrowLeft className="w-4 h-4" />
                   </button>
                 )}

@@ -21,6 +21,12 @@ const PHOTO_OPEN_MS = 60 * 1000;
 const PHOTO_AWAY_MS = 3 * 60 * 1000;
 // أقصى انتظار لصورة بتترفع لما الامتحان يتسلّم لوحده
 const PHOTO_WAIT_MS = 15 * 1000;
+// قفل الصفحة وفتحها بسرعة refresh عادي. أطول من كده بيتحسب خروج من الامتحان
+const RELOAD_MS = 60 * 1000;
+
+const readSaved = (key) => {
+  try { return JSON.parse(localStorage.getItem(key)) || {}; } catch { return {}; }
+};
 
 export default function StudentExamPortal({ initialCode = '', onExit }) {
   // شاشات: 'join' | 'in_exam' | 'submitted'
@@ -51,6 +57,8 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
   const [autoSubmitReason, setAutoSubmitReason] = useState('');
   useAutoGrading(result?.attemptId, result?.autoGrading || 0, setResult);
   const timerRef = useRef(null);
+  const endsAtRef = useRef(0); // لحظة نهاية الوقت: العداد مابيقفش لو الجهاز نام
+  const joiningRef = useRef(false);
   const tabSwitchCountRef = useRef(0);
   const submitAnswersRef = useRef(null);
   const photoUploadsRef = useRef(new Set()); // صور إجابات لسه بتترفع
@@ -72,6 +80,8 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
   }, [initialCode]);
 
   const executeJoin = async (targetCode, targetName, targetPhone, targetStudentId) => {
+    if (joiningRef.current) return;
+    joiningRef.current = true;
     setLoading(true);
     setError('');
 
@@ -83,25 +93,33 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
         studentId: targetStudentId
       });
 
-      const { exam, attemptId: newAttemptId } = res.data;
+      const { exam, attemptId: newAttemptId, resumed } = res.data;
+      const seconds = res.data.secondsLeft ?? exam.durationMins * 60;
+
+      // رجع بعد refresh أو قطع نت: إجاباته محفوظة على جهازه
+      const saved = readSaved(`exam_answers_${newAttemptId}`);
+      const savedImages = readSaved(`exam_essay_images_${newAttemptId}`);
+      const hasSaved = Object.values(saved).some(Boolean) || Object.values(savedImages).some(Boolean);
+      if (resumed && seconds <= 0 && !hasSaved) {
+        // مابنسلّمش ورقة فاضية من نفسنا: ممكن يكون حلّ من جهاز تاني أو النت قطع عليه
+        setError('وقتك في الامتحان ده خلص من غير ما تسلّم، ومفيش إجابات محفوظة على الجهاز ده. كلّم مدرسك يفتحهولك تاني.');
+        return;
+      }
+
       setExamData(exam);
       setAttemptId(newAttemptId);
-      setTimeLeft(exam.durationMins * 60);
-
-      // استعادة إجابات مخزنة مؤقتاً لو النت قطع
-      const saved = localStorage.getItem(`exam_answers_${newAttemptId}`);
-      if (saved) {
-        try { setAnswers(JSON.parse(saved)); } catch (err) {}
-      }
-      const savedImgs = localStorage.getItem(`exam_essay_images_${newAttemptId}`);
-      if (savedImgs) {
-        try { setEssayImages(JSON.parse(savedImgs)); } catch (err) {}
-      }
-
+      setAnswers(saved);
+      setEssayImages(savedImages);
+      endsAtRef.current = Date.now() + seconds * 1000;
+      setTimeLeft(seconds);
+      tabSwitchCountRef.current = res.data.tabSwitchCount || 0;
+      setTabSwitchCount(tabSwitchCountRef.current);
       setStage('in_exam');
+      if (resumed && seconds > 0) notify('رجعت لامتحانك. إجاباتك اللي على الجهاز ده زي ما هي، والوقت مكمّل.');
     } catch (err) {
       setError(err.response?.data?.error || 'الكود غلط أو الامتحان انتهى. راجعه مع مدرسك.');
     } finally {
+      joiningRef.current = false;
       setLoading(false);
     }
   };
@@ -153,7 +171,19 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
 
     // 1. رصد مغادرة التاب الحقيقية فقط (التبديل لتاب آخر أو تصغير المتصفح)
     // لا يتأثر إطلاقاً بالنقر على الشاشة أو النقر داخل ملف الـ PDF
+    // الـ refresh بيخفي الصفحة زي الخروج منها، فمابيتحسبش غير لو طوّل برّه
+    const leftKey = `exam_left_${attemptId}`;
+    let leaving = false;
+    const handlePageHide = () => {
+      leaving = true;
+      localStorage.setItem(leftKey, String(Date.now()));
+    };
+    const handlePageShow = () => { leaving = false; };
+    const leftAt = Number(localStorage.getItem(leftKey));
+    localStorage.removeItem(leftKey);
+
     const handleVisibilityChange = () => {
+      if (leaving) return;
       const photo = photoRef.current;
       if (document.hidden) {
         if (photo && Date.now() - photo.openedAt < PHOTO_OPEN_MS) {
@@ -187,10 +217,21 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
       }
     };
 
+    if (tabSwitchCountRef.current >= 3) {
+      setAutoSubmitReason('الامتحان اتسلّم لوحده لأنك خرجت من الصفحة 3 مرات.');
+      submitWithoutAsking();
+    } else if (leftAt && Date.now() - leftAt > RELOAD_MS && endsAtRef.current > Date.now()) {
+      triggerCheatViolation('PAGE_CLOSED', 'قفل صفحة الامتحان ورجع بعد وقت');
+    }
+
+    window.addEventListener('pagehide', handlePageHide);
+    window.addEventListener('pageshow', handlePageShow);
     document.addEventListener('visibilitychange', handleVisibilityChange);
     window.addEventListener('keydown', handleKeyDown);
 
     return () => {
+      window.removeEventListener('pagehide', handlePageHide);
+      window.removeEventListener('pageshow', handlePageShow);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       window.removeEventListener('keydown', handleKeyDown);
     };
@@ -198,18 +239,16 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
 
   // مؤقت الامتحان التنازلي
   useEffect(() => {
-    if (stage !== 'in_exam' || timeLeft <= 0) return;
+    if (stage !== 'in_exam') return;
 
-    timerRef.current = setInterval(() => {
-      setTimeLeft(prev => {
-        if (prev <= 1) {
-          clearInterval(timerRef.current);
-          handleAutoSubmit();
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
+    const tick = () => {
+      const left = Math.max(0, Math.ceil((endsAtRef.current - Date.now()) / 1000));
+      setTimeLeft(left);
+      if (left > 0) return;
+      clearInterval(timerRef.current);
+      handleAutoSubmit();
+    };
+    timerRef.current = setInterval(tick, 1000);
 
     return () => clearInterval(timerRef.current);
   }, [stage]);
@@ -318,6 +357,7 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
       // تنظيف الكاش المحلي
       localStorage.removeItem(`exam_answers_${attemptId}`);
       localStorage.removeItem(`exam_essay_images_${attemptId}`);
+      localStorage.removeItem(`exam_left_${attemptId}`);
     } catch (err) {
       notify(err.response?.data?.error || 'الامتحان مااتسلّمش. إجاباتك محفوظة، راجع النت واضغط «سلّم» تاني.', 'error');
     } finally {

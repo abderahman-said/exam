@@ -62,6 +62,7 @@ export default function ExamDetailsView({ examId, onBack }) {
   const [savingGradeId, setSavingGradeId] = useState(null);
   const [distributingBonusId, setDistributingBonusId] = useState(null);
   const [gradingPending, setGradingPending] = useState(false);
+  const [reopeningId, setReopeningId] = useState(null);
   const [approving, setApproving] = useState(false);
   const autoGradedRef = useRef(null); // الامتحان اللي حاولنا نصحّح الباقي منه لوحدنا
 
@@ -178,6 +179,25 @@ export default function ExamDetailsView({ examId, onBack }) {
     autoGradedRef.current = examId;
     handleGradePending({ auto: true });
   }, [data, examId]);
+
+  const handleReopen = async (item) => {
+    const ok = await confirmAction({
+      title: `تدّي ${item.studentName} وقته من الأول؟`,
+      body: `هيرجع لنفس الامتحان ومعاه ${minutesLabel(data.exam.durationMins)} كاملة.`,
+      confirmLabel: 'ادّيله وقت جديد',
+    });
+    if (!ok) return;
+    setReopeningId(item.attemptId);
+    try {
+      await examsAPI.reopenAttempt(examId, item.attemptId);
+      notify(`${item.studentName} يقدر يدخل الامتحان دلوقتي بنفس الكود`);
+      await loadExamDetails();
+    } catch (err) {
+      notify(err.response?.data?.error || 'الوقت ماتجددش. جرّب تاني.', 'error');
+    } finally {
+      setReopeningId(null);
+    }
+  };
 
   const handleApproveAll = async (items) => {
     const ok = await confirmAction({
@@ -563,6 +583,34 @@ export default function ExamDetailsView({ examId, onBack }) {
             onApproveAll={handleApproveAll}
             onResolve={handleResolveReview}
           />
+        </section>
+      )}
+
+      {/* ===== دخلوا ولسه ماسلّموش ===== */}
+      {data.unfinished?.length > 0 && (
+        <section className="sheet">
+          <SectionHead
+            title="دخلوا ولسه ماسلّموش"
+            count={data.unfinished.length}
+            description="مش محسوبين في النتايج. لو النت أو الموبايل فصل على طالب ووقته خلص، ادّيله وقت جديد."
+          />
+          <ul className="divide-y divide-rule border-t border-rule">
+            {data.unfinished.map((item) => (
+              <li key={item.attemptId} className="px-4 sm:px-5 py-3 flex items-center gap-3">
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-semibold text-ink">{item.studentName}</p>
+                  <p className="text-xs text-ink-500">
+                    {item.secondsLeft > 0 ? `بيحل دلوقتي، فاضله ${minutesLabel(Math.ceil(item.secondsLeft / 60))}` : 'وقته خلص من غير ما يسلّم'}
+                  </p>
+                </div>
+                {item.secondsLeft === 0 && (
+                  <button type="button" onClick={() => handleReopen(item)} disabled={reopeningId === item.attemptId} className="btn-outline btn-sm shrink-0">
+                    ادّيله وقت جديد
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
         </section>
       )}
 
