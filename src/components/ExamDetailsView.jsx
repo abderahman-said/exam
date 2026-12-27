@@ -628,7 +628,7 @@ export default function ExamDetailsView({ examId, onBack }) {
                   </span>
                   <span className="w-20 shrink-0 text-xs text-ink-600 tabular">{q.wrongRate}% غلط</span>
                 </div>
-                {q.correctAnswer && <span className="text-xs text-ink-500 truncate max-w-[220px]">الصح: <span className="font-semibold text-grade">{q.correctAnswer}</span></span>}
+                {q.correctAnswer && <span className="text-xs text-ink-500 truncate max-w-[220px]">الصح: <span className="font-semibold text-grade"><MathText>{q.correctAnswer}</MathText></span></span>}
                 {q.anomaly && (
                   <button
                     onClick={() => handleBonusDegree(q.anomaly.questionId, q.index)}
@@ -1080,7 +1080,7 @@ export default function ExamDetailsView({ examId, onBack }) {
                     )}
 
                     {q.correctAnswer && !isCorrect && (
-                      <p><span className="text-ink-500">الإجابة الصحيحة: </span><span className="font-medium text-grade-700">{q.correctAnswer}</span></p>
+                      <p><span className="text-ink-500">الإجابة الصحيحة: </span><span className="font-medium text-grade-700"><MathText>{q.correctAnswer}</MathText></span></p>
                     )}
                     {isEssay && modelSteps && (
                       <p><span className="text-ink-500">خطوات الحل: </span><span className="text-ink-700 whitespace-pre-line"><MathText>{modelSteps}</MathText></span></p>

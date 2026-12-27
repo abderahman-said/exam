@@ -8,6 +8,7 @@ import { examsAPI, studentAPI } from '../services/api';
 import { PageHeader } from './AppShell';
 import Certificate from './Certificate';
 import Modal, { ModalHeader } from './Modal';
+import MathText from './MathText';
 import QuestionReview from './QuestionReview';
 import StudentResult from './StudentResult';
 import { notify } from './Feedback';
@@ -354,18 +355,18 @@ export default function StudentDashboard({ onStartExam, onLogout, onOpenChatWith
           ) : (
             <div className="space-y-5 text-sm">
               <section>
-                <h3 className="font-semibold text-pen">ليه إجابتك ({aiModal.data?.studentChoice}) مش صح</h3>
-                <p className="mt-1 text-ink-700">{aiModal.data?.analysis}</p>
+                <h3 className="font-semibold text-pen">ليه إجابتك (<MathText>{aiModal.data?.studentChoice}</MathText>) مش صح</h3>
+                <p className="mt-1 text-ink-700"><MathText>{aiModal.data?.analysis}</MathText></p>
               </section>
 
               <section>
-                <h3 className="font-semibold text-grade">إزاي توصل للإجابة ({aiModal.data?.correctChoice})</h3>
+                <h3 className="font-semibold text-grade">إزاي توصل للإجابة (<MathText>{aiModal.data?.correctChoice}</MathText>)</h3>
                 <ol className="mt-2 space-y-2 list-decimal pr-5 marker:text-ink-500 marker:font-semibold text-ink-700">
-                  {aiModal.data?.steps?.map((step, idx) => <li key={idx} className="pr-1">{step}</li>)}
+                  {aiModal.data?.steps?.map((step, idx) => <li key={idx} className="pr-1"><MathText>{step}</MathText></li>)}
                 </ol>
               </section>
 
-              {aiModal.data?.goldenRule && <p className="note note-grade">{aiModal.data.goldenRule}</p>}
+              {aiModal.data?.goldenRule && <p className="note note-grade"><MathText>{aiModal.data.goldenRule}</MathText></p>}
               {aiModal.data?.examTip && <p className="text-ink-600">{aiModal.data.examTip}</p>}
 
               <button
@@ -438,7 +439,7 @@ export default function StudentDashboard({ onStartExam, onLogout, onOpenChatWith
             />
             <p className="note">
               <span className="block text-xs text-ink-500">إجابتك المسجلة</span>
-              {answerText(appealModal.item.studentAnswer, appealModal.item.hasAnswerPhoto)}
+              <MathText>{answerText(appealModal.item.studentAnswer, appealModal.item.hasAnswerPhoto)}</MathText>
             </p>
             <div>
               <label htmlFor="appeal-note" className="field-label">سبب الطلب (اختياري)</label>

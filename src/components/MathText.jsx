@@ -1,13 +1,41 @@
 import React from 'react';
+import { parseMath } from '../utils/mathText';
 
-// المعادلة جوه كلام عربي بتتقلب على الشاشة: 1/R = 1/R1 + 1/R2 بتظهر من اليمين، و3 cm بتظهر cm 3.
-// بنعزل كل جزء فيه حروف إنجليزي أو أرقام مع علامة حساب، ونعرضه من الشمال لليمين
-const FORMULA = /([(√-]?[A-Za-z0-9Α-Ωα-ωπµ][A-Za-z0-9Α-Ωα-ωπµ\s+\-−*/^=().,×÷·√²³°%<>≤≥±]*[A-Za-z0-9Α-Ωα-ωπµ)²³°%])/g;
-const isFormula = (text) => (/[+\-−*/^=×÷·√<>≤≥±]/.test(text) && /[A-Za-z0-9Α-Ωα-ω]/.test(text))
-  || (/\d/.test(text) && /[A-Za-zΑ-Ωα-ωµ]/.test(text));
-
+/** نص فيه معادلات: الاتجاه مظبوط، والكسر بسط فوق مقام، والأس والجذر في مكانهم */
 export default function MathText({ children }) {
-  return String(children ?? '').split(FORMULA).map((part, i) => (
-    i % 2 === 1 && isFormula(part) ? <bdi key={i} dir="ltr">{part}</bdi> : part
-  ));
+  return <Parts parts={parseMath(children)} />;
+}
+
+function Parts({ parts }) {
+  return parts.map((part, i) => <Part key={i} part={part} />);
+}
+
+function Side({ side, className }) {
+  return <span dir={side.rtl ? 'rtl' : 'ltr'} className={className}><Parts parts={side.parts} /></span>;
+}
+
+function Part({ part }) {
+  switch (part.type) {
+    case 'ltr':
+      return <bdi dir="ltr"><Parts parts={part.parts} /></bdi>;
+    case 'fraction':
+      return (
+        <span role="math" aria-label={part.source} className="inline-flex flex-col items-center align-middle mx-1 text-[0.95em] leading-tight whitespace-nowrap">
+          <Side side={part.top} className="px-1 pb-0.5" />
+          <Side side={part.bottom} className="px-1 pt-0.5 border-t-[1.5px] border-current self-stretch text-center" />
+        </span>
+      );
+    case 'power':
+      return <sup className="text-[0.75em] leading-none"><Side side={part.value} /></sup>;
+    case 'root':
+      return (
+        <span dir="ltr" role="math" aria-label={part.source} className="whitespace-nowrap">
+          √<Side side={part.value} className="border-t border-current px-0.5" />
+        </span>
+      );
+    case 'box':
+      return <span role="img" aria-label="خانة فاضية" className="inline-block w-[1.3em] h-[1.3em] mx-1 align-middle rounded border-[1.5px] border-current" />;
+    default:
+      return part.value;
+  }
 }

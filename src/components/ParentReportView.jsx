@@ -14,7 +14,7 @@ import { gradingLabel, useAutoGrading } from '../utils/useAutoGrading';
 /** نص الاختيار جنب حرفه. متخزنة {أ: ...} أو [..., ...] بالترتيب */
 const optionText = (options, letter) => {
   const text = options?.[letter] || options?.[['أ', 'ب', 'ج', 'د'].indexOf(letter)];
-  return text ? ` (${text})` : '';
+  return text ? <> (<MathText>{text}</MathText>)</> : null;
 };
 
 export default function ParentReportView({ attemptId, onBack }) {
@@ -208,7 +208,7 @@ export default function ParentReportView({ attemptId, onBack }) {
                     <p className="text-ink-600 whitespace-pre-line">خطوات الحل: <MathText>{ans.modelSteps}</MathText></p>
                   )}
                   {ans.explanation && ans.explanation !== ans.correctAnswer && ans.explanation !== ans.modelSteps && (
-                    <p className="text-ink-500 whitespace-pre-line">{ans.explanation}</p>
+                    <p className="text-ink-500 whitespace-pre-line"><MathText>{ans.explanation}</MathText></p>
                   )}
                 </div>
                 <span className={`shrink-0 text-sm font-semibold tabular ${ans.isCorrect ? 'text-grade-700' : 'text-ink-500'}`}>
