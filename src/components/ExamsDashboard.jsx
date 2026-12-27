@@ -4,6 +4,7 @@ import {
   Plus, Search, X, Copy, Check, Share2, CopyPlus, ChevronLeft, Sparkles, FileText,
 } from 'lucide-react';
 import { createExamShareWhatsAppLink } from '../utils/whatsapp';
+import { formatDeadline } from '../utils/examDates';
 import DuplicateExamModal from './DuplicateExamModal';
 import { PageHeader } from './AppShell';
 
@@ -58,7 +59,8 @@ export default function ExamsDashboard({
       code,
       exam.durationMins,
       exam._count?.questions || 0,
-      exam.endsAt
+      exam.endsAt,
+      exam.startsAt
     );
     window.open(link, '_blank');
   };
@@ -223,6 +225,9 @@ export default function ExamsDashboard({
                         {extraGroups > 0 && ` و${extraGroups} أخرى`}
                         {groupSubject && `، ${groupSubject}`}
                       </p>
+                      {exam.startsAt && new Date(exam.startsAt) > new Date() && (
+                        <p className="mt-0.5 text-xs font-semibold text-ink-700">هيفتح {formatDeadline(exam.startsAt)}</p>
+                      )}
                     </div>
                   </div>
 

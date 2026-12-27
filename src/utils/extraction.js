@@ -115,5 +115,8 @@ export function findProblem(questions) {
   return null;
 }
 
+/** السؤال بيشاور على سؤال تاني برقمه. نفس قاعدة السيرفر: الامتحان ده ترتيبه مابيتغيّرش */
+export const namesQuestionNumber = (text) => /(?:السؤال|سؤال)\s*(?:رقم)?\s*[([]?\s*[\d٠-٩]|\bquestion\s*(?:no\.?|number)?\s*\d/i.test(text);
+
 /** عدد الفراغات في سؤال أكمل. نفس قاعدة التصحيح على السيرفر */
 export const countBlanks = (text) => (String(text).match(/(?:\.\s?){3,}|…+|_{2,}|-{4,}/g) || []).length;

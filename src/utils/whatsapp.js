@@ -41,15 +41,17 @@ export function createParentResultWhatsAppLink(att, exam) {
 /**
  * توليد رابط واتساب لنشر الامتحان في جروب الدفعة / السنتر
  */
-export function createExamShareWhatsAppLink(examTitle, code, durationMins, totalQuestions, endsAt) {
+export function createExamShareWhatsAppLink(examTitle, code, durationMins, totalQuestions, endsAt, startsAt) {
+  const later = startsAt && new Date(startsAt) > new Date();
   const message = `📢 *تنبيه هام للطلاب الأعزاء:*%0A` +
-    `تم فتح امتحان جديد: *${examTitle}*%0A` +
+    `${later ? 'امتحان جديد' : 'تم فتح امتحان جديد'}: *${encodeURIComponent(examTitle)}*%0A` +
     `⏱️ مدة الامتحان: *${durationMins} دقيقة*%0A` +
     `📝 عدد الأسئلة: *${totalQuestions} سؤال*%0A` +
+    (later ? `🕒 هيفتح: *${formatDeadline(startsAt)}*%0A` : '') +
     (endsAt ? `📅 آخر موعد للتسليم: *${formatDeadline(endsAt)}*%0A` : '') +
     `%0A` +
     `🔑 كود الدخول الخاص بكم: *${code}*%0A` +
-    `يمكنكم الدخول عبر المنصة وبدء الحل الآن فوراً بالتوفيق للجميع! 🎯`;
+    (later ? `الدخول هيكون من ميعاد الفتح، بالتوفيق للجميع! 🎯` : `يمكنكم الدخول عبر المنصة وبدء الحل الآن فوراً بالتوفيق للجميع! 🎯`);
 
   return `https://wa.me/?text=${message}`;
 }

@@ -1,15 +1,19 @@
 import React, { useState } from 'react';
 import { examsAPI } from '../services/api';
-import { daysFromNow, endOfDayISO, formatDeadline, toDayInput } from '../utils/examDates';
+import { daysFromNow, endOfDayISO, formatDeadline, toDateTimeInput, toDayInput } from '../utils/examDates';
 import { confirmAction, notify } from './Feedback';
 
 /** موعد التسليم وظهور الإجابات للطلبة، من صفحة الامتحان عند المدرس */
-export default function ExamSchedule({ exam, visibility, onChange }) {
+export default function ExamSchedule({ exam, entered, visibility, onChange }) {
   const [editing, setEditing] = useState(false);
   const [day, setDay] = useState('');
+  const [start, setStart] = useState('');
   const [saving, setSaving] = useState(false);
-  const { endsAt, showAnswers } = exam;
+  const { startsAt, endsAt, showAnswers } = exam;
+  const notOpenYet = Boolean(startsAt) && new Date(startsAt) > new Date();
   const closed = Boolean(endsAt) && new Date(endsAt) < new Date();
+  // محدش دخل لسه: الفتح ينفع يتأجل أو يتقدّم
+  const canDelay = !entered;
   const isManual = showAnswers === 'MANUAL' || showAnswers === 'MANUAL_SHOWN';
 
   const save = async (data, message) => {
@@ -28,6 +32,7 @@ export default function ExamSchedule({ exam, visibility, onChange }) {
 
   const openEditor = () => {
     setDay(toDayInput(endsAt && !closed ? endsAt : daysFromNow(1)));
+    setStart(notOpenYet ? toDateTimeInput(startsAt) : '');
     setEditing(true);
   };
 
@@ -41,7 +46,9 @@ export default function ExamSchedule({ exam, visibility, onChange }) {
       });
       if (!ok) return;
     }
-    save({ endsAt: endOfDayISO(day) }, 'الموعد اتغيّر');
+    const data = { endsAt: endOfDayISO(day) };
+    if (canDelay) data.startsAt = start ? new Date(start).toISOString() : null;
+    save(data, 'الموعد اتغيّر');
   };
 
   const showNow = async () => {
@@ -65,9 +72,15 @@ export default function ExamSchedule({ exam, visibility, onChange }) {
   return (
     <section className="sheet grid sm:grid-cols-2" aria-label="الموعد والإجابات">
       <div className="p-4 sm:p-5">
-        <h2 className="text-sm font-semibold text-ink">آخر موعد للتسليم</h2>
+        <h2 className="text-sm font-semibold text-ink">{notOpenYet || editing ? 'مواعيد الامتحان' : 'آخر موعد للتسليم'}</h2>
         {editing ? (
           <form onSubmit={saveDay} className="mt-2 space-y-2">
+            {canDelay && (
+              <>
+                <label htmlFor="schedule-start" className="field-hint mt-0">يفتح للطلبة. سيبه فاضي لو عايزه مفتوح دلوقتي</label>
+                <input id="schedule-start" type="datetime-local" value={start} onChange={(e) => setStart(e.target.value)} className="field px-2" />
+              </>
+            )}
             <label htmlFor="schedule-day" className="field-hint mt-0">الامتحان بيقفل 12 بالليل في آخر اليوم ده</label>
             <input id="schedule-day" type="date" min={toDayInput(new Date())} value={day} onChange={(e) => setDay(e.target.value)} className="field" required />
             <div className="flex flex-wrap gap-2">
@@ -78,7 +91,8 @@ export default function ExamSchedule({ exam, visibility, onChange }) {
         ) : (
           <div className="mt-1 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
             <p className="text-sm text-ink-600">
-              {!endsAt ? 'من غير موعد، الامتحان مفتوح.' : `${formatDeadline(endsAt)}${closed ? '، وخلص' : ''}`}
+              {notOpenYet && <span className="block font-semibold text-ink">هيفتح {formatDeadline(startsAt)}</span>}
+              {!endsAt ? (notOpenYet ? 'من غير آخر موعد للتسليم.' : 'من غير موعد، الامتحان مفتوح.') : `${notOpenYet ? 'آخر موعد ' : ''}${formatDeadline(endsAt)}${closed ? '، وخلص' : ''}`}
             </p>
             <button type="button" onClick={openEditor} className="btn-outline btn-sm">{endsAt ? 'غيّر الموعد' : 'حدّد موعد'}</button>
           </div>

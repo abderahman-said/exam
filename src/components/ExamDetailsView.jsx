@@ -487,7 +487,8 @@ export default function ExamDetailsView({ examId, onBack }) {
       generalCode,
       exam.durationMins,
       exam.questions?.length || 0,
-      exam.endsAt
+      exam.endsAt,
+      exam.startsAt
     );
     window.open(link, '_blank');
   };
@@ -570,6 +571,7 @@ export default function ExamDetailsView({ examId, onBack }) {
       {data.answersVisibility && (
         <ExamSchedule
           exam={exam}
+          entered={exam.attempts?.length > 0 || data.unfinished?.length > 0}
           visibility={data.answersVisibility}
           onChange={(res) => setData((prev) => ({ ...prev, answersVisibility: res.answersVisibility, exam: { ...prev.exam, ...res.exam } }))}
         />

@@ -11,16 +11,19 @@ import FileDrop from '../components/FileDrop';
 import MathText from '../components/MathText';
 import MathPreview from '../components/MathPreview';
 import { confirmAction, notify } from '../components/Feedback';
+import Modal from '../components/Modal';
 import { examsAPI, groupsAPI, subscriptionAPI } from '../services/api';
 import { createExamShareWhatsAppLink } from '../utils/whatsapp';
-import { daysFromNow, endOfDayISO, formatDeadline, toDayInput } from '../utils/examDates';
-import { LETTERS as letters, countBlanks, findProblem, mergePages, newQuestion } from '../utils/extraction';
+import { daysFromNow, endOfDayISO, formatDeadline, toDateTimeInput, toDayInput } from '../utils/examDates';
+import { clearDraft, draftOwner, loadDraft, saveDraft, saveDraftFiles } from '../utils/examDraft';
+import { LETTERS as letters, countBlanks, findProblem, mergePages, namesQuestionNumber, newQuestion } from '../utils/extraction';
 import { fileToSheetImage, fitFigures } from '../utils/image';
 import { paperToPages, paperToScans } from '../utils/paper';
 
 const MAX_UPLOAD_BYTES = 4.2 * 1024 * 1024; // السيرفر بيرفض أي طلب أكبر من 4.5 ميجا
 
 const KEY_CHECK_BATCH = 30; // أسئلة كل طلب مراجعة
+const DRAFT_DELAY_MS = 500; // المسودة بتتحفظ لما المدرس يقف عن الكتابة
 const PAGES_AT_ONCE = 2; // صفحات بتتقري مع بعض
 
 const listOf = (numbers) => numbers.join('، ');
@@ -54,6 +57,8 @@ export default function NewExamPage() {
   const [addingPage, setAddingPage] = useState(false); // بيصوّر صفحة كمان
   const [durationMins, setDurationMins] = useState(30);
   const [deadlineDate, setDeadlineDate] = useState(() => toDayInput(daysFromNow(7)));
+  const [startsAt, setStartsAt] = useState(''); // فاضي: مفتوح من أول النشر
+  const [shuffle, setShuffle] = useState(false); // ترتيب أسئلة مختلف لكل طالب
   const [showAnswersSetting, setShowAnswersSetting] = useState('AFTER_DEADLINE');
 
   // كاميرا تصوير الامتحان
@@ -81,6 +86,13 @@ export default function NewExamPage() {
   const [createdExam, setCreatedExam] = useState(null);
   const [copiedLink, setCopiedLink] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
+
+  // المسودة: بتتحفظ لوحدها على الجهاز لحد ما الامتحان يتنشر
+  const [owner] = useState(draftOwner);
+  const [foundDraft, setFoundDraft] = useState(null); // مسودة قديمة مستنية قرار المدرس
+  const [draftReady, setDraftReady] = useState(false); // مابنكتبش فوق القديمة قبل ما يقرر
+  const [draftState, setDraftState] = useState(''); // '' | 'saved' | 'failed'
+  const pendingDraftRef = useRef(null); // آخر شغل لسه ماتحفظش
 
   // حالات الاستخراج التلقائي للأسئلة بالذكاء الاصطناعي (AI Digitizer)
   const [reading, setReading] = useState(null); // { done, total } الصفحات اللي اتقرت لحد دلوقتي
@@ -236,13 +248,99 @@ export default function NewExamPage() {
     };
   }, []);
 
+  // ==========================================
+  // المسودة
+  // ==========================================
+  useEffect(() => {
+    if (!owner) return;
+    let left = false;
+    loadDraft(owner)
+      .then((draft) => {
+        if (left) return;
+        if (draft) setFoundDraft(draft);
+        else setDraftReady(true);
+      })
+      .catch(() => { if (!left) setDraftState('failed'); }); // متصفح مانع التخزين: الصفحة شغالة عادي
+    return () => { left = true; };
+  }, [owner]);
+
+  const started = Boolean(title.trim() || files.length > 0 || rawKeyInput.trim() || Object.keys(bubbleAnswersKey).length > 0
+    || questions.some((q) => q.text.trim() || q.image || Object.values(q.options).some((o) => o.trim())));
+
+  const flushDraft = () => {
+    const form = pendingDraftRef.current;
+    pendingDraftRef.current = null;
+    if (!form) return;
+    saveDraft(owner, form).then(() => setDraftState('saved')).catch(() => setDraftState('failed'));
+  };
+
+  useEffect(() => {
+    if (!draftReady || !started || step === 3) return;
+    pendingDraftRef.current = {
+      step, examType, paperSource, title, selectedGroup, durationMins, startsAt, deadlineDate, showAnswersSetting, shuffle,
+      questions, bubbleCount, rawKeyInput, bubbleAnswersKey, bubbleDegrees, readNotes
+    };
+    const timer = setTimeout(flushDraft, DRAFT_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [draftReady, started, step, examType, paperSource, title, selectedGroup, durationMins, startsAt, deadlineDate, showAnswersSetting,
+    shuffle, questions, bubbleCount, rawKeyInput, bubbleAnswersKey, bubbleDegrees, readNotes]);
+
+  useEffect(() => {
+    if (!draftReady || step === 3) return;
+    saveDraftFiles(owner, files).catch(() => setDraftState('failed'));
+  }, [draftReady, files]);
+
+  // قفل الصفحة أو الخروج منها قبل ما آخر تعديل يتحفظ
+  useEffect(() => {
+    const onHide = () => { if (document.hidden) flushDraft(); };
+    document.addEventListener('visibilitychange', onHide);
+    window.addEventListener('pagehide', flushDraft);
+    return () => {
+      document.removeEventListener('visibilitychange', onHide);
+      window.removeEventListener('pagehide', flushDraft);
+      flushDraft();
+    };
+  }, []);
+
+  const resumeDraft = () => {
+    const { form, files: savedFiles } = foundDraft;
+    setExamType(form.examType);
+    setPaperSource(form.paperSource);
+    setTitle(form.title);
+    setSelectedGroup(form.selectedGroup);
+    setDurationMins(form.durationMins);
+    // المواعيد اللي فاتت والمسودة مركونة بترجع للأصل
+    setStartsAt(form.startsAt && new Date(form.startsAt) > new Date() ? form.startsAt : '');
+    const deadlinePassed = Boolean(form.deadlineDate) && form.deadlineDate < toDayInput(new Date());
+    if (!deadlinePassed) setDeadlineDate(form.deadlineDate);
+    setShowAnswersSetting(form.showAnswersSetting);
+    setShuffle(form.shuffle);
+    setQuestions(form.questions);
+    setBubbleCount(form.bubbleCount);
+    setRawKeyInput(form.rawKeyInput);
+    setBubbleAnswersKey(form.bubbleAnswersKey);
+    setBubbleDegrees(form.bubbleDegrees);
+    setReadNotes(form.readNotes);
+    if (savedFiles.length > 0) choosePaper(savedFiles);
+    setStep(deadlinePassed ? 1 : form.step);
+    setFoundDraft(null);
+    setDraftReady(true);
+    if (deadlinePassed) notify('آخر يوم للتسليم اللي كنت حاطه فات، فحطّينا يوم جديد. راجعه.');
+  };
+
+  const discardDraft = () => {
+    clearDraft(owner).catch(() => {});
+    setFoundDraft(null);
+    setDraftReady(true);
+  };
+
   const loadGroups = async () => {
     try {
       const res = await groupsAPI.getAll();
       const loadedGroups = res.data.groups || [];
       setGroups(loadedGroups);
       if (loadedGroups.length > 0) {
-        setSelectedGroup(loadedGroups[0].id);
+        setSelectedGroup((current) => current || loadedGroups[0].id);
       }
     } catch (err) {
       console.error('Failed to load groups:', err);
@@ -486,10 +584,21 @@ export default function NewExamPage() {
       return;
     }
 
+    const wrongStart = startProblem();
+    if (wrongStart) {
+      setError(wrongStart);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
     stopCamera();
     setStep(2);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
+
+  const startProblem = () => (startsAt && deadlineDate && new Date(startsAt) >= new Date(endOfDayISO(deadlineDate))
+    ? 'ميعاد فتح الامتحان لازم يكون قبل آخر يوم للتسليم'
+    : null);
 
   // ==========================================
   // حفظ ونشر الامتحان
@@ -502,6 +611,12 @@ export default function NewExamPage() {
       if (problem) {
         notify(problem.message, 'error');
         goToQuestion(problem.index);
+        return;
+      }
+      const onPaper = hidesPaper ? questions.findIndex((q) => q.type === 'MCQ' && !Object.values(q.options).some((o) => o.trim())) : -1;
+      if (onPaper >= 0) {
+        notify(`اكتب اختيارات سؤال ${onPaper + 1}، لأن الورقة مش هتظهر للطلبة مع الترتيب المختلف`, 'error');
+        goToQuestion(onPaper);
         return;
       }
       if (doubtful.length > 0 && !(await confirmAction({
@@ -531,13 +646,14 @@ export default function NewExamPage() {
       formData.append('durationMins', durationMins);
       formData.append('showAnswers', showAnswersSetting);
       if (deadlineDate) formData.append('endsAt', endOfDayISO(deadlineDate));
+      if (startsAt) formData.append('startsAt', new Date(startsAt).toISOString());
 
-      const groupToAssign = selectedGroup || (groups[0]?.id || '');
+      const groupToAssign = groupId;
       if (groupToAssign) {
         formData.append('groupIds', groupToAssign);
       }
 
-      const pages = paperRef.current ? await paperRef.current.pages : [];
+      const pages = paperRef.current && !hidesPaper ? await paperRef.current.pages : [];
       pages.forEach((page) => formData.append('paperPages', page));
       let uploadBytes = pages.reduce((sum, page) => sum + page.size, 0);
 
@@ -554,7 +670,8 @@ export default function NewExamPage() {
           steps: q.steps || '',
           modelAnswer: q.steps || q.correctAnswer || '',
           degree: parseFloat(q.degree) || 1.0,
-          explanation: q.explanation || q.steps || ''
+          explanation: q.explanation || q.steps || '',
+          shuffle: shuffled
         }));
         const room = MAX_UPLOAD_BYTES - uploadBytes - new Blob([JSON.stringify(questionsPayload)]).size - 10_000;
         const images = await fitFigures(questions.map((q) => q.image), room);
@@ -579,6 +696,9 @@ export default function NewExamPage() {
 
       const res = await examsAPI.create(formData);
       const newExam = res.data.exam;
+      pendingDraftRef.current = null;
+      setDraftReady(false);
+      if (owner) clearDraft(owner).catch(() => {});
 
       setCreatedExam({
         ...newExam,
@@ -594,7 +714,8 @@ export default function NewExamPage() {
           newExam.generalCode || 'DIRECT',
           newExam.durationMins,
           activeQCount,
-          newExam.endsAt
+          newExam.endsAt,
+          newExam.startsAt
         );
         window.open(waLink, '_blank');
       }
@@ -622,6 +743,9 @@ export default function NewExamPage() {
   };
   const doubtful = questions.flatMap((q, i) => (q.doubts.length > 0 ? [i] : []));
   const hasPaper = files.length > 0;
+  const shuffled = shuffle && examType === 'CUSTOM_QUESTIONS';
+  const hidesPaper = shuffled && hasPaper; // ترقيم الورقة هيبقى غير ترقيم الطالب
+  const groupId = (groups.find((g) => g.id === selectedGroup) || groups[0])?.id || ''; // مجموعة المسودة ممكن تكون اتحذفت
 
   return (
     <div className="min-h-screen bg-paper text-right">
@@ -632,7 +756,12 @@ export default function NewExamPage() {
             <button onClick={leave} className="btn-icon -mr-2" aria-label="ارجع للوحة التحكم" title="ارجع للوحة التحكم">
               <ArrowRight className="w-5 h-5" />
             </button>
-            <p className="font-bold text-base truncate">{title.trim() || 'امتحان جديد'}</p>
+            <div className="min-w-0">
+              <p className="font-bold text-base truncate">{title.trim() || 'امتحان جديد'}</p>
+              {step < 3 && started && draftState && (
+                <p className="text-xs text-ink-300 truncate">{draftState === 'saved' ? 'محفوظ على الجهاز ده' : 'المسودة مش بتتحفظ'}</p>
+              )}
+            </div>
           </div>
 
           <ol className="flex items-center gap-2 shrink-0" aria-label="خطوات إنشاء الامتحان">
@@ -700,6 +829,15 @@ export default function NewExamPage() {
                       اكتب المفتاح في سطر واحد، واطبع ورقة إجابة تتصحح بالكاميرا.
                     </ChoiceCard>
                   </div>
+                  {examType === 'CUSTOM_QUESTIONS' && (
+                    <label className="mt-4 flex items-start gap-3 cursor-pointer">
+                      <input type="checkbox" checked={shuffle} onChange={(e) => setShuffle(e.target.checked)} className="mt-1 w-4 h-4 shrink-0" />
+                      <span>
+                        <span className="block text-sm font-semibold text-ink">رتّب الأسئلة ترتيب مختلف لكل طالب</span>
+                        <span className="block text-xs text-ink-600">علشان اللي جنب بعض ماينقلوش. ماتختارهاش لو فيه أسئلة على قطعة أو مبنية على بعض.</span>
+                      </span>
+                    </label>
+                  )}
                 </fieldset>
               </div>
 
@@ -707,7 +845,9 @@ export default function NewExamPage() {
               <section className="sheet-pad space-y-4" aria-labelledby="paper-title">
                 <div>
                   <h2 id="paper-title" className="text-base font-bold text-ink">ورقة الأسئلة (اختياري)</h2>
-                  <p className="text-sm text-ink-600">الطلبة هيشوفوها وهم بيحلوا.</p>
+                  <p className="text-sm text-ink-600">
+                    {shuffled ? 'هتستخرج منها الأسئلة بس، ومش هتظهر للطلبة لأن ترتيب كل طالب مختلف.' : 'الطلبة هيشوفوها وهم بيحلوا.'}
+                  </p>
                 </div>
 
                 <div className="segmented w-full sm:w-auto" role="group" aria-label="طريقة إضافة الورقة">
@@ -858,10 +998,10 @@ export default function NewExamPage() {
               </section>
 
               {/* المجموعة والوقت */}
-              <section className="sheet-pad grid sm:grid-cols-3 gap-4" aria-label="المجموعة والوقت">
+              <section className="sheet-pad grid sm:grid-cols-2 gap-x-4 gap-y-5" aria-label="المجموعة والوقت">
                 <div>
                   <label htmlFor="exam-group" className="field-label">المجموعة</label>
-                  <select id="exam-group" value={selectedGroup} onChange={(e) => setSelectedGroup(e.target.value)} className="field">
+                  <select id="exam-group" value={groupId} onChange={(e) => setSelectedGroup(e.target.value)} className="field">
                     {groups.length === 0 && <option value="">من غير مجموعة (كود عام)</option>}
                     {groups.map((g) => (
                       <option key={g.id} value={g.id}>
@@ -881,7 +1021,12 @@ export default function NewExamPage() {
                     ))}
                   </div>
                 </div>
-                <div>
+                <div className="min-w-0">
+                  <label htmlFor="exam-start" className="field-label">يفتح للطلبة (اختياري)</label>
+                  <input id="exam-start" type="datetime-local" min={toDateTimeInput(new Date())} value={startsAt} onChange={(e) => setStartsAt(e.target.value)} className="field px-2" />
+                  <span className="field-hint">{startsAt ? 'قبل الميعاد ده محدش يقدر يدخل أو يشوف الأسئلة.' : 'من غير ميعاد، بيفتح أول ما تنشره.'}</span>
+                </div>
+                <div className="min-w-0">
                   <label htmlFor="exam-deadline" className="field-label">آخر يوم للتسليم</label>
                   <input id="exam-deadline" type="date" min={toDayInput(new Date())} value={deadlineDate} onChange={(e) => setDeadlineDate(e.target.value)} className="field" />
                   <span className="field-hint">{deadlineDate ? 'الامتحان بيقفل 12 بالليل في آخر اليوم ده.' : 'من غير يوم، الامتحان بيفضل مفتوح.'}</span>
@@ -939,6 +1084,11 @@ export default function NewExamPage() {
                       ))}
                     </div>
                   </div>
+                )}
+                {shuffled && questions.some((q) => namesQuestionNumber(q.text)) && (
+                  <p className="note note-warn" role="status">
+                    سؤال {questions.findIndex((q) => namesQuestionNumber(q.text)) + 1} مذكور فيه رقم سؤال تاني، فالترتيب هيفضل واحد لكل الطلبة. شيل الرقم لو عايزه يختلف.
+                  </p>
                 )}
                 {questions.map((q, qIndex) => {
                   const issue = keyIssues.find((item) => item.question === q);
@@ -1270,6 +1420,7 @@ export default function NewExamPage() {
             <p className="mt-1 text-sm text-ink-600">
               {createdExam.title}، {questionsLabel(createdExam.questionCount || activeQuestionsTotalCount)}، المجموع {marksLabel(createdExam.totalDegree || totalDegreesCalculated)}
             </p>
+            {createdExam.startsAt && new Date(createdExam.startsAt) > new Date() && <p className="mt-1 text-sm font-semibold text-ink">هيفتح للطلبة {formatDeadline(createdExam.startsAt)}</p>}
             {createdExam.endsAt && <p className="mt-1 text-sm text-ink-600">آخر موعد للتسليم {formatDeadline(createdExam.endsAt)}</p>}
 
             <div className="sheet mt-7 p-5">
@@ -1313,7 +1464,8 @@ export default function NewExamPage() {
                     createdExam.generalCode || 'DIRECT',
                     createdExam.durationMins,
                     createdExam.questionCount || activeQuestionsTotalCount,
-                    createdExam.endsAt
+                    createdExam.endsAt,
+                    createdExam.startsAt
                   );
                   window.open(waLink, '_blank');
                 }}
@@ -1327,6 +1479,20 @@ export default function NewExamPage() {
           </div>
         )}
       </main>
+
+      {foundDraft && (
+        <Modal label="امتحان ماكملتوش" className="sm:max-w-md">
+          <h2 className="text-lg font-bold text-ink">عندك امتحان ماكملتوش</h2>
+          <p className="mt-2 text-sm text-ink-700">
+            «{foundDraft.form.title.trim() || 'من غير عنوان'}»، آخر تعديل {formatDeadline(foundDraft.form.savedAt)}.
+          </p>
+          <p className="mt-1 text-sm text-ink-600">لو بدأت من جديد، المسودة دي هتتمسح.</p>
+          <div className="mt-5 flex gap-2">
+            <button type="button" onClick={resumeDraft} className="btn-primary flex-1">كمّل عليه</button>
+            <button type="button" onClick={discardDraft} className="btn-outline">ابدأ من جديد</button>
+          </div>
+        </Modal>
+      )}
 
       {cropping && (
         <FigureCropper

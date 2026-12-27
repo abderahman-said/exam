@@ -60,6 +60,16 @@ export default function StudentDashboard({ onStartExam, onLogout, onOpenChatWith
     loadDashboard();
   }, []);
 
+  // امتحان ميعاده جه والصفحة مفتوحة: زرار «ابدأ» بيظهر لوحده
+  const [, setOpened] = useState(0);
+  useEffect(() => {
+    const waits = (data?.availableExams || []).map((e) => new Date(e.startsAt) - Date.now()).filter((ms) => ms > 0);
+    if (waits.length === 0) return;
+    // المتصفح مابيعدّش أكتر من 24 يوم
+    const timer = setTimeout(() => setOpened((n) => n + 1), Math.min(...waits, 24 * 24 * 3600 * 1000) + 1000);
+    return () => clearTimeout(timer);
+  });
+
   const loadDashboard = async () => {
     try {
       setLoading(true);
