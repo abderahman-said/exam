@@ -83,7 +83,7 @@ export const examsAPI = {
   gradePending: (id) => api.post(`/exams/${id}/grade-pending`),
   // Student Portal
   studentJoin: (data) => api.post('/exams/student/join', data),
-  uploadAnswerImage: (formData) => api.post('/exams/upload-answer-image', formData, { headers: { 'Content-Type': 'multipart/form-data' } }),
+  uploadAnswerImage: (formData) => api.post('/exams/upload-answer-image', formData, { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 60 * 1000 }),
   logCheatEvent: (attemptId, reason) => api.post(`/exams/attempts/${attemptId}/cheat-event`, { reason }),
   submitAttempt: (attemptId, answers) => api.post(`/exams/attempts/${attemptId}/submit`, { answers }),
   getParentReport: (attemptId) => api.get(`/exams/reports/parent/${attemptId}`),

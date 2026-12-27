@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { flushSync } from 'react-dom';
 import { answersLabel, marksLabel, questionsLabel, timesLabel } from '../utils/arabicCount';
 import { Camera, Clock, ShieldAlert } from 'lucide-react';
 import { examsAPI, BACKEND_URL } from '../services/api';
@@ -15,6 +16,8 @@ const LETTERS = ['أ', 'ب', 'ج', 'د'];
 // فتح الكاميرا بيخفي الصفحة زي الخروج منها بالظبط. مسموح بيه لو الصفحة اختفت بعد زرار التصوير على طول ورجع بسرعة
 const PHOTO_OPEN_MS = 60 * 1000;
 const PHOTO_AWAY_MS = 3 * 60 * 1000;
+// أقصى انتظار لصورة بتترفع لما الامتحان يتسلّم لوحده
+const PHOTO_WAIT_MS = 15 * 1000;
 
 export default function StudentExamPortal({ initialCode = '', onExit }) {
   // شاشات: 'join' | 'in_exam' | 'submitted'
@@ -46,9 +49,10 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
   const timerRef = useRef(null);
   const tabSwitchCountRef = useRef(0);
   const submitAnswersRef = useRef(null);
+  const photoUploadsRef = useRef(new Set()); // صور إجابات لسه بتترفع
   const [mobileTab, setMobileTab] = useState('answers'); // 'paper' | 'answers' على الموبايل
   const [essayImages, setEssayImages] = useState({});
-  const [uploadingImageQId, setUploadingImageQId] = useState(null);
+  const [uploadingImageQIds, setUploadingImageQIds] = useState([]);
   const photoRef = useRef(null); // { openedAt, hiddenAt } الطالب داس يصوّر ورقة حله
 
   // بدء الدخول التلقائي إذا كان الطالب مسجلاً ولديه كود ممرر من لوحة التحكم
@@ -138,7 +142,7 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
         if (res?.data?.shouldAutoSubmit || nextCount >= 3) {
           setAutoSubmitReason('الامتحان اتسلّم لوحده لأنك خرجت من الصفحة 3 مرات.');
           setCheatAlert(false);
-          submitAnswersRef.current?.();
+          submitWithoutAsking();
         }
       } catch (err) {}
     };
@@ -216,10 +220,15 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
   };
 
   // رفع صورة ورقة الحل باليد للمسائل المقالية
-  const handleUploadEssayImage = async (qId, file) => {
+  const handleUploadEssayImage = (qId, file) => {
     photoRef.current = null;
     if (!file) return;
-    setUploadingImageQId(qId);
+    const upload = uploadEssayImage(qId, file).finally(() => photoUploadsRef.current.delete(upload));
+    photoUploadsRef.current.add(upload);
+  };
+
+  const uploadEssayImage = async (qId, file) => {
+    setUploadingImageQIds((ids) => [...ids, qId]);
     try {
       const image = await fileToJpeg(file).catch(() => null);
       if (!image) {
@@ -231,18 +240,19 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
       fd.append('image', image);
       const res = await examsAPI.uploadAnswerImage(fd);
       if (res.data?.imageUrl) {
-        setEssayImages(prev => {
+        // على طول، علشان التسليم اللي مستني الصورة يلاقيها
+        flushSync(() => setEssayImages(prev => {
           const updated = { ...prev, [qId]: res.data.imageUrl };
           if (attemptId) {
             localStorage.setItem(`exam_essay_images_${attemptId}`, JSON.stringify(updated));
           }
           return updated;
-        });
+        }));
       }
     } catch (err) {
       notify(err.response?.data?.error || 'الصورة مااترفعتش. جرّب تاني.', 'error');
     } finally {
-      setUploadingImageQId(null);
+      setUploadingImageQIds((ids) => ids.filter((id) => id !== qId));
     }
   };
 
@@ -257,11 +267,18 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
     });
   };
 
+  // تسليم من غير تأكيد: الوقت خلص أو الطالب خرج 3 مرات.
+  // صورة لسه بتترفع: بنستناها شوية علشان تتسلّم معاه، ومابنعطّلش التسليم لو النت واقف
+  const submitWithoutAsking = async () => {
+    await Promise.race([Promise.all(photoUploadsRef.current), new Promise((resolve) => setTimeout(resolve, PHOTO_WAIT_MS))]);
+    // أحدث نسخة من دالة التسليم حتى لا تُرسل إجابات قديمة من closure المؤقت
+    submitAnswersRef.current?.();
+  };
+
   // تسليم تلقائي عند نفاد الوقت
   const handleAutoSubmit = () => {
     setAutoSubmitReason('الوقت خلص، فسلّمنا إجاباتك زي ما هي.');
-    // أحدث نسخة من دالة التسليم حتى لا تُرسل إجابات قديمة من closure المؤقت
-    submitAnswersRef.current?.();
+    submitWithoutAsking();
   };
 
   // تسليم الامتحان يدوياً
@@ -317,6 +334,9 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
   const totalQuestions = questions.length;
   const answeredCount = questions.filter((q) => answers[q.id] || essayImages[q.id]).length;
 
+  // التسليم بيستنى الصورة، علشان ماتضيعش على الطالب
+  const uploadingPhoto = uploadingImageQIds.length > 0;
+
   const askToSubmit = async () => {
     const left = totalQuestions - answeredCount;
     const ok = await confirmAction({
@@ -324,7 +344,8 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
       body: left > 0 ? `لسه فاضل ${questionsLabel(left)} من غير إجابة. بعد التسليم مش هتقدر تعدّل.` : 'حلّيت كل الأسئلة. بعد التسليم مش هتقدر تعدّل.',
       confirmLabel: 'سلّم الامتحان',
     });
-    if (ok) submitAnswers();
+    // أحدث نسخة، علشان أي إجابة وصلت والرسالة مفتوحة تتسلّم
+    if (ok) submitAnswersRef.current();
   };
 
   /* ==================== 1. إدخال الكود ==================== */
@@ -490,7 +511,7 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
               <Clock className="w-4 h-4" />
               {formatTime(timeLeft)}
             </div>
-            <button onClick={askToSubmit} disabled={loading} className="btn-primary">
+            <button onClick={askToSubmit} disabled={loading || uploadingPhoto} className="btn-primary">
               {loading ? 'بنسلّم…' : 'سلّم'}
             </button>
           </div>
@@ -554,7 +575,7 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
                   q={q}
                   value={answers[q.id] || ''}
                   image={essayImages[q.id]}
-                  uploading={uploadingImageQId === q.id}
+                  uploading={uploadingImageQIds.includes(q.id)}
                   onAnswer={(v) => handleSelectAnswer(q.id, v)}
                   onPickPhoto={() => { photoRef.current = { openedAt: Date.now() }; }}
                   onUpload={(f) => handleUploadEssayImage(q.id, f)}
@@ -563,8 +584,8 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
               ))}
             </ol>
           </div>
-          <button onClick={askToSubmit} disabled={loading} className="btn-primary btn-lg w-full mt-4">
-            {loading ? 'بنسلّم وبنصحّح، ممكن ياخد دقيقة…' : 'سلّم الامتحان'}
+          <button onClick={askToSubmit} disabled={loading || uploadingPhoto} className="btn-primary btn-lg w-full mt-4">
+            {loading ? 'بنسلّم وبنصحّح، ممكن ياخد دقيقة…' : uploadingPhoto ? 'بنرفع الصورة…' : 'سلّم الامتحان'}
           </button>
         </div>
       </main>
