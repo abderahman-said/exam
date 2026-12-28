@@ -13,16 +13,19 @@ export function loadPublicSettings() {
   return loading;
 }
 
-/** رقم واتساب الدعم زي 201012345678، أو '' لو صاحب المنصة لسه ماكتبوش في الإعدادات */
-export function useSupportNumber() {
-  const [number, setNumber] = useState(() => livePlans()?.supportWhatsapp || '');
+/** الأسعار والتجربة ورقم الدعم، أو null لحد ما يوصلوا */
+export function usePublicSettings() {
+  const [settings, setSettings] = useState(livePlans);
 
   useEffect(() => {
     let left = false;
-    // لو السيرفر ماردش، بيفضل الرقم اللي كان مكتوب في الصفحة وقت النشر
-    loadPublicSettings().then((s) => { if (!left) setNumber(s.supportWhatsapp || ''); }).catch(() => {});
+    // لو السيرفر ماردش، بيفضل اللي كان مكتوب في الصفحة وقت النشر
+    loadPublicSettings().then((s) => { if (!left) setSettings(s); }).catch(() => {});
     return () => { left = true; };
   }, []);
 
-  return number;
+  return settings;
 }
+
+/** رقم واتساب الدعم زي 201012345678، أو '' لو صاحب المنصة لسه ماكتبوش في الإعدادات */
+export const useSupportNumber = () => usePublicSettings()?.supportWhatsapp || '';

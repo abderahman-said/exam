@@ -56,7 +56,7 @@ export default function ExamDetailsView({ examId, onBack, onOpenStudent }) {
   const [scanPages, setScanPages] = useState([]); // صور صفحات الورقة الحالية، مكان كل صفحة برقمها
   const [printModel, setPrintModel] = useState('A');
 
-  // حالات مراجعة إجابات الطالب بالذكاء الاصطناعي واعتماد درجات المعلم
+  // حالات مراجعة إجابات الطالب بالذكاء الاصطناعي واعتماد درجات المعلم. بمفتاح الإجابة، مش السؤال، علشان نتيجة طالب ماتظهرش عند غيره
   const [aiReviewLoading, setAiReviewLoading] = useState({});
   const [aiReviewResults, setAiReviewResults] = useState({});
   const [gradingDegreeMap, setGradingDegreeMap] = useState({});
@@ -70,21 +70,22 @@ export default function ExamDetailsView({ examId, onBack, onOpenStudent }) {
 
   const videoRef = useRef(null);
   const streamRef = useRef(null);
+  const cameraRequestRef = useRef(0); // آخر طلب فتح للكاميرا. أي طلب أقدم بيتلغي
 
-  const handleAiReviewQuestion = async (q, ans) => {
-    setAiReviewLoading(prev => ({ ...prev, [q.id]: true }));
+  const handleAiReviewQuestion = async (ans) => {
+    setAiReviewLoading(prev => ({ ...prev, [ans.id]: true }));
     try {
       const res = await examsAPI.aiGradeEssay({ answerId: ans.id });
       if (res.data.success && res.data.grading) {
-        setAiReviewResults(prev => ({ ...prev, [q.id]: res.data.grading }));
-        if (ans?.id && res.data.grading.score !== undefined) {
+        setAiReviewResults(prev => ({ ...prev, [ans.id]: res.data.grading }));
+        if (res.data.grading.score !== undefined) {
           setGradingDegreeMap(prev => ({ ...prev, [ans.id]: res.data.grading.score }));
         }
       }
     } catch (err) {
       notify(err.response?.data?.error || 'مقدرناش نراجع الإجابة دلوقتي. جرّب تاني.', 'error');
     } finally {
-      setAiReviewLoading(prev => ({ ...prev, [q.id]: false }));
+      setAiReviewLoading(prev => ({ ...prev, [ans.id]: false }));
     }
   };
 
@@ -231,21 +232,33 @@ export default function ExamDetailsView({ examId, onBack, onOpenStudent }) {
     }
   };
 
-  const handleApproveAll = async (items) => {
+  // edits: الدرجات اللي المدرس كتبها بإيده ولسه ماحفظهاش، { answerId: 'الدرجة' }
+  const handleApproveAll = async (items, edits) => {
+    const typed = items.filter((item) => edits[item.answerId] !== undefined && edits[item.answerId] !== String(item.degreeEarned));
+    const wrong = typed.find((item) => edits[item.answerId] === '' || !(Number(edits[item.answerId]) >= 0 && Number(edits[item.answerId]) <= item.maxDegree));
+    if (wrong) {
+      notify(`راجع درجة ${wrong.studentName} في سؤال ${wrong.questionIndex}: لازم تكون من 0 لـ ${wrong.maxDegree}`, 'error');
+      return;
+    }
     const ok = await confirmAction({
-      title: `تعتمد ${answersLabel(items.length)} بدرجاتها المقترحة؟`,
-      body: 'هتخرج من القائمة، وتقدر تعدّل أي درجة بعدها من «الإجابات».',
+      title: `تعتمد ${answersLabel(items.length)}؟`,
+      body: (typed.length > 0 ? `${answersLabel(typed.length)} بالدرجة اللي كتبتها، والباقي بالدرجة المقترحة. ` : 'بدرجاتها المقترحة. ') + 'هتخرج من القائمة، وتقدر تعدّل أي درجة بعدها من «الإجابات».',
       confirmLabel: 'اعتمدها',
     });
     if (!ok) return;
     setApproving(true);
     try {
-      const res = await examsAPI.approveSuggested(examId, items.map((item) => item.answerId));
-      notify(`اتعتمدت ${answersLabel(res.data.approved)}`);
-      await loadExamDetails();
+      for (const item of typed) {
+        const degree = Number(edits[item.answerId]);
+        await examsAPI.updateAnswerGrade(item.attemptId, item.answerId, { degreeEarned: degree, isCorrect: degree >= item.maxDegree * 0.5 });
+      }
+      const rest = items.filter((item) => !typed.includes(item)).map((item) => item.answerId);
+      const approved = rest.length > 0 ? (await examsAPI.approveSuggested(examId, rest)).data.approved : 0;
+      notify(`اتعتمدت ${answersLabel(typed.length + approved)}`);
     } catch (err) {
-      notify(err.response?.data?.error || 'الدرجات مااتعتمدتش. جرّب تاني.', 'error');
+      notify(err.response?.data?.error || 'جزء من الدرجات مااتعتمدش. راجع اللي فاضل وجرّب تاني.', 'error');
     } finally {
+      await loadExamDetails();
       setApproving(false);
     }
   };
@@ -268,7 +281,10 @@ export default function ExamDetailsView({ examId, onBack, onOpenStudent }) {
   };
 
   // نقفل الكاميرا لو المعلم ساب الصفحة وهي شغالة
-  useEffect(() => () => streamRef.current?.getTracks().forEach((t) => t.stop()), []);
+  useEffect(() => () => {
+    cameraRequestRef.current += 1;
+    streamRef.current?.getTracks().forEach((t) => t.stop());
+  }, []);
 
   if (loading && !data) {
     return (
@@ -330,18 +346,24 @@ export default function ExamDetailsView({ examId, onBack, onOpenStudent }) {
   };
 
   const startCamera = async () => {
+    const request = ++cameraRequestRef.current;
     try {
       setCameraActive(true);
       const stream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } }
       });
+      // الشاشة اتقفلت والمتصفح لسه بيفتح الكاميرا: من غير كده كانت بتفضل شغالة
+      if (request !== cameraRequestRef.current) {
+        stream.getTracks().forEach((t) => t.stop());
+        return;
+      }
       streamRef.current = stream;
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
       }
     } catch (err) {
       console.warn('Camera access denied or unavailable, fallback active:', err);
-      setCameraActive(false);
+      if (request === cameraRequestRef.current) setCameraActive(false);
     }
   };
 
@@ -352,6 +374,7 @@ export default function ExamDetailsView({ examId, onBack, onOpenStudent }) {
   };
 
   const stopCamera = () => {
+    cameraRequestRef.current += 1;
     if (streamRef.current) {
       streamRef.current.getTracks().forEach(t => t.stop());
       streamRef.current = null;
@@ -901,15 +924,23 @@ export default function ExamDetailsView({ examId, onBack, onOpenStudent }) {
                 </p>
               </div>
 
+              {scanBreakdown.some((b) => b.onPaper) && (
+                <p className="note note-warn">
+                  {questionsLabel(scanBreakdown.filter((b) => b.onPaper).length)} إجابتها مكتوبة على الورقة، والماسح بيقرا الدواير بس. حط درجتها من «إجابات مستنية قرارك» علشان المجموع يكمل.
+                </p>
+              )}
+
               {scanBreakdown.length > 0 && (
                 <div>
                   <p className="text-xs text-ink-500">الإجابات اللي اتقرت من الورقة</p>
                   <ol className="mt-2 grid grid-cols-4 sm:grid-cols-5 gap-2 text-sm">
                     {scanBreakdown.map((b) => (
-                      <li key={b.questionIndex} className="flex items-center gap-1.5 tabular" title={b.isCorrect ? 'صح' : `الصح ${b.correctAnswer}`}>
+                      <li key={b.questionIndex} className="flex items-center gap-1.5 tabular" title={b.onPaper ? 'إجابته مكتوبة على الورقة' : b.isCorrect ? 'صح' : `الصح ${b.correctAnswer}`}>
                         <span className="w-5 text-left text-xs text-ink-500">{b.questionIndex}</span>
-                        <span className={`bubble w-7 h-7 text-xs ${b.isCorrect ? 'bubble-right' : 'bubble-wrong'}`}>{b.studentAnswer || '-'}</span>
-                        {!b.isCorrect && <span className="text-xs text-grade-700 font-semibold">{b.correctAnswer}</span>}
+                        {b.onPaper
+                          ? <span className="text-xs font-semibold text-warn-700">صحّحه</span>
+                          : <span className={`bubble w-7 h-7 text-xs ${b.isCorrect ? 'bubble-right' : 'bubble-wrong'}`}>{b.studentAnswer || '-'}</span>}
+                        {!b.onPaper && !b.isCorrect && <span className="text-xs text-grade-700 font-semibold">{b.correctAnswer}</span>}
                       </li>
                     ))}
                   </ol>
@@ -928,7 +959,8 @@ export default function ExamDetailsView({ examId, onBack, onOpenStudent }) {
                   <Camera className="w-4 h-4" />
                   الورقة اللي بعدها
                 </button>
-                {scanSuccess.parentPhone && (
+                {/* مجموعه لسه ناقص: ولي الأمر مايوصلوش درجة هتتغيّر */}
+                {scanSuccess.parentPhone && !scanBreakdown.some((b) => b.onPaper) && (
                   <a
                     href={createParentResultWhatsAppLink(scanSuccess, exam)}
                     onClick={() => markSent(scanSuccess.id, scanSuccess.score)}
@@ -1116,8 +1148,9 @@ export default function ExamDetailsView({ examId, onBack, onOpenStudent }) {
               const isCorrect = ans ? ans.isCorrect : false;
               const image = qDetails && (qDetails.imageUrl || qDetails.diagramUrl);
               const modelSteps = qDetails?.steps || q.explanation;
-              const review = aiReviewResults[q.id];
+              const review = ans && aiReviewResults[ans.id];
               const shownDegree = ans && (gradingDegreeMap[ans.id] !== undefined ? gradingDegreeMap[ans.id] : ans.degreeEarned);
+              const validDegree = shownDegree !== '' && Number(shownDegree) >= 0 && Number(shownDegree) <= q.degree;
 
               return (
                 <li key={q.id} className="py-4 flex gap-3">
@@ -1167,12 +1200,12 @@ export default function ExamDetailsView({ examId, onBack, onOpenStudent }) {
                       !review ? (
                         <button
                           type="button"
-                          disabled={aiReviewLoading[q.id]}
-                          onClick={() => handleAiReviewQuestion(q, ans)}
+                          disabled={aiReviewLoading[ans.id]}
+                          onClick={() => handleAiReviewQuestion(ans)}
                           className="btn-outline btn-sm"
                         >
                           <Sparkles className="w-4 h-4" />
-                          {aiReviewLoading[q.id] ? 'بيراجع الإجابة…' : 'راجعها بالذكاء الاصطناعي'}
+                          {aiReviewLoading[ans.id] ? 'بيراجع الإجابة…' : 'راجعها بالذكاء الاصطناعي'}
                         </button>
                       ) : (
                         <div className="note space-y-1.5">
@@ -1196,14 +1229,14 @@ export default function ExamDetailsView({ examId, onBack, onOpenStudent }) {
                           max={q.degree}
                           step="0.25"
                           value={shownDegree}
-                          onChange={(e) => setGradingDegreeMap(prev => ({ ...prev, [ans.id]: parseFloat(e.target.value) || 0 }))}
+                          onChange={(e) => setGradingDegreeMap(prev => ({ ...prev, [ans.id]: e.target.value }))}
                           className="field h-9 w-20 px-2 text-center"
                         />
                         <span className="text-ink-500">من {q.degree}</span>
                         <button
                           type="button"
-                          disabled={savingGradeId === ans.id}
-                          onClick={() => handleUpdateGrade(selectedAttemptForDetails.id, ans.id, q.degree, shownDegree)}
+                          disabled={savingGradeId === ans.id || !validDegree}
+                          onClick={() => handleUpdateGrade(selectedAttemptForDetails.id, ans.id, q.degree, Number(shownDegree))}
                           className="btn-primary btn-sm"
                         >
                           {savingGradeId === ans.id ? 'بنحفظ…' : 'اعتمد الدرجة'}
