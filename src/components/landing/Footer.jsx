@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { Lock } from 'lucide-react';
 import { PAGES } from '../../seo/pages';
 
-const GUIDES = PAGES.filter((p) => p.path !== '/');
+const GUIDES = PAGES.filter((p) => p.path !== '/' && p.path !== '/privacy');
 
 export default function Footer() {
   return (
@@ -15,7 +15,8 @@ export default function Footer() {
       </nav>
       <div className="lp-footer-end">
         <span suppressHydrationWarning>© {new Date().getFullYear()} كنترول، منصة امتحانات السناتر المصرية</span>
-        <nav aria-label="دخول الحسابات">
+        <nav aria-label="الحسابات والخصوصية">
+          <Link to="/privacy">الخصوصية</Link>
           <Link to="/teacher/login">لوحة المعلم</Link>
           <Link to="/student/login">حساب الطالب</Link>
           <Link to="/owner-portal" aria-label="لوحة الإدارة" title="لوحة الإدارة"><Lock className="w-4 h-4" aria-hidden="true" /></Link>

@@ -279,7 +279,7 @@ export default function StudentAIChatModal({
           e.preventDefault();
           handleSendMessage();
         }}
-        className="flex items-center gap-2 p-3 sm:p-4 border-t border-rule shrink-0 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+        className="flex flex-wrap items-center gap-2 p-3 sm:p-4 border-t border-rule shrink-0 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
       >
         <label htmlFor="ai-question" className="sr-only">سؤالك</label>
         <input
@@ -294,6 +294,10 @@ export default function StudentAIChatModal({
           className="field flex-1 min-w-0"
         />
         <button type="submit" disabled={loading || !inputMessage.trim()} className="btn-primary">ابعت</button>
+        <p className="basis-full text-xs text-ink-600">
+          كلامك بيتبعت لـ Google Gemini علشان يرد عليك، فماتكتبش حاجة شخصية.{' '}
+          <a href="/privacy" target="_blank" rel="noopener" className="underline underline-offset-4">الخصوصية</a>
+        </p>
       </form>
     </Modal>
   );

@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { authAPI } from '../services/api';
 import AuthLayout, { FormError } from '../components/AuthLayout';
 import PasswordInput from '../components/PasswordInput';
+import PrivacyNote from '../components/PrivacyNote';
 
 export default function TeacherLoginPage() {
   const navigate = useNavigate();
@@ -104,6 +105,7 @@ export default function TeacherLoginPage() {
         <button type="submit" disabled={loading} className="btn-primary btn-lg w-full">
           {loading ? 'جارٍ التحقق…' : isRegister ? 'أنشئ الحساب' : 'ادخل لوحة المعلم'}
         </button>
+        {isRegister && <PrivacyNote>اعرف بنحفظ إيه عنك وعن طلابك:</PrivacyNote>}
       </form>
 
       <p className="mt-6 text-sm text-ink-600 text-center">
