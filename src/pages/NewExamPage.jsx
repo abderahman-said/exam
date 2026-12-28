@@ -829,8 +829,8 @@ export default function NewExamPage() {
                 <fieldset>
                   <legend className="field-label">نوع الامتحان</legend>
                   <div className="grid sm:grid-cols-2 gap-3">
-                    <ChoiceCard name="exam-type" checked={examType === 'CUSTOM_QUESTIONS'} onChange={() => setExamType('CUSTOM_QUESTIONS')} title="أسئلة مكتوبة">
-                      اختياري وأكمل ومقالي، والطالب يشوف السؤال ويجاوب عليه من موبايله.
+                    <ChoiceCard name="exam-type" checked={examType === 'CUSTOM_QUESTIONS'} onChange={() => setExamType('CUSTOM_QUESTIONS')} title="أسئلة مكتوبة" tag="من صورة">
+                      صوّر ورقة الامتحان والأسئلة تتكتب لوحدها، أو اكتبها بنفسك. اختياري وأكمل ومقالي.
                     </ChoiceCard>
                     <ChoiceCard name="exam-type" checked={examType === 'ANSWER_SHEET'} onChange={() => setExamType('ANSWER_SHEET')} title="بابل شيت" tag="الأسرع للسنتر">
                       اكتب المفتاح في سطر واحد، واطبع ورقة إجابة تتصحح بالكاميرا.
@@ -851,9 +851,16 @@ export default function NewExamPage() {
               {/* ورقة الأسئلة */}
               <section className="sheet-pad space-y-4" aria-labelledby="paper-title">
                 <div>
-                  <h2 id="paper-title" className="text-base font-bold text-ink">ورقة الأسئلة (اختياري)</h2>
-                  <p className="text-sm text-ink-600">
-                    {shuffled ? 'هتستخرج منها الأسئلة بس، ومش هتظهر للطلبة لأن ترتيب كل طالب مختلف.' : 'الطلبة هيشوفوها وهم بيحلوا.'}
+                  <h2 id="paper-title" className="text-base font-bold text-ink">
+                    {examType === 'CUSTOM_QUESTIONS' ? 'صوّر الورقة، والأسئلة تتكتب لوحدها (اختياري)' : 'ورقة الأسئلة (اختياري)'}
+                  </h2>
+                  {examType === 'CUSTOM_QUESTIONS' && (
+                    <p className="mt-1 text-sm text-ink-700">
+                      ضيف الورقة واضغط «استخرج الأسئلة». بتطلع بإجاباتها، وأي سؤال مش متأكدين منه بيبقى عليه ملاحظة تراجعه.
+                    </p>
+                  )}
+                  <p className="mt-1 text-sm text-ink-600">
+                    {shuffled ? 'هتستخرج منها الأسئلة بس، ومش هتظهر للطلبة لأن ترتيب كل طالب مختلف.' : 'الورقة نفسها هتظهر للطلبة وهم بيحلوا.'}
                   </p>
                 </div>
 
@@ -936,9 +943,9 @@ export default function NewExamPage() {
 
                     <div className="rounded-lg bg-paper p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                       <p className="text-sm text-ink-700">
-                        مش عايز تكتب الأسئلة بإيدك؟ الذكاء الاصطناعي يقراها من الورقة ويقص رسوماتها، وتراجعها قبل النشر.
+                        الذكاء الاصطناعي ينقل الأسئلة برسوماتها ويعلّم على الإجابة الصح، وانت تراجعها قبل النشر.
                       </p>
-                      <button type="button" disabled={Boolean(reading) || pagesCount === 0} onClick={handleAIExtractQuestions} className="btn-outline shrink-0">
+                      <button type="button" disabled={Boolean(reading) || pagesCount === 0} onClick={handleAIExtractQuestions} className={`${examType === 'CUSTOM_QUESTIONS' ? 'btn-primary' : 'btn-outline'} shrink-0`}>
                         {reading ? <span className="spinner" aria-hidden="true" /> : <Sparkles className="w-4 h-4" />}
                         {!reading ? 'استخرج الأسئلة' : reading.total > 1 ? `اتقرا ${reading.done} من ${reading.total}…` : 'بيقرا الورقة…'}
                       </button>
