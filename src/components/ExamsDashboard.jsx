@@ -28,10 +28,10 @@ function RowSkeleton() {
 }
 
 export default function ExamsDashboard({
-  exams = [],
-  loading = false,
-  groupsCount = 0,
-  totalStudents = 0,
+  exams: loadedExams, // null: لسه بتتحمّل
+  failed = false,
+  groupsCount,
+  totalStudents,
   teacher = null,
   onSelectExam,
   onOpenNewExam,
@@ -39,6 +39,9 @@ export default function ExamsDashboard({
   onOpenGroups,
   onRefresh,
 }) {
+  const loading = !loadedExams;
+  const exams = loadedExams || [];
+  const known = (number) => (loading ? null : number);
   const [copiedId, setCopiedId] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [filterType, setFilterType] = useState('ALL');
@@ -88,7 +91,9 @@ export default function ExamsDashboard({
       <PageHeader
         title={firstName ? `أهلاً ${firstName}` : 'امتحاناتك'}
         description={
-          exams.length
+          loading
+            ? failed ? null : 'امتحاناتك بتتحمّل…'
+            : exams.length
             ? `عندك ${examsLabel(exams.length)} و${papersLabel(totalAttempts)} متصححة لحد دلوقتي.`
             : 'ابدأ بأول امتحان، وشارك الكود مع طلابك.'
         }
@@ -107,8 +112,8 @@ export default function ExamsDashboard({
           </>
         }
         stats={[
-          { label: 'الامتحانات', value: exams.length, hint: `${answerSheetCount} بابل شيت و${customQuestionsCount} أسئلة` },
-          { label: 'أوراق مصحّحة', value: totalAttempts, tone: 'text-grade', hint: 'كل التسليمات' },
+          { label: 'الامتحانات', value: known(exams.length), hint: `${answerSheetCount} بابل شيت و${customQuestionsCount} أسئلة` },
+          { label: 'أوراق مصحّحة', value: known(totalAttempts), tone: 'text-grade', hint: 'كل التسليمات' },
           { label: 'المجموعات', value: groupsCount, hint: 'نشطة' },
           { label: 'الطلاب', value: totalStudents, hint: 'في كل المجموعات' },
         ]}
@@ -153,7 +158,7 @@ export default function ExamsDashboard({
               className="flex-1 whitespace-nowrap"
             >
               {f.label}
-              <span className="tabular font-normal text-ink-500">{counts[f.id]}</span>
+              {!loading && <span className="tabular font-normal text-ink-500">{counts[f.id]}</span>}
             </button>
           ))}
         </div>
@@ -169,8 +174,14 @@ export default function ExamsDashboard({
           <span className="text-left">التسليمات</span>
         </div>
 
-        {loading && exams.length === 0 ? (
-          <ul className="space-y-2.5 md:space-y-0 md:divide-y md:divide-rule">
+        {loading && failed ? (
+          <div className="sheet md:border-0 md:rounded-none px-6 py-14 text-center">
+            <h3 className="font-bold text-base">امتحاناتك ماظهرتش</h3>
+            <p className="mt-1.5 text-sm text-ink-600">راجع اتصال الإنترنت وجرّب تاني.</p>
+            <button onClick={onRefresh} className="btn-primary mt-5">حاول تاني</button>
+          </div>
+        ) : loading ? (
+          <ul role="status" aria-label="الامتحانات بتتحمّل" className="space-y-2.5 md:space-y-0 md:divide-y md:divide-rule">
             <RowSkeleton /><RowSkeleton /><RowSkeleton />
           </ul>
         ) : filteredExams.length === 0 ? (

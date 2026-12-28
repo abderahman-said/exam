@@ -19,11 +19,12 @@ export default function TeacherDashboardPage() {
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState('exams'); // 'exams' | 'groups' | 'fees' | 'subscription'
   const [teacher, setTeacher] = useState(null);
-  const [exams, setExams] = useState([]);
-  const [groups, setGroups] = useState([]);
+  // null: لسه بتتحمّل، علشان مانقولش «مفيش امتحانات» قبل ما نعرف
+  const [exams, setExams] = useState(null);
+  const [groups, setGroups] = useState(null);
+  const [failed, setFailed] = useState(false);
   const [selectedExamId, setSelectedExamId] = useState(null);
   const [isAiGraderOpen, setIsAiGraderOpen] = useState(false);
-  const [loading, setLoading] = useState(true);
   // ملف الطالب في الرابط، علشان زرار الرجوع في الموبايل يقفله
   const [params, setParams] = useSearchParams();
   const openStudentId = params.get('student');
@@ -54,22 +55,20 @@ export default function TeacherDashboardPage() {
   }, []);
 
   const loadData = async () => {
+    setFailed(false);
     try {
-      setLoading(true);
-      const [examsRes, groupsRes] = await Promise.all([
-        examsAPI.getAll(),
-        groupsAPI.getAll()
+      // كل جزء بيظهر أول ما يوصل
+      await Promise.all([
+        examsAPI.getAll().then((res) => setExams(res.data.exams || [])),
+        groupsAPI.getAll().then((res) => setGroups(res.data.groups || [])),
       ]);
-      setExams(examsRes.data.exams || []);
-      setGroups(groupsRes.data.groups || []);
     } catch (err) {
       console.error(err);
+      setFailed(true);
       if (err.response?.status === 401 || err.response?.status === 403) {
         localStorage.removeItem('teacher_token');
         navigate('/teacher/login');
       }
-    } finally {
-      setLoading(false);
     }
   };
 
@@ -95,11 +94,11 @@ export default function TeacherDashboardPage() {
     window.scrollTo({ top: 0 });
   };
 
-  const totalStudents = groups.reduce((acc, g) => acc + (g._count?.students || 0), 0);
+  const totalStudents = (groups || []).reduce((acc, g) => acc + (g._count?.students || 0), 0);
 
   const nav = [
-    { id: 'exams', label: 'الامتحانات', icon: BookOpen, count: exams.length, active: activeTab === 'exams', onClick: () => goTo('exams') },
-    { id: 'groups', label: 'المجموعات والطلاب', shortLabel: 'المجموعات', icon: Users, count: groups.length, active: activeTab === 'groups', onClick: () => goTo('groups') },
+    { id: 'exams', label: 'الامتحانات', icon: BookOpen, count: exams?.length, active: activeTab === 'exams', onClick: () => goTo('exams') },
+    { id: 'groups', label: 'المجموعات والطلاب', shortLabel: 'المجموعات', icon: Users, count: groups?.length, active: activeTab === 'groups', onClick: () => goTo('groups') },
     { id: 'fees', label: 'مصاريف الطلاب', shortLabel: 'المصاريف', icon: Wallet, count: pendingFees || undefined, dot: pendingFees > 0, active: activeTab === 'fees', onClick: () => goTo('fees') },
     { id: 'subscription', label: 'الاشتراك', icon: CreditCard, active: activeTab === 'subscription', onClick: () => goTo('subscription') },
   ];
@@ -149,9 +148,9 @@ export default function TeacherDashboardPage() {
         ) : (
           <ExamsDashboard
             exams={exams}
-            loading={loading}
-            groupsCount={groups.length}
-            totalStudents={totalStudents}
+            failed={failed}
+            groupsCount={groups ? groups.length : failed ? '-' : null}
+            totalStudents={groups ? totalStudents : failed ? '-' : null}
             teacher={teacher}
             onSelectExam={(id) => setSelectedExamId(id)}
             onOpenNewExam={() => navigate('/teacher/exams/new')}
@@ -162,7 +161,7 @@ export default function TeacherDashboardPage() {
         )
       )}
 
-      {activeTab === 'groups' && <GroupsManager onOpenStudent={openStudent} />}
+      {activeTab === 'groups' && <GroupsManager groups={groups} onGroupsChange={setGroups} onOpenStudent={openStudent} />}
 
       {activeTab === 'fees' && <StudentFees key={feesVersion} onOpenStudent={openStudent} onPendingChange={setPendingFees} />}
 
