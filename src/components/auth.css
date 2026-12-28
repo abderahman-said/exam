@@ -60,6 +60,11 @@
 .lp-auth-code .lp-btn:disabled { opacity: 0.45; pointer-events: none; }
 .lp-auth-sheet h2 { margin-bottom: 16px; font-size: 1.25rem; line-height: 1.6; font-weight: 700; }
 
+/* ---------- تأكيد الاسم قبل الامتحان ---------- */
+.lp-auth-sheet .lp-auth-name { margin-bottom: 8px; font-size: clamp(1.625rem, 6vw, 2rem); line-height: 1.5; overflow-wrap: anywhere; }
+.lp-auth-choices { display: grid; gap: 12px; }
+.lp-auth-choices .btn-outline { height: auto; min-height: 58px; border-radius: 99px; font-size: 1.0625rem; }
+
 /* ---------- طلب الانضمام ---------- */
 .lp-auth-facts > div { display: flex; justify-content: space-between; gap: 16px; padding-block: 12px; border-bottom: 1px solid var(--lp-line); }
 .lp-auth-facts dt { color: var(--lp-soft); }
