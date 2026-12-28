@@ -4,6 +4,7 @@ import { CheckCircle2 } from 'lucide-react';
 import { groupsAPI } from '../services/api';
 import Logo from '../components/Logo';
 import PasswordInput from '../components/PasswordInput';
+import PrivacyNote from '../components/PrivacyNote';
 
 export default function GroupRegisterPage() {
   const { groupId } = useParams();
@@ -136,6 +137,7 @@ export default function GroupRegisterPage() {
               <button type="submit" disabled={submitting} className="btn-primary btn-lg w-full">
                 {submitting ? 'بنبعت الطلب…' : 'ابعت طلب الانضمام'}
               </button>
+              <PrivacyNote>لو سن الطالب أقل من 15 سنة، ولي أمره لازم يوافق قبل ما تبعت. اعرف بنحفظ إيه ومين بيشوفه:</PrivacyNote>
             </form>
           </>
         )}

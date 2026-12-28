@@ -22,16 +22,16 @@ export default function GuidePage({ path }) {
           <div className="lp-wrap">
             <h1>{h1}</h1>
             <p>{lead}</p>
-            {!Tool && <Link to="/teacher/login?register" className="lp-btn lp-btn-blue">{cta}</Link>}
+            {cta && !Tool && <Link to="/teacher/login?register" className="lp-btn lp-btn-blue">{cta}</Link>}
           </div>
         </section>
         {Tool && <Tool />}
         <article className="lp-guide">
           {body}
           <p className="lp-updated">آخر تحديث: <time dateTime={pageAt(path).updated}>{updatedLabel(pageAt(path))}</time></p>
-          <Link to="/teacher/login?register" className="lp-btn lp-btn-blue">{cta}</Link>
+          {cta && <Link to="/teacher/login?register" className="lp-btn lp-btn-blue">{cta}</Link>}
         </article>
-        <Faq key={path} title="أسئلة بتتكرر" items={faq} />
+        {faq && <Faq key={path} title="أسئلة بتتكرر" items={faq} />}
       </main>
       <Footer />
     </div>

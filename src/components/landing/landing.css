@@ -331,6 +331,8 @@
 .lp-footer .lp-footer-guides { flex-wrap: wrap; justify-content: center; gap: 4px 20px; margin-top: 48px; }
 .lp-footer-guides + .lp-footer-end { margin-top: 24px; }
 .lp-footer nav { display: flex; align-items: center; gap: 12px; }
+.lp-footer-end nav { flex-wrap: wrap; justify-content: center; }
+.lp-footer-end a { white-space: nowrap; }
 .lp-footer nav a { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding-inline: 8px; }
 
 /* ---------- المقاسات الأكبر ---------- */

@@ -1,10 +1,12 @@
 import React from 'react';
 import BlankSheet from './BlankSheet';
 import { ABOUT_GUIDES } from './aboutGuides';
+import { PRIVACY_GUIDE } from './privacyGuide';
 
 // كلام صفحات الشرح. أي معلومة هنا لازم تكون شغالة في المنصة فعلاً
 export const GUIDES = {
   ...ABOUT_GUIDES,
+  ...PRIVACY_GUIDE,
 
   '/bubble-sheet': {
     h1: 'تصحيح البابل شيت بكاميرا موبايلك',
