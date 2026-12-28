@@ -20,6 +20,9 @@ const LETTERS = ['أ', 'ب', 'ج', 'د'];
 // فتح الكاميرا بيخفي الصفحة زي الخروج منها بالظبط. مسموح بيه لو الصفحة اختفت بعد زرار التصوير على طول ورجع بسرعة
 const PHOTO_OPEN_MS = 60 * 1000;
 const PHOTO_AWAY_MS = 3 * 60 * 1000;
+// المتصفح مابيعرفش إن دي مكالمة، فبنحكم بالمدة: غياب قصير مايتحسبش خروج، مرتين بس في الامتحان
+const SHORT_AWAY_MS = 60 * 1000;
+const SHORT_AWAY_TIMES = 2;
 // أقصى انتظار لصورة بتترفع لما الامتحان يتسلّم لوحده
 const PHOTO_WAIT_MS = 15 * 1000;
 // كل قد إيه نحاول نسلّم تاني لو النت واقف
@@ -183,9 +186,19 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
     // الـ refresh بيخفي الصفحة زي الخروج منها، فمابيتحسبش غير لو طوّل برّه
     const leftKey = `exam_left_${attemptId}`;
     let leaving = false;
+    const shortKey = `exam_short_away_${attemptId}`;
+    const shortUsed = () => Number(localStorage.getItem(shortKey)) || 0;
+    let hiddenAt = 0; // غايب دلوقتي وغيابه لسه مااتحسبش
+    let awayTimer = null;
+    const countAway = () => {
+      clearTimeout(awayTimer);
+      hiddenAt = 0;
+      localStorage.removeItem(leftKey);
+      triggerCheatViolation('TAB_SWITCH', 'مغادرة تاب الامتحان أو التبديل لبرنامج آخر');
+    };
     const handlePageHide = () => {
       leaving = true;
-      localStorage.setItem(leftKey, String(Date.now()));
+      localStorage.setItem(leftKey, String(hiddenAt || Date.now()));
     };
     const handlePageShow = () => { leaving = false; };
     const leftAt = Number(localStorage.getItem(leftKey));
@@ -199,7 +212,27 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
           photo.hiddenAt = Date.now();
           return;
         }
-        triggerCheatViolation('TAB_SWITCH', 'مغادرة تاب الامتحان أو التبديل لبرنامج آخر');
+        hiddenAt = Date.now();
+        if (shortUsed() >= SHORT_AWAY_TIMES) {
+          countAway();
+          return;
+        }
+        // لو المتصفح قفل الصفحة وهو برّه، بنعرف من هنا إنه غاب قد إيه
+        localStorage.setItem(leftKey, String(hiddenAt));
+        awayTimer = setTimeout(countAway, SHORT_AWAY_MS);
+      } else if (hiddenAt) {
+        if (Date.now() - hiddenAt >= SHORT_AWAY_MS) {
+          countAway();
+          return;
+        }
+        clearTimeout(awayTimer);
+        hiddenAt = 0;
+        localStorage.removeItem(leftKey);
+        const used = shortUsed() + 1;
+        localStorage.setItem(shortKey, String(used));
+        notify(used < SHORT_AWAY_TIMES
+          ? 'رجعت في أقل من دقيقة، فمااتحسبتش خروج. فاضلك مرة واحدة زي دي.'
+          : 'رجعت في أقل من دقيقة، فمااتحسبتش خروج. دي آخر مرة، وأي خروج بعد كده هيتسجل.');
       } else if (photo?.hiddenAt) {
         photoRef.current = null;
         if (Date.now() - photo.hiddenAt > PHOTO_AWAY_MS) {
@@ -239,6 +272,7 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
     window.addEventListener('keydown', handleKeyDown);
 
     return () => {
+      clearTimeout(awayTimer);
       window.removeEventListener('pagehide', handlePageHide);
       window.removeEventListener('pageshow', handlePageShow);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
@@ -370,6 +404,7 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
       localStorage.removeItem(`exam_answers_${attemptId}`);
       localStorage.removeItem(`exam_essay_images_${attemptId}`);
       localStorage.removeItem(`exam_left_${attemptId}`);
+      localStorage.removeItem(`exam_short_away_${attemptId}`);
     } catch (err) {
       // السيرفر رفض (مثلاً الموعد خلص): الطالب لازم يقرا السبب. أي عطل تاني بنعيد المحاولة
       const retry = autoSubmitRef.current && !(err.response?.status >= 400 && err.response.status < 500);
@@ -488,7 +523,7 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
               aria-describedby="join-parent-note"
             />
           </AuthField>
-          <p className="lp-note">الوقت بيبدأ أول ما تدخل، وإجاباتك بتتحفظ لوحدها لو النت قطع. لو خرجت من الصفحة، ده بيظهر لمدرسك.</p>
+          <p className="lp-note">الوقت بيبدأ أول ما تدخل، وإجاباتك بتتحفظ لوحدها لو النت قطع. ماتخرجش من الصفحة: مسموحلك مرتين بأقل من دقيقة لو جاتلك مكالمة، وأي خروج غيرهم بيظهر لمدرسك.</p>
           <button type="submit" disabled={loading} className="btn-primary btn-lg w-full">
             {loading ? 'بندخّلك الامتحان…' : 'ابدأ الامتحان'}
           </button>
@@ -643,7 +678,7 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
           <ShieldAlert className="w-8 h-8 text-pen" />
           <h2 className="mt-3 text-lg font-bold text-ink">خرجت من صفحة الامتحان</h2>
           <p className="mt-2 text-sm text-ink-700">
-            دي المرة رقم <strong className="font-bold text-pen tabular">{tabSwitchCount}</strong>. كل خروج بيتسجل ويظهر لمدرسك وولي أمرك، وعند المرة التالتة الامتحان بيتسلّم لوحده.
+            دي المرة رقم <strong className="font-bold text-pen tabular">{tabSwitchCount}</strong>. الخروج ده اتسجل وبيظهر لمدرسك وولي أمرك، وعند المرة التالتة الامتحان بيتسلّم لوحده.
           </p>
           <button type="button" onClick={() => setCheatAlert(false)} className="btn-primary btn-lg w-full mt-6">ارجع للامتحان</button>
         </Modal>
