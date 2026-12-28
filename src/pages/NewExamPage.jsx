@@ -44,7 +44,8 @@ export default function NewExamPage() {
   const [paperSource, setPaperSource] = useState('UPLOAD');
 
   // بيانات المعلم والمجموعات
-  const [groups, setGroups] = useState([]);
+  const [loadedGroups, setGroups] = useState(null); // null: لسه بتتحمّل
+  const groups = loadedGroups || [];
   const [selectedGroup, setSelectedGroup] = useState('');
 
   // حقول الخطوة 1
@@ -606,6 +607,12 @@ export default function NewExamPage() {
   const goToQuestion = (index) => document.getElementById(`question-${index}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
   const handlePublish = async (andShareWhatsApp = false) => {
+    // من غير القايمة الامتحان كان هيتنشر لكل المجموعات من غير ما المدرس يعرف
+    if (!loadedGroups) {
+      notify('مجموعاتك لسه ماظهرتش. استنى ثانية وجرّب تاني.', 'error');
+      loadGroups();
+      return;
+    }
     if (examType === 'CUSTOM_QUESTIONS') {
       const problem = findProblem(questions);
       if (problem) {
@@ -1002,7 +1009,7 @@ export default function NewExamPage() {
                 <div>
                   <label htmlFor="exam-group" className="field-label">المجموعة</label>
                   <select id="exam-group" value={groupId} onChange={(e) => setSelectedGroup(e.target.value)} className="field">
-                    {groups.length === 0 && <option value="">من غير مجموعة (كود عام)</option>}
+                    {groups.length === 0 && <option value="">{loadedGroups ? 'من غير مجموعة (كود عام)' : 'مجموعاتك بتتحمّل…'}</option>}
                     {groups.map((g) => (
                       <option key={g.id} value={g.id}>
                         {g.name} ({studentsLabel(g._count?.students || 0)})

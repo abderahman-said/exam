@@ -198,7 +198,7 @@ export function PageHeader({ title, description, actions, meta, stats, children 
   );
 }
 
-/* شريط أرقام واحد مقسوم بخطوط، زي سطر في كشف الدرجات */
+/* شريط أرقام واحد مقسوم بخطوط، زي سطر في كشف الدرجات. value = null: الرقم لسه بيتحمّل */
 export function StatStrip({ items }) {
   return (
     <dl className="sheet grid grid-cols-2 lg:grid-cols-4 overflow-hidden">
@@ -209,10 +209,12 @@ export function StatStrip({ items }) {
         >
           <dt className="text-xs text-ink-500 truncate">{s.label}</dt>
           <dd className="mt-0.5 flex items-baseline gap-1.5 min-w-0">
-            <span className={`font-bold text-lg sm:text-xl tabular truncate ${s.tone || 'text-ink'}`}>{s.value}</span>
+            {s.value === null
+              ? <span className="skeleton inline-block h-5 w-10 my-1" aria-hidden="true" />
+              : <span className={`font-bold text-lg sm:text-xl tabular truncate ${s.tone || 'text-ink'}`}>{s.value}</span>}
             {s.unit && <span className="text-xs shrink-0 text-ink-500">{s.unit}</span>}
           </dd>
-          {s.hint && <p className="hidden sm:block text-xs truncate text-ink-500">{s.hint}</p>}
+          {s.hint && <p className="hidden sm:block text-xs truncate text-ink-500">{s.value === null ? '\u00a0' : s.hint}</p>}
         </div>
       ))}
     </dl>

@@ -50,6 +50,8 @@ export const plansAPI = {
 
 export const groupsAPI = {
   getAll: () => api.get('/groups'),
+  // القايمة ومعاها طلاب مجموعة واحدة (من غير id: الأحدث) في طلب واحد
+  getAllWith: (id) => api.get('/groups', { params: { open: id || 'latest' } }),
   create: (data) => api.post('/groups', data),
   getById: (id) => api.get(`/groups/${id}`),
   addStudent: (groupId, data) => api.post(`/groups/${groupId}/students`, data),

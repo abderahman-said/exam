@@ -13,10 +13,17 @@ import { groupsAPI } from '../services/api';
 import { whatsappPhone } from '../utils/whatsapp';
 import { PageHeader } from './AppShell';
 
-export default function GroupsManager({ onOpenStudent }) {
-  const [groups, setGroups] = useState([]);
-  const [selectedGroup, setSelectedGroup] = useState(null);
-  const [loading, setLoading] = useState(true);
+/** groups: قايمة المجموعات من لوحة المدرس، و null لو لسه بتتحمّل */
+export default function GroupsManager({ groups: loadedGroups, onGroupsChange, onOpenStudent }) {
+  const [openId, setOpenId] = useState(null); // المجموعة المفتوحة، ومن غير اختيار: الأولى
+  const [details, setDetails] = useState({}); // طلاب كل مجموعة اتفتحت، بالرقم
+  const [failed, setFailed] = useState(false);
+  const loading = !loadedGroups;
+  const groups = loadedGroups || [];
+  // بيانات المجموعة من القايمة بتظهر على طول، وطلابها أول ما يوصلوا
+  const summary = groups.find((g) => g.id === openId) || groups[0] || null;
+  const selectedGroup = summary && { ...summary, ...details[summary.id] };
+  const studentsReady = Boolean(summary && details[summary.id]);
   const [credentials, setCredentials] = useState(null); // كلمات مرور جديدة، بتظهر مرة واحدة
   const [editingStudent, setEditingStudent] = useState(null);
   const [resetting, setResetting] = useState(false);
@@ -62,38 +69,36 @@ export default function GroupsManager({ onOpenStudent }) {
   const [approvingAll, setApprovingAll] = useState(false);
 
   useEffect(() => {
-    loadGroups();
+    reload();
   }, []);
 
-  const loadGroups = async () => {
+  const showDetails = (group) => {
+    setDetails((all) => ({ ...all, [group.id]: group }));
+    // لو فيه طلبات معلقة والطلاب المعتمدين فارغين، افتح تبويب المعلق تلقائياً
+    if (group.students.length === 0 && group.pendingStudents.length > 0) setActiveTab('pending');
+  };
+
+  /** القايمة وطلاب المجموعة المفتوحة مع بعض، بعد أي تعديل */
+  const reload = async (id = summary?.id) => {
+    setFailed(false);
     try {
-      setLoading(true);
-      const res = await groupsAPI.getAll();
-      const groupList = res.data.groups || [];
-      setGroups(groupList);
-      if (groupList.length > 0) {
-        const toSelect = selectedGroup ? groupList.find(g => g.id === selectedGroup.id) || groupList[0] : groupList[0];
-        loadGroupDetails(toSelect.id);
-      } else {
-        setSelectedGroup(null);
-      }
+      const { data } = await groupsAPI.getAllWith(id);
+      if (data.group) showDetails(data.group);
+      onGroupsChange(data.groups);
     } catch (err) {
       console.error(err);
-    } finally {
-      setLoading(false);
+      setFailed(true);
     }
   };
 
-  const loadGroupDetails = async (id) => {
+  const openGroup = async (id) => {
+    setOpenId(id);
+    setFailed(false);
     try {
-      const res = await groupsAPI.getById(id);
-      setSelectedGroup(res.data.group);
-      // لو فيه طلبات معلقة والطلاب المعتمدين فارغين، افتح تبويب المعلق تلقائياً
-      if ((!res.data.group.students || res.data.group.students.length === 0) && res.data.group.pendingStudents?.length > 0) {
-        setActiveTab('pending');
-      }
+      showDetails((await groupsAPI.getById(id)).data.group);
     } catch (err) {
       console.error(err);
+      setFailed(true);
     }
   };
 
@@ -108,10 +113,8 @@ export default function GroupsManager({ onOpenStudent }) {
       setNewGroupName('');
       setNewGroupSubject('');
       setIsAddGroupOpen(false);
-      await loadGroups();
-      if (res.data?.group?.id) {
-        await loadGroupDetails(res.data.group.id);
-      }
+      await reload(res.data.group.id);
+      setOpenId(res.data.group.id);
     } catch (err) {
       notify(err.response?.data?.error || 'فشل إنشاء المجموعة', 'error');
     }
@@ -127,18 +130,13 @@ export default function GroupsManager({ onOpenStudent }) {
     if (!ok) return;
     try {
       await groupsAPI.delete(groupId);
-      setSelectedGroup(null);
-      await loadGroups();
+      await reload(null);
     } catch (err) {
       notify(err.response?.data?.error || 'فشل حذف المجموعة', 'error');
     }
   };
 
   const showCredentials = (list) => { if (list?.length > 0) setCredentials(list); };
-  const refreshGroup = async () => {
-    await loadGroupDetails(selectedGroup.id);
-    await loadGroups();
-  };
 
   // اللي لسه على كلمة المرور الافتراضية القديمة: كل واحد ياخد كلمة خاصة بيه
   const handleReplaceDefaults = async () => {
@@ -174,8 +172,7 @@ export default function GroupsManager({ onOpenStudent }) {
       setStudentPhone('');
       setIsAddStudentOpen(false);
       showCredentials(data.credentials);
-      await loadGroupDetails(selectedGroup.id);
-      await loadGroups();
+      await reload();
     } catch (err) {
       notify(err.response?.data?.error || 'فشل إضافة الطالب', 'error');
     }
@@ -198,8 +195,7 @@ export default function GroupsManager({ onOpenStudent }) {
       setExcelFile(null);
       setIsAddStudentOpen(false);
       showCredentials(res.data.credentials);
-      await loadGroupDetails(selectedGroup.id);
-      await loadGroups();
+      await reload();
     } catch (err) {
       notify(err.response?.data?.error || 'فشل استيراد ملف الإكسل', 'error');
     } finally {
@@ -237,8 +233,7 @@ export default function GroupsManager({ onOpenStudent }) {
       setBatchText('');
       setIsAddStudentOpen(false);
       showCredentials(data.credentials);
-      await loadGroupDetails(selectedGroup.id);
-      await loadGroups();
+      await reload();
     } catch (err) {
       notify(err.response?.data?.error || 'فشل استيراد دفعة الطلاب', 'error');
     } finally {
@@ -297,8 +292,7 @@ export default function GroupsManager({ onOpenStudent }) {
       setScannedStudents([]);
       setPaperImage(null);
       setIsAddStudentOpen(false);
-      await loadGroupDetails(selectedGroup.id);
-      await loadGroups();
+      await reload();
     } catch (err) {
       notify(err.response?.data?.error || 'فشل حفظ الطلاب المستخرجين', 'error');
     } finally {
@@ -311,8 +305,7 @@ export default function GroupsManager({ onOpenStudent }) {
     try {
       setApprovingId(studentId);
       await groupsAPI.approveStudent(selectedGroup.id, studentId);
-      await loadGroupDetails(selectedGroup.id);
-      await loadGroups();
+      await reload();
     } catch (err) {
       notify(err.response?.data?.error || 'فشل قبول الطالب', 'error');
     } finally {
@@ -327,8 +320,7 @@ export default function GroupsManager({ onOpenStudent }) {
       setApprovingAll(true);
       const res = await groupsAPI.approveAllPending(selectedGroup.id);
       notify(res.data.message || 'كل الطلاب اتقبلوا');
-      await loadGroupDetails(selectedGroup.id);
-      await loadGroups();
+      await reload();
       setActiveTab('approved');
     } catch (err) {
       notify(err.response?.data?.error || 'فشل اعتماد الطلاب', 'error');
@@ -342,8 +334,7 @@ export default function GroupsManager({ onOpenStudent }) {
     if (!ok) return;
     try {
       await groupsAPI.rejectStudent(selectedGroup.id, studentId);
-      await loadGroupDetails(selectedGroup.id);
-      await loadGroups();
+      await reload();
     } catch (err) {
       notify(err.response?.data?.error || 'فشل رفض الطلب', 'error');
     }
@@ -392,7 +383,7 @@ export default function GroupsManager({ onOpenStudent }) {
     <div className="text-right">
       <PageHeader
         title="المجموعات والطلاب"
-        description={groups.length ? `عندك ${groupsLabel(groups.length)} فيها ${studentsLabel(totalStudentsCount)}.` : 'اعمل مجموعة، وضيف طلابها أو ابعتلهم رابط يسجلوا نفسهم.'}
+        description={loading ? (failed ? null : 'مجموعاتك بتتحمّل…') : groups.length ? `عندك ${groupsLabel(groups.length)} فيها ${studentsLabel(totalStudentsCount)}.` : 'اعمل مجموعة، وضيف طلابها أو ابعتلهم رابط يسجلوا نفسهم.'}
         actions={
           <button onClick={() => setIsAddGroupOpen(true)} className="btn-primary">
             <Plus className="w-4 h-4" />
@@ -401,11 +392,14 @@ export default function GroupsManager({ onOpenStudent }) {
         }
       />
 
-      {loading && groups.length === 0 ? (
-        <div role="status" aria-label="جارٍ تحميل المجموعات" className="grid md:grid-cols-[240px_1fr] gap-6">
-          <div className="skeleton h-12 md:h-64 rounded-sheet" />
-          <div className="skeleton h-80 rounded-sheet" />
+      {loading && failed ? (
+        <div className="sheet px-6 py-14 text-center">
+          <h2 className="text-base font-bold text-ink">مجموعاتك ماظهرتش</h2>
+          <p className="mt-1 text-sm text-ink-600">راجع اتصال الإنترنت وجرّب تاني.</p>
+          <button onClick={() => reload()} className="btn-primary mt-5">حاول تاني</button>
         </div>
+      ) : loading ? (
+        <GroupsSkeleton />
       ) : groups.length === 0 ? (
         <div className="sheet px-6 py-14 text-center">
           <Users className="w-8 h-8 mx-auto text-ink-400" strokeWidth={1.5} />
@@ -427,7 +421,7 @@ export default function GroupsManager({ onOpenStudent }) {
                 return (
                   <li key={g.id} className="shrink-0">
                     <button
-                      onClick={() => loadGroupDetails(g.id)}
+                      onClick={() => openGroup(g.id)}
                       aria-current={isSelected ? 'true' : undefined}
                       className={`w-full min-h-11 max-w-[220px] md:max-w-none text-right rounded-lg px-3.5 py-2 border transition-colors ${
                         isSelected ? 'bg-white border-ink' : 'bg-white md:bg-transparent border-rule md:border-transparent hover:bg-white'
@@ -442,7 +436,7 @@ export default function GroupsManager({ onOpenStudent }) {
             </ul>
           </nav>
 
-          {selectedGroup ? (
+          {selectedGroup && (
             <section className="sheet min-w-0" aria-labelledby="group-title">
               <div className="p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                 <div className="min-w-0">
@@ -478,11 +472,11 @@ export default function GroupsManager({ onOpenStudent }) {
               <div className="px-4 sm:px-5 pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div role="tablist" aria-label="حالة الطلاب" className="segmented">
                   <button role="tab" aria-selected={activeTab === 'approved'} onClick={() => setActiveTab('approved')} className="grow">
-                    الطلاب <span className="tabular font-normal text-ink-500">{approvedList.length}</span>
+                    الطلاب {studentsReady && <span className="tabular font-normal text-ink-500">{approvedList.length}</span>}
                   </button>
                   <button role="tab" aria-selected={activeTab === 'pending'} onClick={() => setActiveTab('pending')} className="grow">
                     طلبات الانضمام
-                    <span className={`tabular ${pendingList.length ? 'chip-warn h-5 px-1.5' : 'font-normal text-ink-500'}`}>{pendingList.length}</span>
+                    {studentsReady && <span className={`tabular ${pendingList.length ? 'chip-warn h-5 px-1.5' : 'font-normal text-ink-500'}`}>{pendingList.length}</span>}
                   </button>
                 </div>
                 <div className="relative sm:w-64">
@@ -508,7 +502,15 @@ export default function GroupsManager({ onOpenStudent }) {
                 </div>
               )}
 
-              {list.length === 0 ? (
+              {!studentsReady && failed ? (
+                <div className="border-t border-rule px-6 py-12 text-center">
+                  <h3 className="text-base font-bold text-ink">الطلاب ماظهروش</h3>
+                  <p className="mt-1 text-sm text-ink-600">راجع اتصال الإنترنت وجرّب تاني.</p>
+                  <button onClick={() => openGroup(selectedGroup.id)} className="btn-primary mt-5">حاول تاني</button>
+                </div>
+              ) : !studentsReady ? (
+                <StudentRowsSkeleton count={summary._count?.students} />
+              ) : list.length === 0 ? (
                 <div className="border-t border-rule px-6 py-12 text-center">
                   {studentSearch ? (
                     <>
@@ -575,8 +577,6 @@ export default function GroupsManager({ onOpenStudent }) {
                 </>
               )}
             </section>
-          ) : (
-            <p className="sheet px-6 py-14 text-center text-sm text-ink-600">اختار مجموعة علشان تشوف طلابها.</p>
           )}
         </div>
       )}
@@ -631,7 +631,7 @@ export default function GroupsManager({ onOpenStudent }) {
           group={selectedGroup}
           groups={groups}
           onClose={() => setEditingStudent(null)}
-          onChanged={refreshGroup}
+          onChanged={() => reload()}
           onCredentials={setCredentials}
         />
       )}
@@ -802,6 +802,41 @@ function StudentActions({ st, pending, busy, onApprove, onReject, onEdit }) {
         <MessageSquare className="w-4 h-4 text-grade" />
         واتساب
       </a>
+    </div>
+  );
+}
+
+/* نفس مقاس صف الطالب، فالصفحة مابتتحركش لما الأسماء توصل */
+function StudentRowsSkeleton({ count = 5 }) {
+  return (
+    <ul role="status" aria-label="الطلاب بيتحمّلوا" className="border-t border-rule divide-y divide-rule">
+      {Array.from({ length: Math.min(Math.max(count, 3), 8) }, (_, i) => (
+        <li key={i} className="px-4 sm:px-5 h-[68px] md:h-14 flex items-center gap-4" aria-hidden="true">
+          <div className="flex-1 space-y-2">
+            <div className={`skeleton h-4 ${i % 2 ? 'w-2/5' : 'w-1/2'} max-w-52`} />
+            <div className="skeleton h-3 w-24 md:hidden" />
+          </div>
+          <div className="skeleton hidden md:block h-4 w-28" />
+          <div className="skeleton h-8 w-8" />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function GroupsSkeleton() {
+  return (
+    <div role="status" aria-label="المجموعات بتتحمّل" className="grid md:grid-cols-[240px_minmax(0,1fr)] gap-4 md:gap-6 items-start">
+      <div className="flex md:flex-col gap-2 overflow-hidden">
+        {[0, 1, 2].map((i) => <div key={i} className="skeleton h-14 w-36 md:w-full shrink-0" />)}
+      </div>
+      <div className="sheet">
+        <div className="p-4 sm:p-5 space-y-2.5">
+          <div className="skeleton h-5 w-40" />
+          <div className="skeleton h-4 w-24" />
+        </div>
+        <StudentRowsSkeleton />
+      </div>
     </div>
   );
 }
