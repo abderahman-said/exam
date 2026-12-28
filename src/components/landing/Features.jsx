@@ -1,9 +1,8 @@
 import React, { useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { Check } from 'lucide-react';
+import { AskedQuestion, FourForms } from './guideArt';
 
-// نفس إجابات نموذج أ بترتيب كل نموذج، زي ما المنصة بتطلعها
-const FORMS = [['أ', 'أ ب ج د ب'], ['ب', 'ج د ب أ ب'], ['ج', 'ب أ د ج ب'], ['د', 'ب د ج ب أ']];
 const STUDENTS = [['ملك سامي', 19], ['عمر خالد', 17], ['يوسف عادل', 14], ['منى محمود', 12], ['زياد حسن', 9]];
 const READS = [
   'اختياري، وصح وغلط، وأكمل، ومقالي بإجابته النموذجية',
@@ -28,21 +27,7 @@ export default function Features({ motion }) {
                 <ul>{READS.map((text) => <li key={text}><Check aria-hidden="true" strokeWidth={2.8} />{text}</li>)}</ul>
                 <Link to="/online-exams">اعرف الخطوات</Link>
               </div>
-              <div className="lp-asked" aria-hidden="true">
-                <p className="lp-asked-text">7. في الشكل المقابل، قراءة الأميتر تساوي</p>
-                <svg viewBox="0 0 260 104" fill="none" stroke="currentColor" strokeWidth="2.5">
-                  <path d="M84 24H20v66h98M130 90h110V24h-48M168 24h-34M118 76v28M130 82v16" strokeLinejoin="round" />
-                  <path d="M84 24l5-8 9 16 9-16 9 16 9-16 5 8h4" strokeLinejoin="round" />
-                  <circle cx="180" cy="24" r="12" />
-                  <text x="180" y="28.5">A</text>
-                  <text x="109" y="50">6 Ω</text>
-                  <text x="124" y="70">12 V</text>
-                </svg>
-                <div className="lp-key-options">
-                  <span>1 أمبير</span><span data-right><Check strokeWidth={3} />2 أمبير</span><span>3 أمبير</span>
-                </div>
-                <p className="lp-asked-note">اتأكد إن الرسمة مقصوصة صح</p>
-              </div>
+              <AskedQuestion />
             </article>
 
             <article className="lp-card lp-card-wide lp-split">
@@ -50,11 +35,7 @@ export default function Features({ motion }) {
                 <h3>امتحان واحد، 4 نماذج</h3>
                 <p>عندك المفتاح جاهز؟ اكتبه في سطر واحد زي «أ ب ج د» واطبع ورقة الإجابة. بتشيل 40 سؤال، ولو أكتر بتكمّل في صفحة تانية. وكرر الامتحان لمجموعة تانية بميعاد جديد.</p>
               </div>
-              <div className="lp-forms" aria-hidden="true">
-                {FORMS.map(([name, key]) => (
-                  <div key={name} data-a="form"><b>نموذج {name}</b><span>{key}</span></div>
-                ))}
-              </div>
+              <FourForms />
             </article>
 
             <article className="lp-card lp-card-blue">

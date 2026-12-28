@@ -3,7 +3,7 @@ import { Plus, Save, Trash2 } from 'lucide-react';
 import { adminAPI } from '../services/api';
 
 const FIELDS = [
-  'paymentChannel', 'whatsappNumber', 'plans', 'trialDays', 'trialStudents', 'trialEssays', 'freeStudents', 'freePapers', 'freeEssays', 'aiMonthlyLimit', 'pilotMode',
+  'paymentChannel', 'whatsappNumber', 'supportWhatsapp', 'plans', 'trialDays', 'trialStudents', 'trialEssays', 'freeStudents', 'freePapers', 'freeEssays', 'aiMonthlyLimit', 'pilotMode',
   'aiInputUsdPerM', 'aiOutputUsdPerM', 'usdToEgp', 'instapayAccount', 'vodafoneCashAccount',
 ];
 
@@ -79,6 +79,24 @@ export default function AdminBillingSettings({ settings, onSaved }) {
           {form.paymentChannel === 'WHATSAPP' && !form.whatsappNumber && (
             <span className="block text-xs text-pen mt-1.5">من غير الرقم ده المعلم مش هيعرف يشترك.</span>
           )}
+        </div>
+        <div>
+          <label htmlFor="set-support" className="field-label">رقم واتساب الدعم</label>
+          <input
+            id="set-support"
+            type="tel"
+            dir="ltr"
+            placeholder="01XXXXXXXXX"
+            value={form.supportWhatsapp}
+            onChange={(e) => set('supportWhatsapp', e.target.value)}
+            className="field text-right tabular"
+            aria-describedby="set-support-hint"
+          />
+          <span id="set-support-hint" className="field-hint">
+            {form.supportWhatsapp
+              ? 'بيظهر لأي حد يفتح الموقع: آخر الصفحة الرئيسية، ودخول المعلم، وصفحة الخصوصية.'
+              : 'فاضي، فمفيش رقم ظاهر على الموقع. المدرس اللي ينسى كلمة المرور مش هيعرف يوصلك.'}
+          </span>
         </div>
         {form.paymentChannel === 'TRANSFER' && (
           <>

@@ -4,6 +4,7 @@ import { authAPI } from '../services/api';
 import AuthLayout, { FormError } from '../components/AuthLayout';
 import PasswordInput from '../components/PasswordInput';
 import PrivacyNote from '../components/PrivacyNote';
+import SupportLink from '../components/SupportLink';
 
 export default function TeacherLoginPage() {
   const navigate = useNavigate();
@@ -99,7 +100,17 @@ export default function TeacherLoginPage() {
             autoComplete={isRegister ? 'new-password' : 'current-password'}
             required
           />
-          <span className="field-hint">{isRegister ? '6 حروف أو أرقام على الأقل، وماتكونش سهلة زي 123456.' : 'نسيتها؟ كلّم إدارة كَنترول تعملك واحدة جديدة.'}</span>
+          <span className="field-hint">
+            {isRegister ? '6 حروف أو أرقام على الأقل، وماتكونش سهلة زي 123456.' : (
+              <SupportLink
+                message="السلام عليكم، أنا مدرس ونسيت كلمة المرور بتاعة حسابي على كَنترول. رقم الموبايل المسجل: "
+                fallback="نسيتها؟ كلّم إدارة كَنترول تعملك واحدة جديدة."
+                className="inline-block py-2 font-semibold text-grade-700 underline underline-offset-4"
+              >
+                نسيتها؟ كلّمنا على واتساب نعملك واحدة جديدة
+              </SupportLink>
+            )}
+          </span>
         </div>
 
         <button type="submit" disabled={loading} className="btn-primary btn-lg w-full">

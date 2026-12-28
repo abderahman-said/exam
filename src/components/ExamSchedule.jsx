@@ -9,6 +9,8 @@ export default function ExamSchedule({ exam, entered, visibility, onChange }) {
   const [day, setDay] = useState('');
   const [start, setStart] = useState('');
   const [saving, setSaving] = useState(false);
+  // كانت هتظهر لوحدها بعد الموعد والمدرس أظهرها بدري: لو رجع في كلامه ترجع زي ما كانت
+  const [wasAutomatic, setWasAutomatic] = useState(false);
   const { startsAt, endsAt, showAnswers } = exam;
   const notOpenYet = Boolean(startsAt) && new Date(startsAt) > new Date();
   const closed = Boolean(endsAt) && new Date(endsAt) < new Date();
@@ -59,8 +61,14 @@ export default function ExamSchedule({ exam, entered, visibility, onChange }) {
         : 'الامتحان لسه مفتوح. اللي سلّم هيشوف الإجابات الصح، وممكن يبعتها لحد لسه ماحلّش.',
       confirmLabel: 'اظهر الإجابات',
     });
-    if (ok) save({ showAnswers: 'MANUAL_SHOWN' }, 'الإجابات بقت ظاهرة للطلبة');
+    if (!ok) return;
+    setWasAutomatic(showAnswers === 'AFTER_DEADLINE');
+    save({ showAnswers: 'MANUAL_SHOWN' }, 'الإجابات بقت ظاهرة للطلبة');
   };
+
+  const hideAgain = () => (wasAutomatic && !closed
+    ? save({ showAnswers: 'AFTER_DEADLINE' }, 'الإجابات اتخفت، وهتظهر لوحدها بعد الموعد')
+    : save({ showAnswers: 'MANUAL' }, 'الإجابات اتخفت عن الطلبة'));
 
   const answersText = () => {
     if (isManual) return visibility.visible ? 'ظاهرة للي سلّموا.' : 'مخفية لحد ما تظهرها.';
@@ -102,11 +110,13 @@ export default function ExamSchedule({ exam, entered, visibility, onChange }) {
         <h2 className="text-sm font-semibold text-ink">الإجابات الصح عند الطلبة</h2>
         <div className="mt-1 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <p className="text-sm text-ink-600">{answersText()}</p>
-          {isManual && (visibility.visible ? (
-            <button type="button" disabled={saving} onClick={() => save({ showAnswers: 'MANUAL' }, 'الإجابات اتخفت عن الطلبة')} className="btn-outline btn-sm">اخفيها تاني</button>
-          ) : (
-            <button type="button" disabled={saving} onClick={showNow} className="btn-primary btn-sm">اظهر الإجابات</button>
-          ))}
+          {/* امتحان لسه مافتحش: محدش سلّم، فمفيش حد يشوفها */}
+          {!visibility.visible && (isManual || !notOpenYet) && (
+            <button type="button" disabled={saving} onClick={showNow} className="btn-primary btn-sm">اظهر الإجابات دلوقتي</button>
+          )}
+          {isManual && visibility.visible && (
+            <button type="button" disabled={saving} onClick={hideAgain} className="btn-outline btn-sm">اخفيها تاني</button>
+          )}
         </div>
       </div>
     </section>
