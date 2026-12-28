@@ -53,7 +53,7 @@ export function ChangePasswordForm({ known, token, hint, onDone }) {
 }
 
 /** من جوه الحساب. tokenKey: مكان التوكن في المتصفح */
-export default function ChangePasswordModal({ tokenKey, onClose }) {
+export default function ChangePasswordModal({ tokenKey, onClose, onChanged }) {
   return (
     <Modal onClose={onClose} label="تغيير كلمة المرور" className="sm:max-w-sm space-y-5">
       <ModalHeader title="غيّر كلمة المرور" onClose={onClose} />
@@ -62,6 +62,7 @@ export default function ChangePasswordModal({ tokenKey, onClose }) {
         onDone={(token) => {
           localStorage.setItem(tokenKey, token);
           notify('كلمة المرور اتغيّرت');
+          onChanged?.();
           onClose();
         }}
       />

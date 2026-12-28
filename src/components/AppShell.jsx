@@ -11,6 +11,7 @@ import Logo from './Logo';
  * nav   : [{ id, label, shortLabel?, icon, count?, active, onClick, dot? }]
  * tools : [{ id, label, shortLabel?, icon, onClick }]  أدوات إضافية
  * primaryAction : { label, shortLabel?, icon, onClick }
+ * weakPassword : داخل بكلمة مرور سهلة، فبيظهر تنبيه لحد ما يغيّرها
  */
 export default function AppShell({
   nav = [],
@@ -19,6 +20,8 @@ export default function AppShell({
   user = null,
   context = null,
   badge = null,
+  weakPassword = false,
+  onPasswordChanged,
   onLogout,
   onBrandClick,
   children,
@@ -37,7 +40,7 @@ export default function AppShell({
 
   return (
     <div className="min-h-screen bg-paper text-ink">
-      {changingPassword && <ChangePasswordModal tokenKey={tokenKey} onClose={() => setChangingPassword(false)} />}
+      {changingPassword && <ChangePasswordModal tokenKey={tokenKey} onClose={() => setChangingPassword(false)} onChanged={onPasswordChanged} />}
 
       {/* ================= القائمة الجانبية (lg+) ================= */}
       <aside className="on-ink hidden lg:flex fixed inset-y-0 right-0 z-40 w-60 flex-col bg-ink text-white">
@@ -104,7 +107,15 @@ export default function AppShell({
 
       {/* ================= المحتوى ================= */}
       <main className={`lg:mr-60 px-4 sm:px-6 lg:px-10 py-5 sm:py-8 animate-fade-in ${hasTabBar ? 'pb-28 lg:pb-12' : ''} ${contentClassName}`}>
-        <div className="mx-auto max-w-6xl">{children}</div>
+        <div className="mx-auto max-w-6xl">
+          {weakPassword && (
+            <div className="note note-warn mb-6 flex flex-col sm:flex-row sm:items-center gap-3">
+              <p className="flex-1">كلمة المرور بتاعتك سهلة وأي حد يخمّنها. غيّرها علشان تحمي درجات طلابك.</p>
+              <button type="button" onClick={() => setChangingPassword(true)} className="btn-ink btn-sm self-start sm:self-auto shrink-0">غيّر كلمة المرور</button>
+            </div>
+          )}
+          {children}
+        </div>
       </main>
 
       {/* ================= التنقل السفلي (< lg) ================= */}
