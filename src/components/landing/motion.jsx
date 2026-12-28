@@ -31,11 +31,15 @@ export function JourneyMotion({ scope, play, onStep }) {
     const show = () => { grade.textContent = Math.round(count.value); };
 
     const scan = (tl, at) => tl
-      .fromTo(one('scan'), { opacity: 0 }, { opacity: 1, duration: 0.01 }, at)
-      .fromTo(one('frame'), { scale: 1.22, opacity: 0, transformOrigin: '50% 50%' }, { scale: 1, opacity: 1, duration: 0.4, ease: 'back.out(2)' }, at + 0.05)
-      .set(one('beam'), { opacity: 1 }, at + 0.4)
-      .fromTo(one('beam'), { y: 0 }, { y: 190, duration: 0.8, ease: 'none' }, at + 0.4)
-      .set(one('beam'), { opacity: 0 }, at + 1.21);
+      .fromTo(one('frame'), { scale: 1.22, opacity: 0, transformOrigin: '50% 50%' }, { scale: 1, opacity: 1, duration: 0.4, ease: 'back.out(2)' }, at)
+      .set(one('beam'), { opacity: 1 }, at + 0.35)
+      .fromTo(one('beam'), { y: 0 }, { y: 190, duration: 0.8, ease: 'none' }, at + 0.35)
+      .set(one('beam'), { opacity: 0 }, at + 1.16);
+
+    const write = (tl, at) => tl
+      .fromTo(all('question'), { y: 18, opacity: 0 }, { y: 0, opacity: 1, duration: 0.35, stagger: 0.35, ease: 'power2.out' }, at)
+      .fromTo(all('tick'), { scale: 0, transformOrigin: '50% 50%' }, { scale: 1, duration: 0.3, stagger: 0.35, ease: 'back.out(2.5)' }, at + 0.3)
+      .fromTo(one('doubt'), { scale: 0.7, opacity: 0, transformOrigin: '100% 50%' }, { scale: 1, opacity: 1, duration: 0.35, ease: 'back.out(2)' }, at + 1.1);
 
     const score = (tl, at) => tl
       .fromTo(all('mark'), { scale: 0 }, { scale: 1, duration: 0.25, stagger: 0.05, ease: 'back.out(2)' }, at)
@@ -46,12 +50,13 @@ export function JourneyMotion({ scope, play, onStep }) {
     const report = (tl, at) => tl
       .fromTo(all('msg'), { scale: 0.6, y: 24, opacity: 0, transformOrigin: '100% 100%' }, { scale: 1, y: 0, opacity: 1, duration: 0.45, stagger: 0.6, ease: 'back.out(1.6)' }, at);
 
-    if (pinned) journeyPinned(one, { scan, score, report });
-    else if (phone) play.current = journeyPhone(one, { scan, score, report }, onStep);
+    if (pinned) journeyPinned(one, { scan, write, score, report });
+    else if (phone) play.current = journeyPhone(one, { scan, write, score, report }, onStep);
     else {
       // المشاهد تحت بعض، فكل مشهد بيشتغل مرة واحدة لما يظهر هو
       const when = (name) => gsap.timeline({ defaults: { ease: 'power2.inOut' }, scrollTrigger: { trigger: one(name), start: 'top 65%' } });
       scan(when('phone'), 0.2);
+      write(when('key'), 0.2);
       score(when('score'), 0.2);
       report(when('chat'), 0.2);
     }
@@ -79,23 +84,17 @@ function placeOver(one) {
 }
 
 /** الموبايل: المشاهد في مكان واحد. بتشتغل ورا بعض مرة، ولو دست على خطوة بتقف عندها */
-function journeyPhone(one, { scan, score, report }, onStep) {
-  const ghost = one('ghost');
-  const over = placeOver(one);
+function journeyPhone(one, { scan, write, score, report }, onStep) {
   const scenes = [0, 1, 2, 3].map(() => gsap.timeline({ paused: true, defaults: { ease: 'power2.inOut' } }));
   let auto = true;
 
-  scenes[0].to({}, { duration: 1.6 });
-  scenes[1].set(ghost, { x: over('scan', 'x'), y: over('scan', 'y'), opacity: 1 }, 0)
-    .fromTo(ghost, { scale: 1.6, rotation: -8 }, { scale: 1, rotation: 0, duration: 0.7 }, 0)
-    .set(ghost, { opacity: 0 }, 0.72);
-  scan(scenes[1], 0.7).to({}, { duration: 0.3 });
+  scan(scenes[0], 0.2).to({}, { duration: 0.4 });
+  write(scenes[1], 0.2).to({}, { duration: 1.3 });
   score(scenes[2], 0.2).to({}, { duration: 0.7 });
   report(scenes[3], 0.2);
 
   const run = (i) => {
     scenes.forEach((s, k) => { if (k !== i) s.pause(); });
-    if (i !== 1) gsap.set(ghost, { opacity: 0 });
     onStep(i);
     scenes[i].invalidate().restart();
   };
@@ -108,22 +107,24 @@ function journeyPhone(one, { scan, score, report }, onStep) {
   };
 }
 
-function journeyPinned(one, { scan, score, report }) {
+function journeyPinned(one, { scan, write, score, report }) {
   const stage = one('stage');
   const ghost = one('ghost');
   const over = placeOver(one);
 
   const tl = gsap.timeline({
     defaults: { ease: 'power2.inOut' },
-    scrollTrigger: { trigger: stage, start: 'center center', end: '+=2000', pin: true, scrub: 0.6, invalidateOnRefresh: true },
+    scrollTrigger: { trigger: stage, start: 'center center', end: '+=2400', pin: true, scrub: 0.6, invalidateOnRefresh: true },
   });
-  tl.set(ghost, { opacity: 1 }, 0.01)
-    .fromTo(ghost, { x: over('sheet', 'x'), y: over('sheet', 'y'), scale: 1.4 }, { x: over('scan', 'x'), y: over('scan', 'y'), scale: 1, duration: 1.2 }, 0.01)
-    .fromTo(ghost, { rotation: 0 }, { rotation: -12, duration: 0.6, yoyo: true, repeat: 1, ease: 'sine.inOut' }, 0.01)
-    .set(ghost, { opacity: 0 }, 1.21);
-  scan(tl, 1.2);
-  score(tl, 2.4);
-  report(tl, 4.2);
+  scan(tl, 0.01);
+  tl.set(ghost, { opacity: 1 }, 1.25)
+    .fromTo(ghost, { x: over('scan', 'x'), y: over('scan', 'y') }, { x: over('key', 'x'), y: over('key', 'y'), duration: 1.1 }, 1.25)
+    .fromTo(ghost, { rotation: 0 }, { rotation: 10, duration: 0.55, yoyo: true, repeat: 1, ease: 'sine.inOut' }, 1.25)
+    .fromTo(ghost, { scale: 1 }, { scale: 1.5, duration: 1.1 }, 1.25)
+    .to(ghost, { opacity: 0, duration: 0.3 }, 2.3);
+  write(tl, 2.3);
+  score(tl, 3.9);
+  report(tl, 5.6);
   tl.to({}, { duration: 0.5 });
 }
 

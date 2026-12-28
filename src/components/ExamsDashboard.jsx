@@ -193,7 +193,7 @@ export default function ExamsDashboard({
             <p className="mt-1.5 text-sm text-ink-500 max-w-sm mx-auto">
               {filtering
                 ? 'جرّب كلمة بحث مختلفة أو اختر «الكل».'
-                : 'أنشئ أول امتحان بمفتاح إجابة في سطر واحد، وشارك الكود مع طلابك.'}
+                : 'صوّر ورقة امتحان والأسئلة تتكتب لوحدها بإجاباتها، أو اكتب مفتاح البابل شيت في سطر واحد.'}
             </p>
             {filtering ? (
               <button onClick={() => { setSearchQuery(''); setFilterType('ALL'); }} className="btn-outline mt-5">

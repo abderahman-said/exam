@@ -1,11 +1,10 @@
 import React, { useRef, useState } from 'react';
+import { Check } from 'lucide-react';
 
-const LETTERS = ['أ', 'ب', 'ج', 'د'];
-const PICKED = [0, 1, 1, 3, 1, 0];
 const WRONG = [4, 9, 15];
 
 /**
- * رحلة الورقة: أربع مشاهد. من غير حركة كلها في شكلها النهائي.
+ * رحلة الورقة من صورتها لحد ولي الأمر: أربع مشاهد. من غير حركة كلها في شكلها النهائي.
  * على الموبايل المشاهد في مكان واحد وبتتبدل لوحدها مرة، وأي خطوة تدوس عليها بتتعرض تاني
  */
 export default function PaperJourney({ motion }) {
@@ -21,20 +20,7 @@ export default function PaperJourney({ motion }) {
         <div className="lp-wrap">
           <div className="lp-stage" data-a="stage">
             <ol className="lp-scenes" role="list">
-              <Scene {...scene(0)} title="1. اكتب المفتاح واطبع" body="سطر واحد زي «أ ب ج د» يكفي، وورقة الإجابة تطلع جاهزة.">
-                <div className="lp-sheet" data-a="sheet">
-                  <div className="lp-sheet-title">فيزياء، الوحدة الثالثة</div>
-                  <div className="lp-sheet-name">الاسم:</div>
-                  {PICKED.map((_, row) => (
-                    <div key={row} className="lp-sheet-row">
-                      <span>{row + 1}</span>
-                      {LETTERS.map((l) => <i key={l}>{l}</i>)}
-                    </div>
-                  ))}
-                </div>
-              </Scene>
-
-              <Scene {...scene(1)} title="2. صوّرها بموبايلك" body="من غير سكانر ومن غير جهاز تصحيح.">
+              <Scene {...scene(0)} title="1. صوّر ورقة الامتحان" body="بكاميرا موبايلك، أو ارفع الورقة PDF.">
                 <div className="lp-phone" data-a="phone">
                   <div className="lp-screen">
                     <div className="lp-screen-hint">حط الورقة جوه الإطار</div>
@@ -43,14 +29,35 @@ export default function PaperJourney({ motion }) {
                         <path d="M2 30V2h28M122 2h28v28M150 190v28h-28M30 218H2v-28" />
                       </svg>
                       <div className="lp-beam" data-a="beam" />
-                      <MarkedPaper data-a="scan" />
+                      <ExamPaper data-a="scan" />
                     </div>
                     <div className="lp-shutter" />
                   </div>
                 </div>
               </Scene>
 
-              <Scene {...scene(2)} title="3. الدرجة تطلع قدامك" body="ولو القراية مش مؤكدة، بتراجعها قبل ما تتسجل.">
+              <Scene {...scene(1)} title="2. الأسئلة تتكتب بإجاباتها" body="بيعلّم على الإجابة الصح، والسؤال اللي مش متأكد منه بينبّهك عليه تراجعه.">
+                <div className="lp-key" data-a="key">
+                  <div data-a="question">
+                    <p>1. وحدة قياس القوة هي</p>
+                    <div className="lp-key-options">
+                      <span>جول</span>
+                      <span data-right><Tick />نيوتن</span>
+                      <span>وات</span>
+                    </div>
+                  </div>
+                  <div data-a="question">
+                    <p>2. الوزن = الكتلة × ......</p>
+                    <div className="lp-key-options"><span data-right><Tick />عجلة الجاذبية</span></div>
+                  </div>
+                  <div data-a="question" className="lp-key-doubt">
+                    <p>3. كتلة الجسم في الشكل</p>
+                    <b data-a="doubt">مش متأكد من الإجابة، راجعها</b>
+                  </div>
+                </div>
+              </Scene>
+
+              <Scene {...scene(2)} title="3. التصحيح أوتوماتيك" body="الطلبة تحل بكود من الموبايل، أو على بابل شيت تصوّره.">
                 <div className="lp-score" data-a="score">
                   <div>
                     <div className="lp-score-name">عمر خالد</div>
@@ -83,8 +90,8 @@ export default function PaperJourney({ motion }) {
               </Scene>
             </ol>
 
-            {/* الورقة المتظللة اللي بتطير للموبايل. جوه العنصر المتثبت عشان تتحرك معاه */}
-            <MarkedPaper className="lp-ghost" data-a="ghost" aria-hidden="true" />
+            {/* الورقة اللي بتطير من الموبايل وتبقى أسئلة. جوه العنصر المتثبت عشان تتحرك معاه */}
+            <ExamPaper className="lp-ghost" data-a="ghost" aria-hidden="true" />
           </div>
         </div>
       </section>
@@ -106,15 +113,19 @@ function Scene({ title, body, active, onPick, children }) {
   );
 }
 
-function MarkedPaper({ className = '', ...rest }) {
+const Tick = () => <Check data-a="tick" strokeWidth={3} />;
+
+/** ورقة امتحان مرسومة: تلات أسئلة، واحد منهم برسمة */
+function ExamPaper({ className = '', ...rest }) {
   return (
-    <div className={`lp-mini ${className}`} {...rest}>
-      <b />
-      {PICKED.map((picked, row) => (
-        <div key={row}>
-          {LETTERS.map((l, i) => <i key={l} data-on={i === picked || undefined} />)}
-        </div>
-      ))}
+    <div className={`lp-paper ${className}`} {...rest}>
+      <svg viewBox="0 0 104 168" fill="none" stroke="var(--lp-bubble)" strokeWidth="3" strokeLinecap="round">
+        <path stroke="var(--lp-navy)" strokeWidth="5" d="M32 4h40" />
+        <path d="M102 24H30M102 34H58M94 46h-14M64 46h-14M34 46h-14" />
+        <path d="M102 66H22M102 76H46" />
+        <path d="M102 98H36M102 108H64" />
+        <path stroke="var(--lp-navy)" strokeWidth="2" strokeLinejoin="round" d="M26 158h60L26 120zM26 150h8v8" />
+      </svg>
     </div>
   );
 }
