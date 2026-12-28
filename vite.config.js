@@ -27,16 +27,33 @@ function pdfjsAssets() {
   }
 }
 
+/** الباقات والأسعار من السيرفر المنشور. null: السيرفر ماردّش، والصفحة هتجيبهم في المتصفح زي الأول */
+async function fetchPlans(api) {
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
+    try {
+      const res = await fetch(`${api}/plans`, { signal: AbortSignal.timeout(10_000) })
+      const data = await res.json()
+      if (res.ok && Array.isArray(data.plans) && data.plans.every((p) => p.price > 0 && p.students > 0)) return data
+    } catch { /* نجرب تاني */ }
+  }
+  console.warn('الأسعار ماوصلتش من السيرفر: النشر ده هيطلع من غير أسعار مكتوبة لجوجل')
+  return null
+}
+
 /**
  * بعد الـ build: كل صفحة في src/seo/pages.js بتتكتب HTML كامل، ومعاها sitemap.xml و robots.txt.
  * باقي الموقع (الحسابات والتقارير) بياخد app.html الفاضية اللي فيها noindex. التوزيع في vercel.json
  */
 function prerenderPages() {
   let out
+  let api
   return {
     name: 'prerender-pages',
     apply: 'build',
-    configResolved(config) { out = join(config.root, config.build.outDir) },
+    configResolved(config) {
+      out = join(config.root, config.build.outDir)
+      api = config.env.VITE_API_BASE_URL || 'https://exam-backend-ten.vercel.app/api'
+    },
     async closeBundle(error) {
       if (error) return
       const shell = readFileSync(join(out, 'index.html'), 'utf8')
@@ -53,13 +70,15 @@ function prerenderPages() {
 
       const server = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', logLevel: 'error' })
       try {
-        const { PAGES, headOf, render, robots, sitemap } = await server.ssrLoadModule('/src/entry-prerender.jsx')
+        const { PAGES, headFor, livePlansTag, render, robots, setLivePlans, sitemap } = await server.ssrLoadModule('/src/entry-prerender.jsx')
+        const plans = await fetchPlans(api)
+        setLivePlans(plans)
         for (const page of PAGES) {
           const body = await render(page.path)
           if (!body.includes('<h1')) throw new Error(`${page.path} اترسمت من غير عنوان`)
-          const html = swap(swap(shell, 'head', headOf(page)), 'fonts', fonts)
+          const html = swap(swap(shell, 'head', headFor(page, plans)), 'fonts', fonts)
           if (!html.includes('<div id="root"></div>')) throw new Error('index.html: مكان الصفحة مش موجود')
-          save(join(page.path, 'index.html'), html.replace('<div id="root"></div>', () => `<div id="root">${body}</div>`))
+          save(join(page.path, 'index.html'), html.replace('<div id="root"></div>', () => `<div id="root">${body}</div>${livePlansTag(plans)}`))
         }
         save('app.html', shell)
         save('404.html', shell)

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 
-const QA = [
+export const HOME_FAQ = [
   ['محتاج أشتري سكانر أو جهاز تصحيح؟', 'لأ. موبايلك وطابعة عادية كفاية. ولو الامتحان أونلاين، مش محتاج طابعة كمان.'],
   ['لو الكاميرا قرت إجابة غلط؟', 'القراية اللي مش مؤكدة بتظهرلك تراجعها بنفسك قبل ما الدرجة تتسجل.'],
   ['بيصحّح المقالي كمان؟', 'أيوه، بالذكاء الاصطناعي على إجابتك النموذجية، درجة لكل نقطة. واللي مش متأكد منه بيرجعلك.'],
@@ -11,7 +11,7 @@ const QA = [
   ['لو التجربة أو الاشتراك خلص، امتحاناتي ودرجات الطلبة بتروح؟', 'لأ، كله بيفضل موجود. حسابك بيرجع للباقة المجانية لحد ما تختار باقة.'],
 ];
 
-export default function Faq({ title = 'أسئلة قبل ما تبدأ', items = QA }) {
+export default function Faq({ title = 'أسئلة قبل ما تبدأ', items = HOME_FAQ }) {
   return (
     <section id="faq" className="lp-faq" aria-labelledby="faq-title">
       <h2 id="faq-title" className="lp-h2">{title}</h2>
