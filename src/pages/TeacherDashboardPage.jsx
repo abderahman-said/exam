@@ -81,6 +81,13 @@ export default function TeacherDashboardPage() {
     }
   };
 
+  const forgetWeakPassword = () => {
+    if (!teacher?.weakPassword) return;
+    const user = { ...teacher, weakPassword: false };
+    setTeacher(user);
+    localStorage.setItem('teacher_user', JSON.stringify(user));
+  };
+
   const goTo = (tab) => {
     setActiveTab(tab);
     setSelectedExamId(null);
@@ -108,6 +115,8 @@ export default function TeacherDashboardPage() {
       primaryAction={{ label: 'امتحان جديد', shortLabel: 'جديد', icon: Plus, onClick: () => navigate('/teacher/exams/new') }}
       context={{ label: teacher?.centerName ? 'السنتر' : 'الحساب', value: teacher?.centerName || teacher?.name || 'حساب المعلم' }}
       user={{ name: teacher?.name || 'المعلم', subtitle: teacher?.phone || 'حساب معلم' }}
+      weakPassword={teacher?.weakPassword}
+      onPasswordChanged={forgetWeakPassword}
       onLogout={handleLogout}
       onBrandClick={() => goTo('exams')}
     >

@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { authAPI } from '../services/api';
-import { ChangePasswordForm } from '../components/ChangePassword';
 import AuthLayout, { FormError } from '../components/AuthLayout';
 import PasswordInput from '../components/PasswordInput';
 
@@ -14,7 +13,6 @@ export default function TeacherLoginPage() {
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [pending, setPending] = useState(null); // دخل بكلمة مرور افتراضية
 
   const enter = (token, user) => {
     localStorage.setItem('teacher_token', token);
@@ -35,22 +33,13 @@ export default function TeacherLoginPage() {
         res = await authAPI.teacherLogin({ phone, password });
       }
 
-      if (res.data.mustChangePassword) setPending({ token: res.data.token, user: res.data.user });
-      else enter(res.data.token, res.data.user);
+      enter(res.data.token, res.data.user);
     } catch (err) {
       setError(err.response?.data?.error || 'رقم الموبايل أو كلمة المرور غير صحيحة. راجعهم وحاول مرة أخرى.');
     } finally {
       setLoading(false);
     }
   };
-
-  if (pending) {
-    return (
-      <AuthLayout title="اختار كلمة مرور جديدة" description="كلمة المرور الحالية سهلة وأي حد يخمّنها، فلازم تغيّرها مرة واحدة. اختار كلمة جديدة وهتدخل على طول." aside={{ title: 'حسابك ليك انت بس', body: 'كلمة مرور خاصة بيك بتحمي بياناتك ونتايجك.' }}>
-        <ChangePasswordForm known={password} token={pending.token} onDone={(token) => enter(token, pending.user)} />
-      </AuthLayout>
-    );
-  }
 
   return (
     <AuthLayout
