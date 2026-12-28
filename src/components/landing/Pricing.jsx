@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Check, ChevronLeft } from 'lucide-react';
 import { livePlans } from '../../seo/livePlans';
+import { loadPublicSettings } from '../../utils/publicSettings';
 import { answersLabel, daysLabel, papersLabel, studentsLabel, timesLabel } from '../../utils/arabicCount';
 
 const REGISTER = '/teacher/login?register';
@@ -15,10 +16,8 @@ export default function Pricing({ motion }) {
 
   useEffect(() => {
     let left = false;
-    // الـ API بيتحمّل لوحده عشان مايتقّلش أول ظهور للصفحة
-    import('../../services/api')
-      .then(({ plansAPI }) => plansAPI.get())
-      .then((res) => { if (!left) setPricing(res.data); })
+    loadPublicSettings()
+      .then((data) => { if (!left) setPricing(data); })
       .catch(() => { if (!left) setFailed(true); });
     return () => { left = true; };
   }, []);

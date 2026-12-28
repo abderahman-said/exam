@@ -16,6 +16,9 @@ function getCleanQuestionText(raw) {
   return String(raw);
 }
 
+const OFFLINE = 'مقدرناش نوصل لمستر كَنترول. اتأكد من النت وجرّب تاني.';
+const timeNow = () => new Date().toLocaleTimeString('ar-EG-u-nu-latn', { hour: '2-digit', minute: '2-digit' });
+
 export default function StudentAIChatModal({ 
   isOpen, 
   onClose, 
@@ -42,6 +45,29 @@ export default function StudentAIChatModal({
   const messagesEndRef = useRef(null);
   const inputRef = useRef(null);
   const lastProcessedContextRef = useRef(null);
+
+  // الرد الحقيقي بس هو اللي بيظهر كشرح. لو الخدمة ماردتش الطالب بيعرف، ومعاه زرار يجرّب بنفس السؤال
+  const askTutor = async (request) => {
+    setLoading(true);
+    let answer;
+    try {
+      const { data } = await studentAPI.aiChat(request);
+      if (!data?.reply) throw new Error('empty tutor reply');
+      answer = { content: data.reply };
+    } catch (err) {
+      console.error('Tutor chat failed:', err);
+      // 429: خلّص عدد المرات المتاح، فالتجربة تاني مش هتنفع دلوقتي
+      const outOfTries = err.response?.status === 429 && err.response.data?.remaining === 0;
+      answer = { content: err.response?.data?.error || OFFLINE, failed: true, retry: outOfTries ? null : request };
+    }
+    setMessages(prev => [...prev, { id: 'ai-' + Date.now(), role: 'assistant', timestamp: timeNow(), ...answer }]);
+    setLoading(false);
+  };
+
+  const handleRetry = (msg) => {
+    setMessages(prev => prev.filter(m => m.id !== msg.id));
+    askTutor(msg.retry);
+  };
 
   // تحديث سياق السؤال واستدعاء Gemini AI مباشرة لتحليله
   useEffect(() => {
@@ -71,39 +97,12 @@ export default function StudentAIChatModal({
       };
 
       setMessages(prev => [...prev, userAskMsg]);
-      setLoading(true);
 
-      // 2. استدعاء Google Gemini AI مباشرة لتقديم الشرح الحي الفوري!
-      studentAPI.aiChat({
+      // 2. طلب الشرح على طول
+      askTutor({
         message: `اشرحلي السؤال رقم (${qNum}) من امتحان "${examName}". السؤال: "${qText}". إجابتي السابقة كانت (${contextQuestion.studentAnswer}) والإجابة الصحيحة هي (${contextQuestion.correctAnswer}). وضح لي فكرة السؤال، ولماذا خياري كان خطأ، وخطوات الحل النموذجي.`,
         history: [],
-        subject: contextQuestion.subject || 'جميع المواد',
-        contextQuestion: contextQuestion
-      }).then(res => {
-        const aiReply = res.data?.reply || 'أهلاً بك يا بطل! السؤال ده فكرته ممتازة، تعال نفهمها سوا خطوة بخطوة!';
-        setMessages(prev => [
-          ...prev,
-          {
-            id: 'ai-reply-' + Date.now(),
-            role: 'assistant',
-            content: aiReply,
-            timestamp: new Date().toLocaleTimeString('ar-EG-u-nu-latn', { hour: '2-digit', minute: '2-digit' }),
-            provider: res.data?.provider || 'Google Gemini AI Tutor'
-          }
-        ]);
-      }).catch(err => {
-        console.error('Failed to get AI explanation for question context:', err);
-        setMessages(prev => [
-          ...prev,
-          {
-            id: 'ai-err-' + Date.now(),
-            role: 'assistant',
-            content: (err.response?.status === 429 && err.response.data?.error) || `بخصوص السؤال رقم (${qNum}) من "${examName}": الإجابة الصحيحة هي (${contextQuestion.correctAnswer}). اكتب لي الجزئية اللي حسيتها مش واضحة في السؤال وهشرحهالك فوراً بمثال مبسط!`,
-            timestamp: new Date().toLocaleTimeString('ar-EG-u-nu-latn', { hour: '2-digit', minute: '2-digit' })
-          }
-        ]);
-      }).finally(() => {
-        setLoading(false);
+        contextQuestion
       });
     }
   }, [contextQuestion, isOpen]);
@@ -131,53 +130,14 @@ export default function StudentAIChatModal({
       timestamp: new Date().toLocaleTimeString('ar-EG-u-nu-latn', { hour: '2-digit', minute: '2-digit' })
     };
 
-    const newMessages = [...messages, userMsg];
-    setMessages(newMessages);
+    setMessages(prev => [...prev, userMsg]);
     setInputMessage('');
-    setLoading(true);
 
-    try {
-      // تجهيز سجل المحادثة
-      const history = newMessages
-        .filter(m => m.id !== 'welcome')
-        .map(m => ({
-          role: m.role === 'assistant' ? 'model' : 'user',
-          content: m.content
-        }));
-
-      const res = await studentAPI.aiChat({
-        message: textToSend.trim(),
-        history,
-        subject: 'كشف تلقائي بالذكاء الاصطناعي لكافة المواد',
-        contextQuestion: activeContext
-      });
-
-      const aiReply = res.data?.reply || 'عفواً يا بطل، حصل خطأ بسيط في الاتصال. اعد كتابة سؤالك وهكون معاك!';
-
-      setMessages(prev => [
-        ...prev,
-        {
-          id: 'ai-' + Date.now(),
-          role: 'assistant',
-          content: aiReply,
-          timestamp: new Date().toLocaleTimeString('ar-EG-u-nu-latn', { hour: '2-digit', minute: '2-digit' }),
-          provider: res.data?.provider
-        }
-      ]);
-    } catch (err) {
-      console.error(err);
-      setMessages(prev => [
-        ...prev,
-        {
-          id: 'err-' + Date.now(),
-          role: 'assistant',
-          content: (err.response?.status === 429 && err.response.data?.error) || 'عذراً يا بطل، واجهت مشكلة في الاتصال بالخادم. يرجى التأكد من اتصال الإنترنت وإعادة المحاولة. مستر كَنترول في انتظارك!',
-          timestamp: new Date().toLocaleTimeString('ar-EG-u-nu-latn', { hour: '2-digit', minute: '2-digit' })
-        }
-      ]);
-    } finally {
-      setLoading(false);
-    }
+    // الكلام اللي فات من غير الترحيب ورسايل العطل. السؤال الجديد بيتبعت لوحده في message
+    const history = messages
+      .filter(m => !m.id.startsWith('welcome') && !m.failed)
+      .map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', content: m.content }));
+    await askTutor({ message: textToSend.trim(), history, contextQuestion: activeContext });
   };
 
   const handleCopyText = (id, text) => {
@@ -250,12 +210,18 @@ export default function StudentAIChatModal({
           const isUser = msg.role === 'user';
           return (
             <div key={msg.id} className={`w-fit max-w-[88%] sm:max-w-[80%] ${isUser ? 'mr-auto' : ''}`}>
-              <div className={`px-4 py-3 rounded-sheet text-sm whitespace-pre-line break-words ${isUser ? 'bg-ink text-white rounded-bl-sm' : 'bg-white border border-rule rounded-br-sm'}`}>
+              <div className={`px-4 py-3 rounded-sheet text-sm whitespace-pre-line break-words ${isUser ? 'bg-ink text-white rounded-bl-sm' : msg.failed ? 'note note-warn rounded-br-sm' : 'bg-white border border-rule rounded-br-sm'}`}>
                 <RichText text={msg.content} />
               </div>
               <div className={`mt-1 flex items-center gap-2 px-1 text-xs text-ink-500 tabular ${isUser ? 'justify-end' : ''}`}>
                 {msg.timestamp}
-                {!isUser && !msg.id.startsWith('welcome') && (
+                {msg.retry && (
+                  <button onClick={() => handleRetry(msg)} disabled={loading} className="btn-ghost btn-sm px-2 text-ink">
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    جرّب تاني
+                  </button>
+                )}
+                {!isUser && !msg.failed && !msg.id.startsWith('welcome') && (
                   <button onClick={() => handleCopyText(msg.id, msg.content)} className="btn-ghost btn-sm px-2">
                     {copiedId === msg.id ? <Check className="w-3.5 h-3.5 text-grade" /> : <Copy className="w-3.5 h-3.5" />}
                     {copiedId === msg.id ? 'اتنسخ' : 'انسخ'}
