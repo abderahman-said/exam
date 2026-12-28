@@ -6,74 +6,117 @@ export const SITE_NAME = 'كنترول';
 export const PAGES = [
   {
     path: '/',
+    updated: '2026-12-28',
     title: 'تصحيح بابل شيت بالموبايل وامتحانات للمدرسين | كنترول',
     description: 'برنامج تصحيح امتحانات للمدرسين والسناتر في مصر: صوّر البابل شيت بموبايلك والدرجة تطلع لوحدها، وصحّح المقالي بالذكاء الاصطناعي، وابعت النتيجة لولي الأمر على واتساب.',
   },
   {
     path: '/bubble-sheet',
+    updated: '2026-12-28',
     name: 'تصحيح البابل شيت بالموبايل',
     title: 'تصحيح البابل شيت بكاميرا الموبايل من غير سكانر | كنترول',
     description: 'إزاي تصحّح ورق البابل شيت بكاميرا موبايلك من غير سكانر: اكتب المفتاح، اطبع ورقة الإجابة، وصوّر. 4 نماذج، والتظليل المش واضح بتراجعه بنفسك.',
   },
   {
     path: '/bubble-sheet-template',
+    updated: '2026-12-27',
     name: 'نموذج بابل شيت للطباعة',
     title: 'نموذج بابل شيت فارغ للطباعة PDF بالعربي مجاناً | كنترول',
     description: 'اعمل ورقة بابل شيت فاضية واطبعها أو احفظها PDF مجاناً ومن غير تسجيل: من 10 لـ 100 سؤال، بحروف أ ب ج د أو A B C D، على ورقة A4 واحدة.',
   },
   {
     path: '/essay-grading',
+    updated: '2026-12-27',
     name: 'تصحيح المقالي بالذكاء الاصطناعي',
     title: 'تصحيح الأسئلة المقالية بالذكاء الاصطناعي بالعربي | كنترول',
     description: 'صحّح الأسئلة المقالية والمسائل بالعربي بالذكاء الاصطناعي: درجة لكل نقطة على إجابتك النموذجية، والإجابة اللي فيها شك بترجعلك. شوف أمثلة حقيقية.',
   },
   {
     path: '/online-exams',
+    updated: '2026-12-28',
     name: 'امتحان إلكتروني من صورة',
     title: 'عمل امتحان إلكتروني من صورة ورقة الامتحان | كنترول',
     description: 'حوّل ورقة الامتحان لامتحان إلكتروني: صوّرها والأسئلة تتكتب برسوماتها، راجعها، وابعت الكود للطلبة. تصحيح تلقائي ووقت محدد وتسجيل الخروج من الصفحة.',
   },
+  {
+    path: '/about',
+    updated: '2026-12-28',
+    name: 'كنترول إيه، وبكام؟',
+    title: 'كنترول إيه؟ منصة تصحيح امتحانات، أسعارها ومميزاتها | كنترول',
+    description: 'كنترول منصة مصرية للمدرسين والسناتر: تصحيح بابل شيت بالموبايل، ومقالي بالذكاء الاصطناعي، ونتيجة لولي الأمر على واتساب. الأسعار، والمميزات، ومناسبة لمين.',
+  },
+  {
+    path: '/compare',
+    updated: '2026-12-28',
+    name: 'كنترول وZipGrade وGoogle Forms',
+    title: 'بديل ZipGrade بالعربي: مقارنة مع كنترول وGoogle Forms',
+    description: 'مقارنة بين كنترول وZipGrade وGoogle Forms للمدرسين: التصحيح بالكاميرا، والمقالي، والشغل من غير إنترنت، والنتيجة لولي الأمر، والأسعار. وامتى تختار كل واحد.',
+  },
 ];
+
+const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+/** تاريخ آخر تعديل حقيقي في كلام الصفحة. غيّر updated لما تغيّر الكلام بس */
+export function updatedLabel({ updated }) {
+  const [year, month, day] = updated.split('-').map(Number);
+  return `${day} ${MONTHS[month - 1]} ${year}`;
+}
 
 export const pageAt = (path) => PAGES.find((p) => p.path === path);
 
 const escape = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 const absolute = (path) => SITE_URL + path;
 
-function structuredData(page) {
+const WHAT_IT_IS = 'منصة مصرية للمدرسين والسناتر لعمل الامتحانات وتصحيحها: بابل شيت بكاميرا الموبايل، ومقالي بالذكاء الاصطناعي، وتقرير لولي الأمر على واتساب.';
+
+function offers(plans) {
+  const free = { '@type': 'Offer', name: 'الباقة المجانية', price: 0, priceCurrency: 'EGP' };
+  const paid = (plans?.plans || []).map((p) => ({
+    '@type': 'Offer',
+    name: `باقة لحد ${p.students} طالب`,
+    price: p.price,
+    priceCurrency: 'EGP',
+    priceSpecification: { '@type': 'UnitPriceSpecification', price: p.price, priceCurrency: 'EGP', unitCode: 'MON', unitText: 'شهر' },
+  }));
+  return [free, ...paid];
+}
+
+/** كل معلومة هنا لازم تكون مكتوبة في الصفحة نفسها */
+function structuredData(page, { plans, faq = [] }) {
   const home = absolute('/');
-  if (page.path !== '/') {
-    return {
-      '@context': 'https://schema.org',
-      '@type': 'BreadcrumbList',
-      itemListElement: [
-        { '@type': 'ListItem', position: 1, name: SITE_NAME, item: home },
-        { '@type': 'ListItem', position: 2, name: page.name, item: absolute(page.path) },
-      ],
-    };
-  }
+  const url = absolute(page.path);
+  const site = { '@id': `${home}#site` };
+  const org = { '@id': `${home}#org` };
+  const describesApp = page.path === '/' || page.path === '/about';
   return {
     '@context': 'https://schema.org',
     '@graph': [
-      { '@type': 'WebSite', '@id': `${home}#site`, name: SITE_NAME, alternateName: ['كَنترول', 'منصة كنترول', 'Kontrol'], url: home, inLanguage: 'ar' },
-      { '@type': 'Organization', '@id': `${home}#org`, name: SITE_NAME, url: home, logo: absolute('/logo.png') },
       {
-        '@type': 'SoftwareApplication',
-        name: SITE_NAME,
-        url: home,
-        description: page.description,
-        applicationCategory: 'EducationalApplication',
-        operatingSystem: 'Web',
-        inLanguage: 'ar',
-        offers: { '@type': 'Offer', price: '0', priceCurrency: 'EGP', description: 'باقة مجانية، والباقات المدفوعة على عدد الطلاب' },
-        publisher: { '@id': `${home}#org` },
+        '@type': page.path === '/about' ? 'AboutPage' : 'WebPage', '@id': `${url}#page`, url, name: page.title, description: page.description,
+        inLanguage: 'ar-EG', dateModified: page.updated, isPartOf: site, publisher: org,
       },
-    ],
+      { '@type': 'WebSite', ...site, name: SITE_NAME, alternateName: ['كَنترول', 'منصة كنترول', 'Kontrol'], url: home, inLanguage: 'ar', publisher: org },
+      { '@type': 'Organization', ...org, name: SITE_NAME, alternateName: 'Kontrol', url: home, logo: absolute('/logo.png'), description: WHAT_IT_IS, areaServed: 'EG' },
+      describesApp && {
+        '@type': 'SoftwareApplication', '@id': `${home}#app`, name: SITE_NAME, url: home, description: WHAT_IT_IS,
+        applicationCategory: 'EducationalApplication', operatingSystem: 'Web', inLanguage: 'ar', offers: offers(plans), publisher: org,
+      },
+      page.path !== '/' && {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: SITE_NAME, item: home },
+          { '@type': 'ListItem', position: 2, name: page.name, item: url },
+        ],
+      },
+      faq.length > 0 && {
+        '@type': 'FAQPage', '@id': `${url}#faq`, inLanguage: 'ar-EG',
+        mainEntity: faq.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })),
+      },
+    ].filter(Boolean),
   };
 }
 
 /** كل اللي جوجل وواتساب بيقروه من رأس الصفحة */
-export function headOf(page) {
+export function headOf(page, facts = {}) {
   const url = absolute(page.path);
   const title = escape(page.title);
   const description = escape(page.description);
@@ -92,13 +135,13 @@ export function headOf(page) {
     '<meta property="og:image:width" content="1200" />',
     '<meta property="og:image:height" content="630" />',
     '<meta name="twitter:card" content="summary_large_image" />',
-    `<script type="application/ld+json">${JSON.stringify(structuredData(page)).replace(/</g, '\\u003c')}</script>`,
+    `<script type="application/ld+json">${JSON.stringify(structuredData(page, facts)).replace(/</g, '\\u003c')}</script>`,
   ].join('\n    ');
 }
 
 export const sitemap = () => `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${PAGES.map((p) => `  <url><loc>${absolute(p.path)}</loc></url>`).join('\n')}
+${PAGES.map((p) => `  <url><loc>${absolute(p.path)}</loc><lastmod>${p.updated}</lastmod></url>`).join('\n')}
 </urlset>
 `;
 

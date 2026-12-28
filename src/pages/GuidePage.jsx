@@ -4,6 +4,7 @@ import Header from '../components/landing/Header';
 import Footer from '../components/landing/Footer';
 import Faq from '../components/landing/Faq';
 import { GUIDES } from '../components/landing/guides';
+import { pageAt, updatedLabel } from '../seo/pages';
 import { usePageTitle } from '../seo/usePageTitle';
 import '../components/landing/landing.css';
 
@@ -27,6 +28,7 @@ export default function GuidePage({ path }) {
         {Tool && <Tool />}
         <article className="lp-guide">
           {body}
+          <p className="lp-updated">آخر تحديث: <time dateTime={pageAt(path).updated}>{updatedLabel(pageAt(path))}</time></p>
           <Link to="/teacher/login?register" className="lp-btn lp-btn-blue">{cta}</Link>
         </article>
         <Faq key={path} title="أسئلة بتتكرر" items={faq} />

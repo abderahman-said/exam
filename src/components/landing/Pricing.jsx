@@ -1,15 +1,16 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Check, ChevronLeft } from 'lucide-react';
+import { livePlans } from '../../seo/livePlans';
 import { answersLabel, daysLabel, papersLabel, studentsLabel, timesLabel } from '../../utils/arabicCount';
 
 const REGISTER = '/teacher/login?register';
 const money = (n) => n.toLocaleString('en', { maximumFractionDigits: 1 });
 
-/** الأسعار بتيجي من السيرفر، فأي تعديل من لوحة الأدمن بيظهر هنا */
+/** الأسعار بتيجي من السيرفر، فأي تعديل من لوحة الأدمن بيظهر هنا. ولحد ما توصل بتظهر أسعار آخر نشر */
 export default function Pricing({ motion }) {
   const root = useRef(null);
-  const [pricing, setPricing] = useState(null);
+  const [pricing, setPricing] = useState(livePlans);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
@@ -29,7 +30,7 @@ export default function Pricing({ motion }) {
           <h2 id="pricing-title" className="lp-h2">اختار باقتك على عدد طلابك</h2>
           <p className="lp-lead">اشتراك شهري من غير تجديد تلقائي. كل الباقات فيها نفس المميزات، والفرق في عدد الطلاب وإجابات المقالي.</p>
 
-          {failed && (
+          {failed && !pricing && (
             <div className="lp-price-failed">
               <p role="alert">الأسعار ماظهرتش. حدّث الصفحة، أو سجّل مجاناً وهتلاقيها في صفحة «الاشتراك».</p>
               <Link to={REGISTER} className="lp-btn lp-btn-blue">ابدأ مجاناً</Link>
