@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { flushSync } from 'react-dom';
-import { answersLabel, marksLabel, questionsLabel, timesLabel } from '../utils/arabicCount';
+import { answersLabel, marksLabel, minutesLabel, questionsLabel, timesLabel } from '../utils/arabicCount';
 import { Camera, Clock, ShieldAlert, WifiOff } from 'lucide-react';
 import { examsAPI, BACKEND_URL } from '../services/api';
 import AuthLayout, { AuthField, FormError } from './AuthLayout';
@@ -34,9 +34,27 @@ const readSaved = (key) => {
   try { return JSON.parse(localStorage.getItem(key)) || {}; } catch { return {}; }
 };
 
+// اللي بدأ الامتحان من التاب ده. بعد refresh بيرجع لامتحانه على طول، والوقت مايضيعش في التأكيد
+const ENTRY_KEY = 'exam_entry';
+const readEntry = (account) => {
+  try {
+    const entry = JSON.parse(sessionStorage.getItem(ENTRY_KEY));
+    const same = entry?.path === window.location.pathname && (entry.guest || entry.studentId === (account.id || null));
+    return same ? entry : null;
+  } catch { return null; }
+};
+
+const EXIT_RULE = 'ماتخرجش من الصفحة وقت الامتحان: مسموحلك مرتين بأقل من دقيقة لو جاتلك مكالمة، وأي خروج غيرهم بيظهر لمدرسك.';
+
 export default function StudentExamPortal({ initialCode = '', onExit }) {
-  // شاشات: 'join' | 'in_exam' | 'submitted'
-  const [stage, setStage] = useState('join');
+  // شاشات: 'checking' | 'join' | 'confirm' | 'in_exam' | 'submitted'
+  const [stage, setStage] = useState(() => {
+    const account = readSaved('student_user');
+    return initialCode && (account.name || readEntry(account)) ? 'checking' : 'join';
+  });
+  const [joinAs, setJoinAs] = useState(null); // { code, name, phone, studentId, guest } اللي هيدخل بيه
+  const [found, setFound] = useState(null); // رد السيرفر: الاسم المسجل وبيانات الامتحان، قبل ما الوقت يبدأ
+  const [notMe, setNotMe] = useState(false); // الحساب اللي على الموبايل مش بتاع اللي هيمتحن
   const [code, setCode] = useState(initialCode);
   const [studentName, setStudentName] = useState(() => {
     try {
@@ -78,17 +96,24 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
 
   // بدء الدخول التلقائي إذا كان الطالب مسجلاً ولديه كود ممرر من لوحة التحكم
   useEffect(() => {
-    if (initialCode && stage === 'join') {
-      try {
-        const u = JSON.parse(localStorage.getItem('student_user') || '{}');
-        if (u && u.name) {
-          executeJoin(initialCode, u.name, u.parentPhone || u.phone || '', u.id);
-        }
-      } catch (e) {}
+    if (stage !== 'checking') return;
+    const u = readSaved('student_user');
+    const entry = readEntry(u);
+    if (entry) {
+      executeJoin(entry);
+    } else {
+      executeJoin({ code: initialCode, name: u.name, phone: u.parentPhone || u.phone || '', studentId: u.id || null, guest: false }, { preview: true });
     }
   }, [initialCode]);
 
-  const executeJoin = async (targetCode, targetName, targetPhone, targetStudentId) => {
+  // الخروج من الامتحان جوه الموقع بيمسحها، والـ refresh لأ
+  useEffect(() => {
+    if (stage !== 'in_exam' || !joinAs) return;
+    try { sessionStorage.setItem(ENTRY_KEY, JSON.stringify({ ...joinAs, path: window.location.pathname })); } catch {}
+    return () => { try { sessionStorage.removeItem(ENTRY_KEY); } catch {} };
+  }, [stage, joinAs]);
+
+  const executeJoin = async (who, { preview = false, confirmedName } = {}) => {
     if (joiningRef.current) return;
     joiningRef.current = true;
     setLoading(true);
@@ -96,11 +121,20 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
 
     try {
       const res = await examsAPI.studentJoin({
-        code: targetCode,
-        studentName: targetName,
-        parentPhone: targetPhone,
-        studentId: targetStudentId
+        code: who.code,
+        studentName: who.name,
+        parentPhone: who.phone,
+        studentId: who.studentId,
+        guest: who.guest,
+        preview,
+        confirmedName
       });
+      setJoinAs(who);
+      if (res.data.preview) {
+        setFound(res.data);
+        setStage('confirm');
+        return;
+      }
 
       const { exam, attemptId: newAttemptId, resumed } = res.data;
       const seconds = res.data.secondsLeft ?? exam.durationMins * 60;
@@ -111,6 +145,7 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
       const hasSaved = Object.values(saved).some(Boolean) || Object.values(savedImages).some(Boolean);
       if (resumed && seconds <= 0 && !hasSaved) {
         // مابنسلّمش ورقة فاضية من نفسنا: ممكن يكون حلّ من جهاز تاني أو النت قطع عليه
+        setStage('join');
         setError('وقتك في الامتحان ده خلص من غير ما تسلّم، ومفيش إجابات محفوظة على الجهاز ده. كلّم مدرسك يفتحهولك تاني.');
         return;
       }
@@ -127,6 +162,10 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
       setStage('in_exam');
       if (resumed && seconds > 0) notify('رجعت لامتحانك. إجاباتك اللي على الجهاز ده زي ما هي، والوقت مكمّل.');
     } catch (err) {
+      setCode(who.code);
+      setStudentName(who.name);
+      setParentPhone(who.phone);
+      setStage((s) => (s === 'checking' ? 'join' : s));
       setError(err.response
         ? err.response.data?.error || 'الكود غلط أو الامتحان انتهى. راجعه مع مدرسك.'
         : 'مقدرناش نوصل للسيرفر. راجع النت وجرّب تاني.');
@@ -144,13 +183,21 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
       return;
     }
 
-    let sId = null;
-    try {
-      const u = JSON.parse(localStorage.getItem('student_user') || '{}');
-      sId = u.id || null;
-    } catch (e) {}
+    // اسم غير صاحب الحساب اللي على الموبايل: مابندخّلوش بالحساب ده
+    const account = readSaved('student_user');
+    const guest = notMe || !account.id || studentName.trim() !== account.name?.trim();
+    executeJoin({ code, name: studentName, phone: parentPhone, studentId: guest ? null : account.id, guest }, { preview: true });
+  };
 
-    executeJoin(code, studentName, parentPhone, sId);
+  const handleNotMe = () => {
+    setError('');
+    if (!joinAs.guest) {
+      setNotMe(true);
+      setStudentName('');
+      setParentPhone('');
+    }
+    setCode(joinAs.code);
+    setStage('join');
   };
 
   // محرك مكافحة الغش المحصن (Anti-Cheat Hardened Engine)
@@ -476,12 +523,55 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
     if (ok) submitAnswersRef.current();
   };
 
-  /* ==================== 1. إدخال الكود ==================== */
+  /* ==================== 1. إدخال الكود وتأكيد الاسم ==================== */
+  if (stage === 'checking') {
+    return (
+      <AuthLayout key="checking" title="ادخل الامتحان">
+        <p role="status" className="flex items-center justify-center gap-3 py-10">
+          <span className="spinner" aria-hidden="true" />
+          بنفتح الامتحان…
+        </p>
+      </AuthLayout>
+    );
+  }
+
+  if (stage === 'confirm' && found) {
+    return (
+      <AuthLayout
+        key="confirm"
+        title="هتدخل باسم مين؟"
+        description={found.resumed ? 'الامتحان ده مفتوح بالاسم ده من قبل كده، ووقته شغال.' : 'اتأكد من الاسم الأول. الوقت لسه مابدأش.'}
+      >
+        <FormError>{error}</FormError>
+        <h2 className="lp-auth-name">{found.studentName}</h2>
+        <dl className="lp-auth-facts">
+          <div><dt>الامتحان</dt><dd>{found.exam.title}</dd></div>
+          <div><dt>الأسئلة</dt><dd>{questionsLabel(found.exam.questionsCount)}</dd></div>
+          <div><dt>{found.resumed ? 'الوقت الباقي' : 'الوقت'}</dt><dd>{found.minutes > 0 ? minutesLabel(found.minutes) : 'خلص'}</dd></div>
+        </dl>
+        <p className="lp-note">{EXIT_RULE}</p>
+        <div className="lp-auth-choices">
+          <button
+            type="button"
+            id="exam-start"
+            disabled={loading}
+            onClick={() => executeJoin(joinAs, { confirmedName: found.studentName })}
+            className="btn-primary btn-lg w-full"
+          >
+            {loading ? 'بندخّلك الامتحان…' : found.resumed ? 'أيوه، كمّل الامتحان' : 'أيوه، ابدأ الامتحان'}
+          </button>
+          <button type="button" disabled={loading} onClick={handleNotMe} className="btn-outline btn-lg w-full">لأ، ده مش اسمي</button>
+        </div>
+      </AuthLayout>
+    );
+  }
+
   if (stage === 'join') {
     return (
       <AuthLayout
+        key="join"
         title="ادخل الامتحان"
-        description="اكتب الكود اللي وصلك من مدرسك أو السنتر."
+        description={notMe ? 'اكتب اسمك والرقم المسجلين عند مدرسك.' : 'اكتب الكود اللي وصلك من مدرسك أو السنتر.'}
       >
         <FormError>{error}</FormError>
         <form onSubmit={handleJoin}>
@@ -523,9 +613,9 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
               aria-describedby="join-parent-note"
             />
           </AuthField>
-          <p className="lp-note">الوقت بيبدأ أول ما تدخل، وإجاباتك بتتحفظ لوحدها لو النت قطع. ماتخرجش من الصفحة: مسموحلك مرتين بأقل من دقيقة لو جاتلك مكالمة، وأي خروج غيرهم بيظهر لمدرسك.</p>
+          <p className="lp-note">الوقت مش هيبدأ غير لما تأكد اسمك في الخطوة الجاية. وإجاباتك بتتحفظ لوحدها لو النت قطع.</p>
           <button type="submit" disabled={loading} className="btn-primary btn-lg w-full">
-            {loading ? 'بندخّلك الامتحان…' : 'ابدأ الامتحان'}
+            {loading ? 'بندوّر على اسمك…' : 'التالي'}
           </button>
         </form>
       </AuthLayout>
@@ -583,18 +673,21 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
         )}
 
         <div className="grid gap-2">
-          <button
-            onClick={() => {
-              if (onExit) {
-                onExit();
-              } else {
-                window.location.href = '/student/dashboard';
-              }
-            }}
-            className="btn-primary btn-lg"
-          >
-            روح لحسابي ونتايجي
-          </button>
+          {/* الحساب اللي على الموبايل بتاع حد تاني: مانوديهوش على نتايجه */}
+          {!(joinAs?.guest && readSaved('student_user').id) && (
+            <button
+              onClick={() => {
+                if (onExit) {
+                  onExit();
+                } else {
+                  window.location.href = '/student/dashboard';
+                }
+              }}
+              className="btn-primary btn-lg"
+            >
+              روح لحسابي ونتايجي
+            </button>
+          )}
           {result.attemptId && (
             <a href={`/parent/report/${result.attemptId}`} target="_blank" rel="noopener noreferrer" className="btn-outline btn-lg">
               افتح تقرير النتيجة
