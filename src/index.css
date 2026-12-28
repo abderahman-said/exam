@@ -122,6 +122,8 @@
     transition: border-color 140ms, box-shadow 140ms;
   }
   textarea.field { @apply h-auto min-h-[88px] py-2.5; }
+  .field-password { @apply pl-12 text-right; unicode-bidi: plaintext; }
+  .field-password::-ms-reveal, .field-password::-ms-clear { display: none; } /* عين متصفح Edge، علشان مايبقوش اتنين */
   .field[aria-invalid="true"] { @apply border-pen; }
 
   /* أسطح */

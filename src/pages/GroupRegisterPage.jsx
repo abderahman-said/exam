@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { CheckCircle2 } from 'lucide-react';
 import { groupsAPI } from '../services/api';
 import Logo from '../components/Logo';
+import PasswordInput from '../components/PasswordInput';
 
 export default function GroupRegisterPage() {
   const { groupId } = useParams();
@@ -129,7 +130,7 @@ export default function GroupRegisterPage() {
               </div>
               <div>
                 <label htmlFor="reg-pass" className="field-label">كلمة مرور لحسابك</label>
-                <input id="reg-pass" type="password" value={password} onChange={(e) => setPassword(e.target.value)} className="field" autoComplete="new-password" minLength={6} required />
+                <PasswordInput id="reg-pass" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" minLength={6} required />
                 <span className="field-hint">6 حروف أو أرقام على الأقل. هتدخل بيها مع رقم الموبايل بعد موافقة المدرس.</span>
               </div>
               <button type="submit" disabled={submitting} className="btn-primary btn-lg w-full">

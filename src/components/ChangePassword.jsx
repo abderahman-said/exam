@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { authAPI } from '../services/api';
 import { notify } from './Feedback';
 import Modal, { ModalHeader } from './Modal';
+import PasswordInput from './PasswordInput';
 
 /**
  * فورم تغيير كلمة المرور. known: كلمة المرور اللي لسه داخل بيها، فمابتتطلبش تاني.
@@ -35,7 +36,7 @@ export function ChangePasswordForm({ known, token, hint, onDone }) {
   const field = (id, label, value, onChange, autoComplete) => (
     <div>
       <label htmlFor={id} className="field-label">{label}</label>
-      <input id={id} type="password" value={value} onChange={(e) => onChange(e.target.value)} className="field" autoComplete={autoComplete} required />
+      <PasswordInput id={id} value={value} onChange={(e) => onChange(e.target.value)} autoComplete={autoComplete} required />
     </div>
   );
 
