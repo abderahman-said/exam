@@ -12,6 +12,7 @@ import MathText from '../components/MathText';
 import MathPreview from '../components/MathPreview';
 import { confirmAction, notify } from '../components/Feedback';
 import Modal from '../components/Modal';
+import NumberInput from '../components/NumberInput';
 import { examsAPI, groupsAPI, subscriptionAPI } from '../services/api';
 import { createExamShareWhatsAppLink } from '../utils/whatsapp';
 import { daysFromNow, endOfDayISO, formatDeadline, toDateTimeInput, toDayInput } from '../utils/examDates';
@@ -45,6 +46,7 @@ export default function NewExamPage() {
 
   // بيانات المعلم والمجموعات
   const [loadedGroups, setGroups] = useState(null); // null: لسه بتتحمّل
+  const [groupsFailed, setGroupsFailed] = useState(false);
   const groups = loadedGroups || [];
   const [selectedGroup, setSelectedGroup] = useState('');
 
@@ -68,6 +70,7 @@ export default function NewExamPage() {
   const [cameraError, setCameraError] = useState('');
   const videoRef = useRef(null);
   const streamRef = useRef(null);
+  const cameraRequestRef = useRef(0); // أي طلب فتح أقدم من ده بيتلغي
   const fileInputRef = useRef(null);
   const mobileCameraInputRef = useRef(null);
 
@@ -336,6 +339,7 @@ export default function NewExamPage() {
   };
 
   const loadGroups = async () => {
+    setGroupsFailed(false);
     try {
       const res = await groupsAPI.getAll();
       const loadedGroups = res.data.groups || [];
@@ -345,6 +349,12 @@ export default function NewExamPage() {
       }
     } catch (err) {
       console.error('Failed to load groups:', err);
+      setGroupsFailed(true);
+      // المسودة محفوظة، فبيرجع لشغله بعد ما يدخل
+      if (err.response?.status === 401 || err.response?.status === 403) {
+        localStorage.removeItem('teacher_token');
+        navigate('/teacher/login');
+      }
     }
   };
 
@@ -354,6 +364,7 @@ export default function NewExamPage() {
   const startCamera = async (facing = cameraFacing) => {
     setCameraError('');
     stopCamera();
+    const request = cameraRequestRef.current;
 
     try {
       setIsCameraActive(true);
@@ -366,12 +377,18 @@ export default function NewExamPage() {
       };
 
       const stream = await navigator.mediaDevices.getUserMedia(constraints);
+      // المدرس قفلها أو ساب الصفحة والمتصفح لسه بيفتح الكاميرا
+      if (request !== cameraRequestRef.current) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
       streamRef.current = stream;
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
         videoRef.current.play();
       }
     } catch (err) {
+      if (request !== cameraRequestRef.current) return;
       console.warn('Camera error:', err);
       setIsCameraActive(false);
       setCameraError('الكاميرا مافتحتش من المتصفح. استخدم زرار «كاميرا الموبايل».');
@@ -379,6 +396,7 @@ export default function NewExamPage() {
   };
 
   const stopCamera = () => {
+    cameraRequestRef.current += 1;
     if (streamRef.current) {
       streamRef.current.getTracks().forEach(track => track.stop());
       streamRef.current = null;
@@ -1016,17 +1034,23 @@ export default function NewExamPage() {
                 <div>
                   <label htmlFor="exam-group" className="field-label">المجموعة</label>
                   <select id="exam-group" value={groupId} onChange={(e) => setSelectedGroup(e.target.value)} className="field">
-                    {groups.length === 0 && <option value="">{loadedGroups ? 'من غير مجموعة (كود عام)' : 'مجموعاتك بتتحمّل…'}</option>}
+                    {groups.length === 0 && <option value="">{loadedGroups ? 'من غير مجموعة (كود عام)' : groupsFailed ? 'مجموعاتك مااتحمّلتش' : 'مجموعاتك بتتحمّل…'}</option>}
                     {groups.map((g) => (
                       <option key={g.id} value={g.id}>
                         {g.name} ({studentsLabel(g._count?.students || 0)})
                       </option>
                     ))}
                   </select>
+                  {groupsFailed && (
+                    <p className="mt-2 flex flex-wrap items-center gap-2 text-sm text-pen" role="alert">
+                      راجع النت وحمّلها تاني.
+                      <button type="button" onClick={loadGroups} className="btn-outline btn-sm">حمّل المجموعات</button>
+                    </p>
+                  )}
                 </div>
                 <div>
                   <label htmlFor="exam-mins" className="field-label">المدة بالدقايق</label>
-                  <input id="exam-mins" type="number" min="5" max="300" value={durationMins} onChange={(e) => setDurationMins(parseInt(e.target.value) || 30)} className="field" />
+                  <NumberInput id="exam-mins" inputMode="numeric" min={5} max={300} value={durationMins} onChange={(n) => setDurationMins(Math.round(n))} className="field" />
                   <div className="mt-2 grid grid-cols-4 gap-1.5" role="group" aria-label="مدد سريعة">
                     {[15, 30, 45, 60].map((mins) => (
                       <button key={mins} type="button" aria-pressed={durationMins === mins} onClick={() => setDurationMins(mins)} className={`${durationMins === mins ? 'btn-ink' : 'btn-outline'} btn-sm px-0`}>
@@ -1121,12 +1145,13 @@ export default function NewExamPage() {
                         <div className="mr-auto flex items-center gap-2">
                           <label className="flex items-center gap-2 text-sm text-ink-600">
                             الدرجة
-                            <input
-                              type="number"
-                              min="0.5"
-                              step="0.5"
+                            <NumberInput
+                              inputMode="decimal"
+                              min={0.25}
+                              max={100}
+                              step="0.25"
                               value={q.degree}
-                              onChange={(e) => handleUpdateQuestion(qIndex, 'degree', parseFloat(e.target.value) || 1)}
+                              onChange={(n) => handleUpdateQuestion(qIndex, 'degree', n)}
                               className="field h-9 w-16 px-2 text-center"
                             />
                           </label>
@@ -1397,12 +1422,13 @@ export default function NewExamPage() {
                         </div>
                         <label className="flex items-center gap-1.5 text-xs text-ink-500">
                           الدرجة
-                          <input
-                            type="number"
-                            min="0.5"
-                            step="0.5"
+                          <NumberInput
+                            inputMode="decimal"
+                            min={0.25}
+                            max={100}
+                            step="0.25"
                             value={bubbleDegrees[qNum] || 1}
-                            onChange={(e) => setBubbleDegrees(prev => ({ ...prev, [qNum]: parseFloat(e.target.value) || 1 }))}
+                            onChange={(n) => setBubbleDegrees(prev => ({ ...prev, [qNum]: n }))}
                             className="field h-9 w-14 px-1 text-center"
                           />
                         </label>

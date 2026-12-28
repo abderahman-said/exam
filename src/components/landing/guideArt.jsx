@@ -58,8 +58,8 @@ export function EssayArt() {
   );
 }
 
-/** سؤال طلع من صورة الورقة برسمته */
-export function AskedQuestion() {
+/** سؤال طلع من صورة الورقة برسمته. note: تنبيه المدرس اللي تحته */
+export function AskedQuestion({ note = 'اتأكد إن الرسمة مقصوصة صح' }) {
   return (
     <div className="lp-asked" aria-hidden="true">
       <p className="lp-asked-text">7. في الشكل المقابل، قراءة الأميتر تساوي</p>
@@ -74,7 +74,7 @@ export function AskedQuestion() {
       <div className="lp-key-options">
         <span>1 أمبير</span><span data-right><Check strokeWidth={3} />2 أمبير</span><span>3 أمبير</span>
       </div>
-      <p className="lp-asked-note">اتأكد إن الرسمة مقصوصة صح</p>
+      {note && <p className="lp-asked-note">{note}</p>}
     </div>
   );
 }
@@ -85,6 +85,16 @@ export function ExamArt() {
     <div className="lp-art lp-art-exam" aria-hidden="true">
       <AskedQuestion />
       <div className="lp-result"><span>كود الامتحان</span><b dir="ltr">K7M2XP</b></div>
+    </div>
+  );
+}
+
+/** الطالب جاوب السؤال وشاف درجته */
+export function AnswerArt() {
+  return (
+    <div className="lp-art lp-art-exam" aria-hidden="true">
+      <AskedQuestion note={null} />
+      <div className="lp-result"><span>درجتك</span><b>17 من 20</b></div>
     </div>
   );
 }

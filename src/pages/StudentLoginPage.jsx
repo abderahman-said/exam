@@ -2,14 +2,15 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { authAPI } from '../services/api';
 import { ChangePasswordForm } from '../components/ChangePassword';
-import AuthLayout, { FormError } from '../components/AuthLayout';
+import AuthLayout, { AuthField, FormError, RoleSwitch } from '../components/AuthLayout';
+import { AnswerArt } from '../components/landing/guideArt';
 import PasswordInput from '../components/PasswordInput';
 
 export default function StudentLoginPage() {
   const navigate = useNavigate();
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
-  const [directExamCode, setDirectExamCode] = useState('');
+  const [examCode, setExamCode] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [pending, setPending] = useState(null); // دخل بكلمة مرور افتراضية
@@ -22,6 +23,7 @@ export default function StudentLoginPage() {
 
   const handleLogin = async (e) => {
     e.preventDefault();
+    if (loading) return;
     setLoading(true);
     setError('');
 
@@ -30,21 +32,21 @@ export default function StudentLoginPage() {
       if (res.data.mustChangePassword) setPending({ token: res.data.token, user: res.data.user });
       else enter(res.data.token, res.data.user);
     } catch (err) {
-      setError(err.response?.data?.error || 'الرقم ده مش مسجّل عند أي مدرس، أو كلمة المرور غير صحيحة.');
+      setError(err.response?.data?.error || 'مقدرناش نوصل للسيرفر. راجع النت وجرّب تاني.');
     } finally {
       setLoading(false);
     }
   };
 
-  const handleDirectExamStart = (e) => {
+  const startExam = (e) => {
     e.preventDefault();
-    if (!directExamCode.trim()) return;
-    navigate(`/student/exam/${directExamCode.trim().toUpperCase()}`);
+    if (!examCode.trim()) return;
+    navigate(`/student/exam/${encodeURIComponent(examCode.trim().toUpperCase())}`);
   };
 
   if (pending) {
     return (
-      <AuthLayout title="اختار كلمة مرور جديدة" description="كلمة المرور الحالية سهلة وأي حد يخمّنها، فلازم تغيّرها مرة واحدة. اختار كلمة جديدة وهتدخل على طول." aside={{ title: 'حسابك ليك انت بس', body: 'كلمة مرور خاصة بيك بتحمي بياناتك ونتايجك.' }}>
+      <AuthLayout title="اختار كلمة مرور جديدة" description="كلمة المرور الحالية سهلة وأي حد يخمّنها، فلازم تغيّرها مرة واحدة. بعدها هتدخل على طول.">
         <ChangePasswordForm known={password} token={pending.token} onDone={(token) => enter(token, pending.user)} />
       </AuthLayout>
     );
@@ -53,47 +55,36 @@ export default function StudentLoginPage() {
   return (
     <AuthLayout
       title="دخول الطالب"
-      description="تابع امتحاناتك المفتوحة ودرجاتك وبنك أخطائك."
-      aside={{
-        title: 'كل امتحاناتك عند كل مدرسينك في حساب واحد.',
-        points: [
-          'الامتحانات المفتوحة ومواعيدها',
-          'درجاتك والصح والغلط في كل امتحان',
-          'شرح أخطائك خطوة بخطوة',
-        ],
-      }}
+      description="امتحاناتك ودرجاتك عند كل مدرسينك في مكان واحد."
+      art={AnswerArt}
+      caption="حل الامتحان من موبايلك، وراجع أخطاءك خطوة بخطوة"
     >
-      {/* كود امتحان مباشر */}
-      <form onSubmit={handleDirectExamStart} className="rounded-lg bg-paper p-4">
+      <RoleSwitch role="student" />
+
+      <form onSubmit={startExam} className="lp-auth-code">
         <label htmlFor="s-code" className="field-label">معاك كود امتحان؟ ادخل من غير حساب</label>
-        <div className="flex gap-2">
-            <input
-              id="s-code"
-              type="text"
-              placeholder="PHY101"
-              value={directExamCode}
-              onChange={(e) => setDirectExamCode(e.target.value)}
-              className="field flex-1 min-w-0 uppercase tracking-[0.12em]"
-              dir="ltr"
-              autoComplete="off"
-            />
-          <button type="submit" disabled={!directExamCode.trim()} className="btn-outline">
-            ادخل الامتحان
-          </button>
+        <div>
+          <input
+            id="s-code"
+            type="text"
+            placeholder="K7M2XP"
+            value={examCode}
+            onChange={(e) => setExamCode(e.target.value)}
+            className="field"
+            dir="ltr"
+            autoComplete="off"
+            autoCapitalize="characters"
+            spellCheck={false}
+          />
+          <button type="submit" disabled={!examCode.trim()} className="lp-btn lp-btn-navy">ابدأ</button>
         </div>
       </form>
 
-      <div className="flex items-center gap-3 my-7 text-xs text-ink-500" aria-hidden="true">
-        <span className="h-px flex-1 bg-rule" />
-        أو ادخل حسابك
-        <span className="h-px flex-1 bg-rule" />
-      </div>
-
+      <h2>ادخل حسابك</h2>
       <FormError>{error}</FormError>
 
-      <form onSubmit={handleLogin} className="space-y-5">
-        <div>
-          <label htmlFor="s-phone" className="field-label">رقم موبايل الطالب أو ولي الأمر</label>
+      <form onSubmit={handleLogin}>
+        <AuthField id="s-phone" letter="أ" label="موبايل الطالب أو ولي الأمر" done={phone.trim().length >= 10} hint="الرقم اللي مدرسك سجّلك بيه.">
           <input
             id="s-phone"
             type="tel"
@@ -104,25 +95,24 @@ export default function StudentLoginPage() {
             className="field tabular text-left"
             dir="ltr"
             autoComplete="tel"
+            aria-describedby="s-phone-note"
             required
           />
-          <span className="field-hint">الرقم اللي مدرسك سجّلك بيه في المجموعة.</span>
-        </div>
+        </AuthField>
 
-        <div>
-          <label htmlFor="s-pass" className="field-label">كلمة المرور</label>
+        <AuthField id="s-pass" letter="ب" label="كلمة المرور" done={password.trim().length >= 6} hint="أول مرة تدخل أو نسيتها؟ اطلبها من مدرسك.">
           <PasswordInput
             id="s-pass"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             autoComplete="current-password"
+            aria-describedby="s-pass-note"
             required
           />
-          <span className="field-hint">أول مرة تدخل أو نسيتها؟ اطلبها من مدرسك.</span>
-        </div>
+        </AuthField>
 
         <button type="submit" disabled={loading} className="btn-primary btn-lg w-full">
-          {loading ? 'جارٍ التحقق…' : 'ادخل حسابي'}
+          {loading ? 'بندخّلك…' : 'ادخل حسابي'}
         </button>
       </form>
     </AuthLayout>

@@ -11,6 +11,8 @@ const imageSrc = (url) => (url.startsWith('http') || url.startsWith('data:') ? u
 // إجابات التصحيح التلقائي مش متأكد منها، وطلبات المراجعة من الطلبة
 export default function ReviewQueue({ items, ungradedCount, essaysOverLimit, grading, savingId, approving, onGradePending, onApproveAll, onResolve }) {
   const suggested = items.filter((item) => item.hasSuggestion);
+  // اللي المدرس كتبه في الخانات: زرار «اعتمد الكل» لازم يحفظه هو، مش الدرجة المقترحة
+  const [edits, setEdits] = useState({});
   return (
     <>
       {ungradedCount > 0 && (
@@ -38,24 +40,27 @@ export default function ReviewQueue({ items, ungradedCount, essaysOverLimit, gra
           <p className="text-sm text-ink-700 flex-1">
             {answersLabel(suggested.length)} ليها درجة مقترحة. راجعها تحت، عدّل اللي مش عاجبك، واعتمد الباقي مرة واحدة.
           </p>
-          <button type="button" onClick={() => onApproveAll(suggested)} disabled={approving || grading} className="btn-primary shrink-0">
+          <button type="button" onClick={() => onApproveAll(suggested, edits)} disabled={approving || grading} className="btn-primary shrink-0">
             {approving ? <span className="spinner" aria-hidden="true" /> : <CheckCheck className="w-4 h-4" />}
-            {approving ? 'بنعتمد…' : 'اعتمد كل الدرجات المقترحة'}
+            {approving ? 'بنعتمد…' : 'اعتمد كل الدرجات'}
           </button>
         </div>
       )}
       <ul className="divide-y divide-rule border-t border-rule">
         {items.map((item) => (
-          <ReviewItem key={`${item.answerId}-${item.degreeEarned}`} item={item} saving={savingId === item.answerId} onResolve={onResolve} />
+          <ReviewItem
+            key={item.answerId} item={item} saving={savingId === item.answerId} onResolve={onResolve}
+            typed={edits[item.answerId]} onType={(value) => setEdits((prev) => ({ ...prev, [item.answerId]: value }))}
+          />
         ))}
       </ul>
     </>
   );
 }
 
-function ReviewItem({ item, saving, onResolve }) {
+function ReviewItem({ item, saving, typed, onType, onResolve }) {
   // من غير درجة مقترحة الخانة بتبدأ فاضية، علشان الصفر مايتعتمدش بالغلط
-  const [degree, setDegree] = useState(item.hasSuggestion === false && item.appealStatus !== 'PENDING' ? '' : String(item.degreeEarned));
+  const degree = typed ?? (item.hasSuggestion === false && item.appealStatus !== 'PENDING' ? '' : String(item.degreeEarned));
   const value = Number(degree);
   const valid = degree !== '' && value >= 0 && value <= item.maxDegree;
   const quick = [['صفر', 0], ['نصها', item.maxDegree / 2], ['كاملة', item.maxDegree]];
@@ -108,11 +113,11 @@ function ReviewItem({ item, saving, onResolve }) {
         <label htmlFor={inputId} className="text-sm text-ink-600">الدرجة</label>
         <input
           id={inputId} type="number" inputMode="decimal" min="0" max={item.maxDegree} step="0.25"
-          value={degree} onChange={(e) => setDegree(e.target.value)} className="field h-11 w-20 px-2 text-center"
+          value={degree} onChange={(e) => onType(e.target.value)} className="field h-11 w-20 px-2 text-center"
         />
         <span className="text-sm text-ink-500 tabular">من {item.maxDegree}</span>
         {quick.map(([label, mark]) => (
-          <button key={label} type="button" onClick={() => setDegree(String(mark))} aria-pressed={degree !== '' && value === mark} className="btn-ghost btn-sm">
+          <button key={label} type="button" onClick={() => onType(String(mark))} aria-pressed={degree !== '' && value === mark} className="btn-ghost btn-sm">
             {label}
           </button>
         ))}

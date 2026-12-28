@@ -43,6 +43,8 @@ export default function GroupsManager({ groups: loadedGroups, onGroupsChange, on
   const [isAddStudentOpen, setIsAddStudentOpen] = useState(false);
   const [addMode, setAddMode] = useState('single'); // 'single' | 'excel' | 'batch' | 'ai_paper'
   
+  const [saving, setSaving] = useState(false); // إضافة مجموعة أو طالب: ضغطة مرتين ماتضيفش مرتين
+
   // Single student fields
   const [studentName, setStudentName] = useState('');
   const [parentPhone, setParentPhone] = useState('');
@@ -104,7 +106,8 @@ export default function GroupsManager({ groups: loadedGroups, onGroupsChange, on
 
   const handleCreateGroup = async (e) => {
     e.preventDefault();
-    if (!newGroupName.trim()) return;
+    if (!newGroupName.trim() || saving) return;
+    setSaving(true);
     try {
       const res = await groupsAPI.create({ 
         name: newGroupName.trim(), 
@@ -117,13 +120,15 @@ export default function GroupsManager({ groups: loadedGroups, onGroupsChange, on
       setOpenId(res.data.group.id);
     } catch (err) {
       notify(err.response?.data?.error || 'فشل إنشاء المجموعة', 'error');
+    } finally {
+      setSaving(false);
     }
   };
 
   const handleDeleteGroup = async (groupId, groupName) => {
     const ok = await confirmAction({
       title: `تحذف مجموعة ${groupName}؟`,
-      body: 'كل بيانات الطلاب المسجلين فيها هتتحذف، ومش هينفع ترجعها.',
+      body: 'كل بيانات الطلاب المسجلين فيها هتتحذف، وامتحاناتها المفتوحة هتتقفل، ومش هينفع ترجعها.',
       confirmLabel: 'احذف المجموعة',
       danger: true,
     });
@@ -160,7 +165,8 @@ export default function GroupsManager({ groups: loadedGroups, onGroupsChange, on
   // 1. إضافة طالب مفرد
   const handleAddStudent = async (e) => {
     e.preventDefault();
-    if (!studentName.trim() || !parentPhone.trim() || !selectedGroup) return;
+    if (!studentName.trim() || !parentPhone.trim() || !selectedGroup || saving) return;
+    setSaving(true);
     try {
       const { data } = await groupsAPI.addStudent(selectedGroup.id, {
         name: studentName.trim(),
@@ -175,6 +181,8 @@ export default function GroupsManager({ groups: loadedGroups, onGroupsChange, on
       await reload();
     } catch (err) {
       notify(err.response?.data?.error || 'فشل إضافة الطالب', 'error');
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -230,6 +238,7 @@ export default function GroupsManager({ groups: loadedGroups, onGroupsChange, on
     try {
       setBatchLoading(true);
       const { data } = await groupsAPI.addStudentsBatch(selectedGroup.id, students);
+      notify(data.message);
       setBatchText('');
       setIsAddStudentOpen(false);
       showCredentials(data.credentials);
@@ -288,7 +297,7 @@ export default function GroupsManager({ groups: loadedGroups, onGroupsChange, on
       setSavingScanned(true);
       const { data } = await groupsAPI.addStudentsBatch(selectedGroup.id, scannedStudents);
       showCredentials(data.credentials);
-      notify(`${studentsLabel(scannedStudents.length)} اتضافوا للمجموعة`);
+      notify(data.message);
       setScannedStudents([]);
       setPaperImage(null);
       setIsAddStudentOpen(false);
@@ -595,7 +604,7 @@ export default function GroupsManager({ groups: loadedGroups, onGroupsChange, on
               <input id="group-subject" type="text" placeholder="مثال: الفيزياء" value={newGroupSubject} onChange={(e) => setNewGroupSubject(e.target.value)} className="field" />
             </div>
             <div className="flex gap-2">
-              <button type="submit" className="btn-primary flex-1">أنشئ المجموعة</button>
+              <button type="submit" disabled={saving} className="btn-primary flex-1">{saving ? 'بننشئها…' : 'أنشئ المجموعة'}</button>
               <button type="button" onClick={() => setIsAddGroupOpen(false)} className="btn-outline">إلغاء</button>
             </div>
           </form>
@@ -666,7 +675,7 @@ export default function GroupsManager({ groups: loadedGroups, onGroupsChange, on
                   <input id="st-phone" type="tel" placeholder="01XXXXXXXXX" value={studentPhone} onChange={(e) => setStudentPhone(e.target.value)} className="field text-left tabular" dir="ltr" />
                 </div>
               </div>
-              <button type="submit" className="btn-primary w-full">ضيف الطالب</button>
+              <button type="submit" disabled={saving} className="btn-primary w-full">{saving ? 'بنضيفه…' : 'ضيف الطالب'}</button>
             </form>
           )}
 

@@ -15,6 +15,7 @@ export function whatsappPhone(raw) {
 
 /** رسالة نتيجة الامتحان لولي الأمر */
 export function parentResultMessage(att, exam) {
+  const waiting = att.answers?.some((a) => a.needsReview); // المدرس لسه ماأكّدش كل الدرجات
   const percentage = exam.totalDegree > 0 ? Math.round((att.score / exam.totalDegree) * 100) : 0;
   const rating = percentage >= 85 ? '🌟 ممتاز جداً' : percentage >= 70 ? '👏 جيد جداً' : percentage >= 50 ? '👍 تم الاجتياز' : '⚠️ يحتاج للمتابعة والمذاكرة';
 
@@ -23,7 +24,7 @@ export function parentResultMessage(att, exam) {
     `نود إبلاغ سيادتكم بنتيجة امتحان: *${exam.title}*`,
     `الطالب: *${att.studentName}*`,
     `الدرجة: *${att.score} من ${exam.totalDegree}* (${percentage}%)`,
-    `التقييم: *${rating}*`,
+    waiting ? 'دي درجة مبدئية، ولسه فيه إجابات بتتراجع.' : `التقييم: *${rating}*`,
     ...(att.tabSwitchCount > 0 ? [`⚠️ *ملاحظة النظام:* تم رصد مغادرة صفحة الامتحان أثناء الحل ${att.tabSwitchCount} مرات.`] : []),
     '',
     '📄 *رابط التقرير الكامل وشهادة التقدير:*',

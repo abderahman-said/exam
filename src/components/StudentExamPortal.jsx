@@ -1,9 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { flushSync } from 'react-dom';
 import { answersLabel, marksLabel, questionsLabel, timesLabel } from '../utils/arabicCount';
-import { Camera, Clock, ShieldAlert } from 'lucide-react';
+import { Camera, Clock, ShieldAlert, WifiOff } from 'lucide-react';
 import { examsAPI, BACKEND_URL } from '../services/api';
-import AuthLayout, { FormError } from './AuthLayout';
+import AuthLayout, { AuthField, FormError } from './AuthLayout';
 import { confirmAction, notify } from './Feedback';
 import ExamPaper from './ExamPaper';
 import Modal from './Modal';
@@ -22,6 +22,8 @@ const PHOTO_OPEN_MS = 60 * 1000;
 const PHOTO_AWAY_MS = 3 * 60 * 1000;
 // أقصى انتظار لصورة بتترفع لما الامتحان يتسلّم لوحده
 const PHOTO_WAIT_MS = 15 * 1000;
+// كل قد إيه نحاول نسلّم تاني لو النت واقف
+const RESEND_MS = 15 * 1000;
 // قفل الصفحة وفتحها بسرعة refresh عادي. أطول من كده بيتحسب خروج من الامتحان
 const RELOAD_MS = 60 * 1000;
 
@@ -56,6 +58,9 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
   const [cheatAlert, setCheatAlert] = useState(false);
   const [result, setResult] = useState(null);
   const [autoSubmitReason, setAutoSubmitReason] = useState('');
+  const [waitingToSend, setWaitingToSend] = useState(false); // الامتحان خلص والنت واقف: بنحاول لوحدنا لحد ما يوصل
+  const autoSubmitRef = useRef(false);
+  const submittingRef = useRef(false);
   useAutoGrading(result?.attemptId, result?.autoGrading || 0, setResult);
   const timerRef = useRef(null);
   const endsAtRef = useRef(0); // لحظة نهاية الوقت: العداد مابيقفش لو الجهاز نام
@@ -107,6 +112,7 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
         return;
       }
 
+      autoSubmitRef.current = false;
       setExamData(exam);
       setAttemptId(newAttemptId);
       setAnswers(saved);
@@ -118,7 +124,9 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
       setStage('in_exam');
       if (resumed && seconds > 0) notify('رجعت لامتحانك. إجاباتك اللي على الجهاز ده زي ما هي، والوقت مكمّل.');
     } catch (err) {
-      setError(err.response?.data?.error || 'الكود غلط أو الامتحان انتهى. راجعه مع مدرسك.');
+      setError(err.response
+        ? err.response.data?.error || 'الكود غلط أو الامتحان انتهى. راجعه مع مدرسك.'
+        : 'مقدرناش نوصل للسيرفر. راجع النت وجرّب تاني.');
     } finally {
       joiningRef.current = false;
       setLoading(false);
@@ -314,6 +322,7 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
   // تسليم من غير تأكيد: الوقت خلص أو الطالب خرج 3 مرات.
   // صورة لسه بتترفع: بنستناها شوية علشان تتسلّم معاه، ومابنعطّلش التسليم لو النت واقف
   const submitWithoutAsking = async () => {
+    autoSubmitRef.current = true;
     await Promise.race([Promise.all(photoUploadsRef.current), new Promise((resolve) => setTimeout(resolve, PHOTO_WAIT_MS))]);
     // أحدث نسخة من دالة التسليم حتى لا تُرسل إجابات قديمة من closure المؤقت
     submitAnswersRef.current?.();
@@ -327,7 +336,8 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
 
   // تسليم الامتحان يدوياً
   const submitAnswers = async () => {
-    if (!attemptId || !examData) return;
+    if (!attemptId || !examData || submittingRef.current) return;
+    submittingRef.current = true;
     setLoading(true);
 
     try {
@@ -345,6 +355,7 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
         submitted = err.response?.data?.result;
         if (!submitted) throw err;
       }
+      setWaitingToSend(false);
       setResult(submitted);
       setStage('submitted');
 
@@ -360,13 +371,50 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
       localStorage.removeItem(`exam_essay_images_${attemptId}`);
       localStorage.removeItem(`exam_left_${attemptId}`);
     } catch (err) {
-      notify(err.response?.data?.error || 'الامتحان مااتسلّمش. إجاباتك محفوظة، راجع النت واضغط «سلّم» تاني.', 'error');
+      // السيرفر رفض (مثلاً الموعد خلص): الطالب لازم يقرا السبب. أي عطل تاني بنعيد المحاولة
+      const retry = autoSubmitRef.current && !(err.response?.status >= 400 && err.response.status < 500);
+      setWaitingToSend(retry);
+      if (!retry) notify(err.response?.data?.error || 'الامتحان مااتسلّمش. إجاباتك محفوظة، راجع النت واضغط «سلّم» تاني.', 'error');
     } finally {
+      submittingRef.current = false;
       setLoading(false);
     }
   };
 
   submitAnswersRef.current = submitAnswers;
+
+  useEffect(() => {
+    if (!waitingToSend) return;
+    const send = () => submitAnswersRef.current?.();
+    const timer = setInterval(send, RESEND_MS);
+    window.addEventListener('online', send);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('online', send);
+    };
+  }, [waitingToSend]);
+
+  // الشاشة ماتنامش وقت الامتحان: قفلها كان بيتحسب على الطالب خروج من الصفحة
+  useEffect(() => {
+    if (stage !== 'in_exam' || !navigator.wakeLock) return;
+    let lock = null;
+    let done = false;
+    const keepOn = async () => {
+      if (document.visibilityState !== 'visible') return;
+      try {
+        const next = await navigator.wakeLock.request('screen');
+        if (done) next.release();
+        else lock = next;
+      } catch { /* البطارية ضعيفة أو المتصفح رافض: الامتحان يكمّل عادي */ }
+    };
+    keepOn();
+    document.addEventListener('visibilitychange', keepOn);
+    return () => {
+      done = true;
+      document.removeEventListener('visibilitychange', keepOn);
+      lock?.release().catch(() => {});
+    };
+  }, [stage]);
 
   // تنسيق وقت المؤقت
   const formatTime = (seconds) => {
@@ -399,33 +447,24 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
       <AuthLayout
         title="ادخل الامتحان"
         description="اكتب الكود اللي وصلك من مدرسك أو السنتر."
-        aside={{
-          title: 'قبل ما تبدأ',
-          points: [
-            'الوقت بيبدأ أول ما تدخل',
-            'إجاباتك بتتحفظ لوحدها لو النت قطع',
-            'لو خرجت من الصفحة، ده بيظهر لمدرسك',
-          ],
-        }}
       >
         <FormError>{error}</FormError>
-        <form onSubmit={handleJoin} className="space-y-5">
-          <div>
-            <label htmlFor="join-code" className="field-label">كود الامتحان</label>
+        <form onSubmit={handleJoin}>
+          <AuthField id="join-code" letter="أ" label="كود الامتحان" done={code.trim() !== ''}>
             <input
               id="join-code"
               type="text"
               placeholder="ABC123"
               value={code}
               onChange={(e) => setCode(e.target.value)}
-              className="field h-14 text-center text-lg font-semibold tracking-[0.2em] uppercase"
+              className="field text-center font-semibold tracking-[0.2em] uppercase"
               dir="ltr"
               autoComplete="off"
+              autoCapitalize="characters"
               required
             />
-          </div>
-          <div>
-            <label htmlFor="join-name" className="field-label">اسمك ثلاثي</label>
+          </AuthField>
+          <AuthField id="join-name" letter="ب" label="اسمك ثلاثي" done={studentName.trim().split(/\s+/).length > 2}>
             <input
               id="join-name"
               type="text"
@@ -435,9 +474,8 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
               autoComplete="name"
               required
             />
-          </div>
-          <div>
-            <label htmlFor="join-parent" className="field-label">الموبايل المسجل عند مدرسك</label>
+          </AuthField>
+          <AuthField id="join-parent" letter="ج" label="الموبايل المسجل عند مدرسك" done={parentPhone.trim().length >= 10} hint="رقمك أو رقم ولي الأمر.">
             <input
               id="join-parent"
               type="tel"
@@ -447,9 +485,10 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
               onChange={(e) => setParentPhone(e.target.value)}
               className="field tabular text-left"
               dir="ltr"
+              aria-describedby="join-parent-note"
             />
-            <span className="field-hint">رقمك أو رقم ولي الأمر.</span>
-          </div>
+          </AuthField>
+          <p className="lp-note">الوقت بيبدأ أول ما تدخل، وإجاباتك بتتحفظ لوحدها لو النت قطع. لو خرجت من الصفحة، ده بيظهر لمدرسك.</p>
           <button type="submit" disabled={loading} className="btn-primary btn-lg w-full">
             {loading ? 'بندخّلك الامتحان…' : 'ابدأ الامتحان'}
           </button>
@@ -586,7 +625,20 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
         </div>
       </header>
 
-      {cheatAlert && (
+      {waitingToSend && (
+        <Modal label="إجاباتك لسه ماوصلتش" className="sm:max-w-md">
+          <WifiOff className="w-8 h-8 text-pen" aria-hidden="true" />
+          <h2 className="mt-3 text-lg font-bold text-ink">إجاباتك لسه ماوصلتش</h2>
+          <p className="mt-2 text-sm text-ink-700">
+            الامتحان خلص بس النت واقف. إجاباتك محفوظة على الجهاز ده. سيب الصفحة مفتوحة، وهنسلّمها لوحدنا أول ما النت يرجع.
+          </p>
+          <button type="button" onClick={() => submitAnswersRef.current()} disabled={loading} className="btn-primary btn-lg w-full mt-6">
+            {loading ? 'بنسلّم…' : 'حاول دلوقتي'}
+          </button>
+        </Modal>
+      )}
+
+      {cheatAlert && !waitingToSend && (
         <Modal label="تحذير: خرجت من صفحة الامتحان" className="sm:max-w-md">
           <ShieldAlert className="w-8 h-8 text-pen" />
           <h2 className="mt-3 text-lg font-bold text-ink">خرجت من صفحة الامتحان</h2>
