@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { answersLabel, marksLabel, minutesLabel, questionsLabel, studentsLabel, timesLabel } from '../utils/arabicCount';
 import {
   AlertTriangle, ArrowRight, Camera, Check, Copy, CopyPlus, Download, Image as ImageIcon,
@@ -20,15 +20,13 @@ import { PageHeader } from './AppShell';
 import Modal, { ModalHeader } from './Modal';
 import { confirmAction, notify } from './Feedback';
 
-const AIEssayGraderModal = lazy(() => import('./AIEssayGraderModal'));
 
 const MODEL_LABELS = { A: 'أ', B: 'ب', C: 'ج', D: 'د' };
 
-export default function ExamDetailsView({ examId, onBack, onOpenStudent }) {
+export default function ExamDetailsView({ examId, onBack, onOpenStudent, onOpenEssayGrader }) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [copiedCode, setCopiedCode] = useState(false);
-  const [showAiGrader, setShowAiGrader] = useState(false);
   const [showDuplicateModal, setShowDuplicateModal] = useState(false);
   const [showSendResults, setShowSendResults] = useState(false);
   const [sentResults, markSent] = useSentResults(examId);
@@ -546,7 +544,7 @@ export default function ExamDetailsView({ examId, onBack, onOpenStudent }) {
             <Camera className="w-4 h-4" />
             صحّح بالكاميرا
           </button>
-          <button onClick={() => setShowAiGrader(true)} className="btn-outline">
+          <button onClick={() => onOpenEssayGrader(exam.groups?.[0]?.group?.subject)} className="btn-outline">
             <Sparkles className="w-4 h-4" />
             صحّح مقالي
           </button>
@@ -1258,17 +1256,6 @@ export default function ExamDetailsView({ examId, onBack, onOpenStudent }) {
             })}
           </ol>
         </Modal>
-      )}
-
-      {showAiGrader && (
-        <Suspense fallback={null}>
-          <AIEssayGraderModal
-            isOpen
-            onClose={() => setShowAiGrader(false)}
-            defaultSubject={exam.groups?.[0]?.group?.subject || 'الفيزياء'}
-            defaultExamTitle={exam.title}
-          />
-        </Suspense>
       )}
 
       {showDuplicateModal && (

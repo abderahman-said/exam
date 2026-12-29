@@ -1,5 +1,5 @@
 import React, { Suspense, lazy, useRef, useState, useEffect } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { BookOpen, Users, CreditCard, Plus, Sparkles, Wallet } from 'lucide-react';
 import AppShell from '../components/AppShell';
 import ExamsDashboard, { ExamsHero } from '../components/ExamsDashboard';
@@ -13,8 +13,9 @@ import useTheme from '../components/useTheme';
 import { confirmAction } from '../components/Feedback';
 import { examsAPI, groupsAPI, studentFeesAPI } from '../services/api';
 
-// النوافذ والشاشات التقيلة بتتحمّل لما المعلم يفتحها
-const AIEssayGraderModal = lazy(() => import('../components/AIEssayGraderModal'));
+// بتتحمّل لما المعلم يفتحها
+const EssayGrader = lazy(() => import('../components/EssayGrader'));
+const ESSAY_PATH = '/teacher/essay';
 
 export default function TeacherDashboardPage() {
   useTheme();
@@ -26,7 +27,16 @@ export default function TeacherDashboardPage() {
   const [groups, setGroups] = useState(null);
   const [failed, setFailed] = useState(false);
   const [selectedExamId, setSelectedExamId] = useState(null);
-  const [isAiGraderOpen, setIsAiGraderOpen] = useState(false);
+  // «مصحح المقالي» صفحة ليها رابط. بعد أول فتحة بيفضل مكانه، فالسؤال المكتوب مايضيعش لو راح لصفحة تانية
+  const location = useLocation();
+  const essayOpen = location.pathname === ESSAY_PATH;
+  const [essayUsed, setEssayUsed] = useState(essayOpen);
+  if (essayOpen && !essayUsed) setEssayUsed(true);
+  const essayFromExam = Boolean(essayOpen && location.state?.fromExam && selectedExamId);
+  const openEssay = (from) => {
+    navigate(ESSAY_PATH, { state: from });
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  };
   // ملف الطالب في الرابط، علشان زرار الرجوع في الموبايل يقفله
   const [params, setParams] = useSearchParams();
   const openStudentId = params.get('student');
@@ -94,27 +104,24 @@ export default function TeacherDashboardPage() {
   const goTo = (tab) => {
     setActiveTab(tab);
     setSelectedExamId(null);
-    if (openStudentId) closeStudent();
+    if (essayOpen) navigate('/teacher/dashboard');
+    else if (openStudentId) closeStudent();
     window.scrollTo({ top: 0, behavior: 'instant' });
   };
 
   const totalStudents = (groups || []).reduce((acc, g) => acc + (g._count?.students || 0), 0);
 
   const nav = [
-    { id: 'exams', label: 'الامتحانات', icon: BookOpen, count: exams?.length, active: activeTab === 'exams', onClick: () => goTo('exams') },
-    { id: 'groups', label: 'المجموعات والطلاب', shortLabel: 'المجموعات', icon: Users, count: groups?.length, active: activeTab === 'groups', onClick: () => goTo('groups') },
-    { id: 'fees', label: 'مصاريف الطلاب', shortLabel: 'المصاريف', icon: Wallet, count: pendingFees || undefined, dot: pendingFees > 0, active: activeTab === 'fees', onClick: () => goTo('fees') },
-    { id: 'subscription', label: 'الاشتراك', icon: CreditCard, active: activeTab === 'subscription', onClick: () => goTo('subscription') },
-  ];
-
-  const tools = [
-    { id: 'ai-grader', label: 'مصحح المقالي', shortLabel: 'المقالي', icon: Sparkles, onClick: () => setIsAiGraderOpen(true) },
+    { id: 'exams', label: 'الامتحانات', icon: BookOpen, count: exams?.length, active: !essayOpen && activeTab === 'exams', onClick: () => goTo('exams') },
+    { id: 'groups', label: 'المجموعات والطلاب', shortLabel: 'المجموعات', icon: Users, count: groups?.length, active: !essayOpen && activeTab === 'groups', onClick: () => goTo('groups') },
+    { id: 'fees', label: 'مصاريف الطلاب', shortLabel: 'المصاريف', icon: Wallet, count: pendingFees || undefined, dot: pendingFees > 0, active: !essayOpen && activeTab === 'fees', onClick: () => goTo('fees') },
+    { id: 'subscription', label: 'الاشتراك', icon: CreditCard, active: !essayOpen && activeTab === 'subscription', onClick: () => goTo('subscription') },
+    { id: 'essay', label: 'مصحح المقالي', icon: Sparkles, sideOnly: true, active: essayOpen, onClick: () => { if (!essayOpen) openEssay(); } },
   ];
 
   return (
     <AppShell
       nav={nav}
-      tools={tools}
       primaryAction={{ label: 'امتحان جديد', shortLabel: 'جديد', icon: Plus, onClick: () => navigate('/teacher/exams/new') }}
       context={{ label: teacher?.centerName ? 'السنتر' : 'الحساب', value: teacher?.centerName || teacher?.name || 'حساب المعلم' }}
       user={{ name: teacher?.name || 'المعلم', subtitle: teacher?.phone || 'حساب معلم' }}
@@ -122,15 +129,15 @@ export default function TeacherDashboardPage() {
       onPasswordChanged={forgetWeakPassword}
       onLogout={handleLogout}
       onBrandClick={() => goTo('exams')}
-      view={`${activeTab} ${selectedExamId || ''} ${openStudentId || ''}`}
-      hero={activeTab === 'exams' && !selectedExamId && !openStudentId && (
+      view={essayOpen ? 'essay' : `${activeTab} ${selectedExamId || ''} ${openStudentId || ''}`}
+      hero={!essayOpen && activeTab === 'exams' && !selectedExamId && !openStudentId && (
         <ExamsHero
           exams={exams}
           groupsCount={groups ? groups.length : failed ? '-' : null}
           totalStudents={groups ? totalStudents : failed ? '-' : null}
           failed={failed}
           teacher={teacher}
-          onOpenAiGrader={() => setIsAiGraderOpen(true)}
+          onOpenAiGrader={() => openEssay()}
         />
       )}
     >
@@ -146,7 +153,7 @@ export default function TeacherDashboardPage() {
         />
       )}
       {/* الصفحة اللي وراه بتفضل مكانها، فالرجوع لنفس المجموعة ونفس البحث */}
-      <div hidden={Boolean(openStudentId)}>
+      <div hidden={Boolean(openStudentId) || essayOpen}>
       {activeTab !== 'subscription' && !selectedExamId && <RenewalNotice onRenew={() => goTo('subscription')} />}
 
       {activeTab === 'exams' && (
@@ -155,6 +162,7 @@ export default function TeacherDashboardPage() {
             key={selectedExamId}
             examId={selectedExamId}
             onOpenStudent={openStudent}
+            onOpenEssayGrader={(subject) => openEssay({ subject, fromExam: true })}
             onBack={() => {
               setSelectedExamId(null);
               loadData();
@@ -183,10 +191,16 @@ export default function TeacherDashboardPage() {
       )}
       </div>
 
-      {isAiGraderOpen && (
-        <Suspense fallback={null}>
-          <AIEssayGraderModal isOpen onClose={() => setIsAiGraderOpen(false)} />
-        </Suspense>
+      {essayUsed && (
+        <div hidden={!essayOpen}>
+          <Suspense fallback={<div role="status" aria-label="الصفحة بتتحمّل" className="grid lg:grid-cols-2 gap-5"><div className="skeleton h-96 rounded-sheet" /><div className="skeleton h-96 rounded-sheet" /></div>}>
+            <EssayGrader
+              examSubject={essayOpen ? location.state?.subject : undefined}
+              fromExam={essayFromExam}
+              onBack={() => (essayFromExam ? navigate(-1) : goTo('exams'))}
+            />
+          </Suspense>
+        </div>
       )}
     </AppShell>
   );

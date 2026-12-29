@@ -43,6 +43,8 @@ export default function App() {
           {/* 2. بوابة المعلم والسنتر */}
           <Route path="/teacher/login" element={<TeacherLoginPage />} />
           <Route path="/teacher/dashboard" element={<TeacherDashboardPage />} />
+          {/* نفس المكوّن، فاللوحة بتفضل زي ما هي وراه والرجوع لنفس المكان */}
+          <Route path="/teacher/essay" element={<TeacherDashboardPage />} />
           <Route path="/teacher/exams/new" element={<NewExamPage />} />
 
           {/* 3. بوابة الطالب */}
