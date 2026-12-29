@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useState, useEffect } from 'react';
+import React, { Suspense, lazy, useRef, useState, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { BookOpen, Users, CreditCard, Plus, Sparkles, Wallet } from 'lucide-react';
 import AppShell from '../components/AppShell';
@@ -32,9 +32,11 @@ export default function TeacherDashboardPage() {
   const openStudentId = params.get('student');
   const openStudent = (id) => {
     setParams({ student: id });
-    window.scrollTo({ top: 0 });
+    window.scrollTo({ top: 0, behavior: 'instant' });
   };
   const closeStudent = () => setParams({});
+  // آخر بيانات اتعرضت في كل صفحة: بتظهر على طول لما يرجع لها، وتتحدّث وراها
+  const kept = useRef({});
   const [feesVersion, setFeesVersion] = useState(0);
   const [pendingFees, setPendingFees] = useState(0); // إيصالات طلاب مستنية المراجعة
 
@@ -93,7 +95,7 @@ export default function TeacherDashboardPage() {
     setActiveTab(tab);
     setSelectedExamId(null);
     if (openStudentId) closeStudent();
-    window.scrollTo({ top: 0 });
+    window.scrollTo({ top: 0, behavior: 'instant' });
   };
 
   const totalStudents = (groups || []).reduce((acc, g) => acc + (g._count?.students || 0), 0);
@@ -120,6 +122,7 @@ export default function TeacherDashboardPage() {
       onPasswordChanged={forgetWeakPassword}
       onLogout={handleLogout}
       onBrandClick={() => goTo('exams')}
+      view={`${activeTab} ${selectedExamId || ''} ${openStudentId || ''}`}
       hero={activeTab === 'exams' && !selectedExamId && !openStudentId && (
         <ExamsHero
           exams={exams}
@@ -161,19 +164,22 @@ export default function TeacherDashboardPage() {
           <ExamsDashboard
             exams={exams}
             failed={failed}
-            onSelectExam={(id) => setSelectedExamId(id)}
+            onSelectExam={(id) => {
+              setSelectedExamId(id);
+              window.scrollTo({ top: 0, behavior: 'instant' });
+            }}
             onOpenNewExam={() => navigate('/teacher/exams/new')}
             onRefresh={loadData}
           />
         )
       )}
 
-      {activeTab === 'groups' && <GroupsManager groups={groups} onGroupsChange={setGroups} onOpenStudent={openStudent} />}
+      {activeTab === 'groups' && <GroupsManager kept={kept.current} groups={groups} onGroupsChange={setGroups} onOpenStudent={openStudent} />}
 
-      {activeTab === 'fees' && <StudentFees key={feesVersion} onOpenStudent={openStudent} onPendingChange={setPendingFees} />}
+      {activeTab === 'fees' && <StudentFees key={feesVersion} kept={kept.current} onOpenStudent={openStudent} onPendingChange={setPendingFees} />}
 
       {activeTab === 'subscription' && (
-        <TeacherSubscriptionView />
+        <TeacherSubscriptionView kept={kept.current} />
       )}
       </div>
 

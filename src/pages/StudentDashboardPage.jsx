@@ -63,7 +63,7 @@ export default function StudentDashboardPage() {
   const goTo = (tab) => {
     setActiveTab(tab);
     if (params.has('result')) setParams({}); // نتيجة مفتوحة: نقفلها ونروح للقسم
-    window.scrollTo({ top: 0 });
+    window.scrollTo({ top: 0, behavior: 'instant' });
   };
 
   const nav = [
@@ -81,6 +81,7 @@ export default function StudentDashboardPage() {
       user={{ name: studentUser?.name || 'الطالب', subtitle: 'حساب طالب' }}
       onLogout={handleLogout}
       onBrandClick={() => goTo('available')}
+      view={`${activeTab} ${params.get('result') || ''}`}
       hero={activeTab === 'available' && !params.has('result') && (
         <StudentHero data={dashboard} name={studentUser?.name} onStartExam={handleStartExam} />
       )}

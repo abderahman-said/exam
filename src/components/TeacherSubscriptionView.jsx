@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useRef, useState, useEffect } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { subscriptionAPI } from '../services/api';
 import { PageHeader } from './AppShell';
@@ -19,10 +19,11 @@ function Meter({ percent, label }) {
   );
 }
 
-export default function TeacherSubscriptionView() {
-  const [sub, setSub] = useState(null);
+export default function TeacherSubscriptionView({ kept }) {
+  const [sub, setSub] = useState(kept.subscription || null);
   const [loading, setLoading] = useState(true);
-  const [selectedPlan, setSelectedPlan] = useState(null); // سعة الباقة المختارة
+  const [selectedPlan, setSelectedPlan] = useState(kept.suggestedPlan || null); // سعة الباقة المختارة
+  const picked = useRef(false); // اختار باقة بنفسه، فالتحديث مايغيّرهاش
   const [starting, setStarting] = useState(false);
 
   useEffect(() => {
@@ -35,12 +36,14 @@ export default function TeacherSubscriptionView() {
       const res = await subscriptionAPI.get();
       const s = res.data.subscription;
       setSub(s);
+      kept.subscription = s;
 
       // نقترح باقته الحالية، ولو بقت ضيقة عليه أصغر باقة تكفي طلابه
       const full = s.activeStudentsCount >= s.studentLimit;
       const suggested = (!full && s.plans.find((p) => p.isCurrent))
         || s.plans.find((p) => !p.tooSmall && (!full || p.students > s.activeStudentsCount));
-      setSelectedPlan(suggested?.students ?? null);
+      kept.suggestedPlan = suggested?.students ?? null;
+      if (!picked.current) setSelectedPlan(kept.suggestedPlan);
     } catch (err) {
       console.error(err);
     } finally {
@@ -49,6 +52,7 @@ export default function TeacherSubscriptionView() {
   };
 
   const startTrial = async () => {
+    picked.current = false;
     setStarting(true);
     try {
       const res = await subscriptionAPI.startTrial();
@@ -187,7 +191,7 @@ export default function TeacherSubscriptionView() {
         </section>
       )}
 
-      <PlanPicker sub={sub} selected={selectedPlan} onSelect={setSelectedPlan} onPaid={loadSubscription} />
+      <PlanPicker sub={sub} selected={selectedPlan} onSelect={(students) => { picked.current = true; setSelectedPlan(students); }} onPaid={() => { picked.current = false; return loadSubscription(); }} />
 
       {/* سجل الاشتراكات */}
       <section className="sheet" aria-labelledby="history-title">

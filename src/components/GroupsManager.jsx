@@ -14,9 +14,9 @@ import { whatsappPhone } from '../utils/whatsapp';
 import { PageHeader } from './AppShell';
 
 /** groups: قايمة المجموعات من لوحة المدرس، و null لو لسه بتتحمّل */
-export default function GroupsManager({ groups: loadedGroups, onGroupsChange, onOpenStudent }) {
+export default function GroupsManager({ kept, groups: loadedGroups, onGroupsChange, onOpenStudent }) {
   const [openId, setOpenId] = useState(null); // المجموعة المفتوحة، ومن غير اختيار: الأولى
-  const [details, setDetails] = useState({}); // طلاب كل مجموعة اتفتحت، بالرقم
+  const [details, setDetails] = useState(kept.groupDetails || {}); // طلاب كل مجموعة اتفتحت، بالرقم
   const [failed, setFailed] = useState(false);
   const loading = !loadedGroups;
   const groups = loadedGroups || [];
@@ -75,7 +75,8 @@ export default function GroupsManager({ groups: loadedGroups, onGroupsChange, on
   }, []);
 
   const showDetails = (group) => {
-    setDetails((all) => ({ ...all, [group.id]: group }));
+    kept.groupDetails = { ...kept.groupDetails, [group.id]: group };
+    setDetails(kept.groupDetails);
     // لو فيه طلبات معلقة والطلاب المعتمدين فارغين، افتح تبويب المعلق تلقائياً
     if (group.students.length === 0 && group.pendingStudents.length > 0) setActiveTab('pending');
   };
