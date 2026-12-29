@@ -14,7 +14,7 @@ import { confirmAction } from '../components/Feedback';
 import { examsAPI, groupsAPI, studentFeesAPI } from '../services/api';
 
 // بتتحمّل لما المعلم يفتحها
-const EssayGrader = lazy(() => import('../components/EssayGrader'));
+const GraderPage = lazy(() => import('../components/GraderPage'));
 const ESSAY_PATH = '/teacher/essay';
 
 export default function TeacherDashboardPage() {
@@ -27,7 +27,7 @@ export default function TeacherDashboardPage() {
   const [groups, setGroups] = useState(null);
   const [failed, setFailed] = useState(false);
   const [selectedExamId, setSelectedExamId] = useState(null);
-  // «مصحح المقالي» صفحة ليها رابط. بعد أول فتحة بيفضل مكانه، فالسؤال المكتوب مايضيعش لو راح لصفحة تانية
+  // «مصحح الورق» صفحة ليها رابط. بعد أول فتحة بيفضل مكانه، فالسؤال المكتوب مايضيعش لو راح لصفحة تانية
   const location = useLocation();
   const essayOpen = location.pathname === ESSAY_PATH;
   const [essayUsed, setEssayUsed] = useState(essayOpen);
@@ -116,7 +116,7 @@ export default function TeacherDashboardPage() {
     { id: 'groups', label: 'المجموعات والطلاب', shortLabel: 'المجموعات', icon: Users, count: groups?.length, active: !essayOpen && activeTab === 'groups', onClick: () => goTo('groups') },
     { id: 'fees', label: 'مصاريف الطلاب', shortLabel: 'المصاريف', icon: Wallet, count: pendingFees || undefined, dot: pendingFees > 0, active: !essayOpen && activeTab === 'fees', onClick: () => goTo('fees') },
     { id: 'subscription', label: 'الاشتراك', icon: CreditCard, active: !essayOpen && activeTab === 'subscription', onClick: () => goTo('subscription') },
-    { id: 'essay', label: 'مصحح المقالي', icon: Sparkles, sideOnly: true, active: essayOpen, onClick: () => { if (!essayOpen) openEssay(); } },
+    { id: 'essay', label: 'مصحح الورق', icon: Sparkles, sideOnly: true, active: essayOpen, onClick: () => { if (!essayOpen) openEssay(); } },
   ];
 
   return (
@@ -194,7 +194,7 @@ export default function TeacherDashboardPage() {
       {essayUsed && (
         <div hidden={!essayOpen}>
           <Suspense fallback={<div role="status" aria-label="الصفحة بتتحمّل" className="grid lg:grid-cols-2 gap-5"><div className="skeleton h-96 rounded-sheet" /><div className="skeleton h-96 rounded-sheet" /></div>}>
-            <EssayGrader
+            <GraderPage
               examSubject={essayOpen ? location.state?.subject : undefined}
               fromExam={essayFromExam}
               onBack={() => (essayFromExam ? navigate(-1) : goTo('exams'))}

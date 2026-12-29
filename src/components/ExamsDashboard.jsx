@@ -48,7 +48,7 @@ export function ExamsHero({ exams, failed, groupsCount, totalStudents, teacher, 
         <span className="on-ink lg:hidden shrink-0">
           <button type="button" onClick={onOpenAiGrader} className="btn-outline btn-sm h-11">
             <Sparkles className="w-4 h-4" />
-            صحّح مقالي
+            صحّح ورقة
           </button>
         </span>
       </div>
