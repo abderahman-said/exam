@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { groupsAPI } from '../services/api';
-import AuthLayout, { AuthField, FormError } from '../components/AuthLayout';
+import AuthLayout, { AuthField, FormError, SubmitButton } from '../components/AuthLayout';
 import PasswordInput from '../components/PasswordInput';
 import PrivacyNote from '../components/PrivacyNote';
 import { whatsappPhone } from '../utils/whatsapp';
@@ -129,9 +129,7 @@ export default function GroupRegisterPage() {
         <AuthField id="reg-pass" letter="د" label="كلمة مرور لحسابك" done={password.trim().length >= 6} hint="6 حروف أو أرقام على الأقل. هتدخل بيها مع رقم الموبايل بعد موافقة المدرس.">
           <PasswordInput id="reg-pass" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" minLength={6} aria-describedby="reg-pass-note" required />
         </AuthField>
-        <button type="submit" disabled={submitting} className="btn-primary btn-lg w-full">
-          {submitting ? 'بنبعت الطلب…' : 'ابعت طلب الانضمام'}
-        </button>
+        <SubmitButton loading={submitting} busy="بنبعت الطلب">ابعت طلب الانضمام</SubmitButton>
         <PrivacyNote>لو سن الطالب أقل من 15 سنة، ولي أمره لازم يوافق قبل ما تبعت. اعرف بنحفظ إيه ومين بيشوفه:</PrivacyNote>
       </form>
     </AuthLayout>

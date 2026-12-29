@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { authAPI } from '../services/api';
 import { ChangePasswordForm } from '../components/ChangePassword';
-import AuthLayout, { AuthField, FormError } from '../components/AuthLayout';
+import AuthLayout, { AuthField, FormError, SubmitButton } from '../components/AuthLayout';
 import PasswordInput from '../components/PasswordInput';
 
 export default function AdminLoginPage() {
@@ -74,9 +74,7 @@ export default function AdminLoginPage() {
           />
         </AuthField>
 
-        <button type="submit" disabled={loading} className="btn-primary btn-lg w-full">
-          {loading ? 'بندخّلك…' : 'ادخل لوحة الإدارة'}
-        </button>
+        <SubmitButton loading={loading} busy="بندخّلك">ادخل لوحة الإدارة</SubmitButton>
       </form>
     </AuthLayout>
   );
