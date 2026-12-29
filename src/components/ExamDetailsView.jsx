@@ -864,7 +864,7 @@ export default function ExamDetailsView({ examId, onBack, onOpenStudent }) {
                   {uploadedSheetBase64 ? (
                     <button type="button" onClick={() => setUploadedSheetBase64(null)} className="btn-ghost btn-sm">ارجع للكاميرا</button>
                   ) : (
-                    <label className="btn-outline btn-sm cursor-pointer focus-within:ring-2 focus-within:ring-grade">
+                    <label className="btn-outline btn-sm cursor-pointer focus-within:ring-2 focus-within:ring-brand">
                       <ImageIcon className="w-4 h-4" />
                       اختار صورة
                       <input
@@ -1352,7 +1352,7 @@ function ModelPicker({ label, value, onChange }) {
 function StudentLink({ att, onOpen }) {
   if (!att.studentId) return <span className="text-sm font-semibold text-ink">{att.studentName}</span>;
   return (
-    <button type="button" onClick={() => onOpen(att.studentId)} title="افتح ملف الطالب" className="text-right text-sm font-semibold text-ink underline decoration-rule-strong underline-offset-4 hover:text-grade-700 hover:decoration-grade">
+    <button type="button" onClick={() => onOpen(att.studentId)} title="افتح ملف الطالب" className="text-right text-sm font-semibold text-ink underline decoration-rule-strong underline-offset-4 hover:text-brand-700 hover:decoration-brand">
       {att.studentName}
     </button>
   );

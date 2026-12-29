@@ -149,7 +149,7 @@ function QuestionForm({ exam, original, onBack, onClose, onSaved }) {
           <p className="field-label">رسمة السؤال</p>
           {form.image && <img src={imageSrc(form.image)} alt={`رسمة سؤال ${form.index}`} className="mb-2 max-h-48 max-w-full w-auto rounded-lg border border-rule object-contain" />}
           <div className="flex flex-wrap gap-2">
-            <label className="btn-outline btn-sm cursor-pointer focus-within:ring-2 focus-within:ring-grade">
+            <label className="btn-outline btn-sm cursor-pointer focus-within:ring-2 focus-within:ring-brand">
               {form.image ? 'غيّر الصورة' : 'ضيف صورة'}
               <input type="file" accept="image/*" className="sr-only" onChange={pickImage} />
             </label>

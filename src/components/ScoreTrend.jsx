@@ -68,7 +68,7 @@ export default function ScoreTrend({ exams }) {
         onPointerMove={pick}
         onPointerDown={pick}
         onPointerLeave={() => setActive(null)}
-        className="relative rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-grade"
+        className="relative rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
         style={{ height: HEIGHT, touchAction: 'pan-y' }}
       >
         {width > 0 && (

@@ -649,7 +649,7 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
               <>
                 <span className="font-bold text-4xl leading-none tabular">{result.score}</span>
                 <span className="mt-1 text-base tabular">من {result.totalDegree}</span>
-                <span className="mt-2 text-sm font-semibold tabular">{level} {pct}%</span>
+                <span className="mt-2 text-xs font-semibold tabular">{level} {pct}%</span>
               </>
             )}
           </div>
@@ -747,7 +747,7 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
         </div>
         <div className="h-1 bg-white/10" aria-hidden="true">
           <div
-            className="h-full bg-grade-400 origin-right transition-transform duration-300"
+            className="h-full bg-brand-300 origin-right transition-transform duration-300"
             style={{ transform: `scaleX(${totalQuestions ? answeredCount / totalQuestions : 0})` }}
           />
         </div>
@@ -975,7 +975,7 @@ function Question({ q, value, image, uploading, onAnswer, onPickPhoto, onUpload,
               <button type="button" onClick={onRemoveImage} className="btn-ghost btn-sm">شيلها</button>
             </div>
           ) : (
-            <label className={`btn-outline mt-2 cursor-pointer focus-within:ring-2 focus-within:ring-grade ${uploading ? 'opacity-60' : ''}`}>
+            <label className={`btn-outline mt-2 cursor-pointer focus-within:ring-2 focus-within:ring-brand ${uploading ? 'opacity-60' : ''}`}>
               {uploading ? <span className="spinner" aria-hidden="true" /> : <Camera className="w-4 h-4" />}
               {uploading ? 'بنرفع الصورة…' : 'أو صوّر ورقة حلك'}
               <input

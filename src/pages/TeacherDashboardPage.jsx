@@ -2,13 +2,14 @@ import React, { Suspense, lazy, useState, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { BookOpen, Users, CreditCard, Plus, Sparkles, Wallet } from 'lucide-react';
 import AppShell from '../components/AppShell';
-import ExamsDashboard from '../components/ExamsDashboard';
+import ExamsDashboard, { ExamsHero } from '../components/ExamsDashboard';
 import ExamDetailsView from '../components/ExamDetailsView';
 import GroupsManager from '../components/GroupsManager';
 import TeacherSubscriptionView from '../components/TeacherSubscriptionView';
 import StudentProfile from '../components/StudentProfile';
 import StudentFees from '../components/StudentFees';
 import RenewalNotice from '../components/RenewalNotice';
+import useTheme from '../components/useTheme';
 import { confirmAction } from '../components/Feedback';
 import { examsAPI, groupsAPI, studentFeesAPI } from '../services/api';
 
@@ -16,6 +17,7 @@ import { examsAPI, groupsAPI, studentFeesAPI } from '../services/api';
 const AIEssayGraderModal = lazy(() => import('../components/AIEssayGraderModal'));
 
 export default function TeacherDashboardPage() {
+  useTheme();
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState('exams'); // 'exams' | 'groups' | 'fees' | 'subscription'
   const [teacher, setTeacher] = useState(null);
@@ -118,6 +120,16 @@ export default function TeacherDashboardPage() {
       onPasswordChanged={forgetWeakPassword}
       onLogout={handleLogout}
       onBrandClick={() => goTo('exams')}
+      hero={activeTab === 'exams' && !selectedExamId && !openStudentId && (
+        <ExamsHero
+          exams={exams}
+          groupsCount={groups ? groups.length : failed ? '-' : null}
+          totalStudents={groups ? totalStudents : failed ? '-' : null}
+          failed={failed}
+          teacher={teacher}
+          onOpenAiGrader={() => setIsAiGraderOpen(true)}
+        />
+      )}
     >
       {openStudentId && (
         <StudentProfile
@@ -149,13 +161,8 @@ export default function TeacherDashboardPage() {
           <ExamsDashboard
             exams={exams}
             failed={failed}
-            groupsCount={groups ? groups.length : failed ? '-' : null}
-            totalStudents={groups ? totalStudents : failed ? '-' : null}
-            teacher={teacher}
             onSelectExam={(id) => setSelectedExamId(id)}
             onOpenNewExam={() => navigate('/teacher/exams/new')}
-            onOpenAiGrader={() => setIsAiGraderOpen(true)}
-            onOpenGroups={() => goTo('groups')}
             onRefresh={loadData}
           />
         )

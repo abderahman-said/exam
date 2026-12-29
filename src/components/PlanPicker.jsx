@@ -43,7 +43,7 @@ export default function PlanPicker({ sub, selected, onSelect, onPaid }) {
             disabled={p.tooSmall}
             onClick={() => onSelect(p.students)}
             className={`p-4 rounded-lg border text-right transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
-              selected === p.students ? 'border-grade ring-1 ring-grade' : 'border-rule bg-white enabled:hover:border-ink-400'
+              selected === p.students ? 'border-brand ring-1 ring-brand' : 'border-rule bg-white enabled:hover:border-ink-400'
             }`}
           >
             <span className="flex items-center justify-between gap-2 min-h-6">
@@ -108,7 +108,7 @@ export default function PlanPicker({ sub, selected, onSelect, onPaid }) {
       {sub.whatsappNumber && (
         <p className="text-sm text-ink-600">
           عندك أكتر من {biggest.students} طالب؟{' '}
-          <a href={createSubscriptionWhatsAppLink(sub, null)} target="_blank" rel="noreferrer" className="font-semibold text-grade-700 underline">
+          <a href={createSubscriptionWhatsAppLink(sub, null)} target="_blank" rel="noreferrer" className="font-semibold text-brand-700 underline">
             كلّمنا على سعر خاص
           </a>
         </p>

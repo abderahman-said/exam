@@ -169,12 +169,12 @@ ${result.missedPoints?.map(m => '• ' + m).join('\n') || 'لا توجد أخط�
             <p className="field-label">صورة إجابة الطالب</p>
             {!imagePreview ? (
               <div className="grid grid-cols-2 gap-3">
-                <label className="btn-outline btn-lg cursor-pointer focus-within:ring-2 focus-within:ring-grade">
+                <label className="btn-outline btn-lg cursor-pointer focus-within:ring-2 focus-within:ring-brand">
                   <Camera className="w-5 h-5" />
                   صوّر الورقة
                   <input ref={cameraInputRef} type="file" accept="image/*" capture="environment" className="sr-only" onChange={handleFileChange} />
                 </label>
-                <label className="btn-outline btn-lg cursor-pointer focus-within:ring-2 focus-within:ring-grade">
+                <label className="btn-outline btn-lg cursor-pointer focus-within:ring-2 focus-within:ring-brand">
                   <Upload className="w-5 h-5" />
                   اختار صورة
                   <input ref={fileInputRef} type="file" accept="image/*" className="sr-only" onChange={handleFileChange} />

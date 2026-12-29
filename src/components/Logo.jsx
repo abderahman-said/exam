@@ -12,13 +12,13 @@ const SIZES = {
 export function LogoMark({ size = 26, onDark = false, className = '' }) {
   return (
     <svg width={size} height={size} viewBox="0.5 1 46.5 46.5" fill="none" aria-hidden="true" className={`shrink-0 ${className}`}>
-      <g stroke={onDark ? '#fff' : '#03243F'} strokeWidth="4.5">
+      <g stroke={onDark ? '#fff' : 'var(--logo-ring, #03243F)'} strokeWidth="4.5">
         <circle cx="36" cy="12" r="7.5" />
         <circle cx="12.5" cy="12" r="7.5" />
         <circle cx="36" cy="35.5" r="7.5" />
       </g>
-      <circle cx="12.5" cy="35.5" r="11" fill={onDark ? '#3DB592' : '#027F5E'} />
-      <path d="M7.5 35.8l3.7 3.7 6.6-7.5" stroke={onDark ? '#03243F' : '#fff'} strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx="12.5" cy="35.5" r="11" fill={onDark ? 'var(--logo-dot-dark, #3DB592)' : 'var(--logo-dot, #027F5E)'} />
+      <path d="M7.5 35.8l3.7 3.7 6.6-7.5" stroke={onDark ? 'var(--logo-tick-dark, #03243F)' : '#fff'} strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }
