@@ -1,7 +1,7 @@
-/* صفحات المدرس: نفس ألوان وخط صفحات الدخول. بتتلبّس من useTeacherTheme، فالطالب والأدمن على ألوان index.css.
+/* صفحات المدرس والطالب: نفس ألوان وخط صفحات الدخول. بتتلبّس من useTheme، فالأدمن وتقرير ولي الأمر على ألوان index.css.
    خط Readex متعرّف في landing/landing.css، وده بيتحمّل مع الموقع كله.
    grade (الأخضر) فاضل زي ما هو، لأنه معناه إجابة صح أو حاجة تمت، والأزرار بقت brand */
-:root[data-theme='teacher'] {
+:root[data-theme='blue'] {
   --ink-900: 17 28 78;
   --ink-800: 30 43 104;
   --ink-700: 47 61 126;
@@ -25,52 +25,61 @@
   --logo-tick-dark: #FFFFFF;
   --t-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
-:root[data-theme='teacher'] body { font-family: 'Readex Pro', 'IBM Plex Sans Arabic', system-ui, sans-serif; }
+:root[data-theme='blue'] body { font-family: 'Readex Pro', 'IBM Plex Sans Arabic', system-ui, sans-serif; }
 /* الورق المطبوع مقاساته متظبطة على الخط القديم */
-:root[data-theme='teacher'] .print-document { font-family: 'IBM Plex Sans Arabic', system-ui, sans-serif; }
+:root[data-theme='blue'] .print-document { font-family: 'IBM Plex Sans Arabic', system-ui, sans-serif; }
 
-:root[data-theme='teacher'] :is(.btn, .btn-primary, .btn-ink, .btn-danger, .btn-outline, .btn-ghost, .btn-icon),
-:root[data-theme='teacher'] .segmented,
-:root[data-theme='teacher'] .segmented > button { border-radius: 99px; }
-:root[data-theme='teacher'] .field { border-radius: 14px; }
-:root[data-theme='teacher'] .note { border-radius: 16px; }
-:root[data-theme='teacher'] .segmented > :is([aria-selected='true'], [aria-pressed='true']) { background: rgb(var(--ink-900)); color: #fff; }
-:root[data-theme='teacher'] .segmented > :is([aria-selected='true'], [aria-pressed='true']) span { color: inherit; }
+:root[data-theme='blue'] :is(.btn, .btn-primary, .btn-ink, .btn-danger, .btn-outline, .btn-ghost, .btn-icon),
+:root[data-theme='blue'] .segmented,
+:root[data-theme='blue'] .segmented > button { border-radius: 99px; }
+:root[data-theme='blue'] .field { border-radius: 16px; }
+:root[data-theme='blue'] .note { border-radius: 16px; }
+:root[data-theme='blue'] .segmented > :is([aria-selected='true'], [aria-pressed='true']) { background: rgb(var(--ink-900)); color: #fff; }
+:root[data-theme='blue'] .segmented > :is([aria-selected='true'], [aria-pressed='true']) span { color: inherit; }
+
+/* الأزرق الغامق بيضيع على الكحلي */
+:root[data-theme='blue'] .on-ink .btn-primary { background: #3D5FD6; }
+:root[data-theme='blue'] .on-ink .btn-primary:hover { background: #4F6FE0; }
+@media (max-width: 1023px) {
+  :root[data-theme='blue'] .t-code .btn-primary { background: #3D5FD6; }
+  .t-code .btn-primary:disabled { opacity: 0.75; }
+}
 
 /* ---------- الهيكل ---------- */
 /* العلامة البيضا بتتزحلق للصفحة اللي اتفتحت، زي اختيارات الدخول */
-:root[data-theme='teacher'] .shell-nav { position: relative; }
-:root[data-theme='teacher'] .shell-nav::before { content: ''; position: absolute; inset: 0 0 auto; height: 44px; border-radius: 99px; background: #fff; transform: translateY(calc(var(--at) * 46px)); transition: transform 340ms var(--t-ease); }
-:root[data-theme='teacher'] .shell-side li button { position: relative; padding-inline: 16px; border-radius: 99px; }
-:root[data-theme='teacher'] .shell-nav [aria-current] { background: none; color: rgb(var(--ink-900)); }
-:root[data-theme='teacher'] .shell-nav [aria-current] svg { color: rgb(var(--brand-500)); }
-:root[data-theme='teacher'] .shell-nav [aria-current] span { color: inherit; }
+:root[data-theme='blue'] .shell-nav { position: relative; }
+:root[data-theme='blue'] .shell-nav::before { content: ''; position: absolute; inset: 0 0 auto; height: 44px; border-radius: 99px; background: #fff; transform: translateY(calc(var(--at) * 46px)); transition: transform 340ms var(--t-ease); }
+:root[data-theme='blue'] .shell-side li button { position: relative; padding-inline: 16px; border-radius: 99px; }
+:root[data-theme='blue'] .shell-nav [aria-current] { background: none; color: rgb(var(--ink-900)); }
+:root[data-theme='blue'] .shell-nav [aria-current] svg { color: rgb(var(--brand-500)); }
+:root[data-theme='blue'] .shell-nav [aria-current] span { color: inherit; }
 
-:root[data-theme='teacher'] .shell-side .btn-primary { background: #3D5FD6; }
-:root[data-theme='teacher'] .shell-side .btn-primary:hover { background: #4F6FE0; }
 
 @media (max-width: 1023px) {
   /* كحلي فوق، والمحتوى ورقة طالعة من تحته */
-  :root[data-theme='teacher'] .shell-main { display: flex; flex-direction: column; min-height: calc(100dvh - 56px - env(safe-area-inset-top)); background: rgb(var(--ink-900)); animation: none; }
-  :root[data-theme='teacher'] .shell-body { flex: 1; margin-top: 4px; background: rgb(var(--paper)); border-radius: 28px 28px 0 0; animation: t-rise 420ms var(--t-ease); }
-  :root[data-theme='teacher'] .shell-tab[aria-current] svg { box-sizing: content-box; padding: 4px 14px; margin-block: -4px; border-radius: 99px; background: rgb(var(--ink-200)); animation: t-tab 300ms var(--t-ease); }
+  :root[data-theme='blue'] .shell-main { display: flex; flex-direction: column; min-height: calc(100dvh - 56px - env(safe-area-inset-top)); background: rgb(var(--ink-900)); animation: none; }
+  :root[data-theme='blue'] .shell-body { flex: 1; margin-top: 4px; background: rgb(var(--paper)); border-radius: 28px 28px 0 0; animation: t-rise 420ms var(--t-ease); }
+  :root[data-theme='blue'] .shell-tab[aria-current] svg { box-sizing: content-box; padding: 4px 14px; margin-block: -4px; border-radius: 99px; background: rgb(var(--ink-200)); animation: t-tab 300ms var(--t-ease); }
 }
 @media (min-width: 1024px) {
-  :root[data-theme='teacher'] .shell-side { inset-block: 12px; right: 12px; border-radius: 28px; overflow: hidden; }
-  :root[data-theme='teacher'] .shell-main { margin-right: 252px; }
+  :root[data-theme='blue'] .shell-side { inset-block: 12px; right: 12px; border-radius: 28px; overflow: hidden; }
+  :root[data-theme='blue'] .shell-main { margin-right: 252px; }
 }
 @keyframes t-rise { from { transform: translateY(32px); } }
 @keyframes t-tab { from { transform: scaleX(0.6); } }
 
 /* ---------- الترحيب والأرقام ---------- */
 .t-stats { display: grid; grid-template-columns: repeat(3, 1fr); }
-.t-stats > div { min-width: 0; padding-inline: 14px; border-inline-start: 1px solid rgb(255 255 255 / 0.18); }
+.t-stats > div { min-width: 0; padding-inline: 10px; border-inline-start: 1px solid rgb(255 255 255 / 0.18); }
 .t-stats > :first-child { padding-inline-start: 0; border: 0; }
 @media (min-width: 1024px) {
   .t-stats { display: flex; }
   .t-stats > div { padding-inline: 28px; border-color: rgb(var(--rule-strong)); }
   .t-stats > :last-child { padding-inline-end: 0; }
 }
+
+/* شاشة قصيرة: الامتحان المستني أهم من الأرقام */
+@media (max-width: 1023px) and (max-height: 700px) { .t-code + .t-stats { display: none; } }
 
 /* ---------- قائمة الامتحانات ---------- */
 .t-tabs { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); padding: 4px; border-radius: 99px; background: rgb(var(--ink-100)); }
@@ -84,6 +93,9 @@
 
 .t-count { display: inline-flex; align-items: center; justify-content: center; min-width: 40px; height: 32px; padding-inline: 10px; border-radius: 99px; background: #8FE3C4; color: rgb(var(--ink-900)); font-weight: 700; }
 .t-count[data-zero] { background: rgb(var(--ink-100)); color: rgb(var(--ink-500)); font-weight: 500; }
+
+/* النسبة في فقاعة زي ورقة الإجابة */
+.t-score { flex: none; display: grid; place-items: center; width: 56px; height: 56px; border: 1.5px solid; border-radius: 50%; font-size: 0.9375rem; font-weight: 700; }
 
 /* مفيش امتحانات: فقاعات بتتظلل ورا بعض */
 .t-bubbles { display: flex; justify-content: center; gap: 8px; }

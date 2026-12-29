@@ -20,7 +20,7 @@ import { clearDraft, draftOwner, loadDraft, saveDraft, saveDraftFiles } from '..
 import { LETTERS as letters, countBlanks, findProblem, mergePages, namesQuestionNumber, newQuestion } from '../utils/extraction';
 import { fileToSheetImage, fitFigures } from '../utils/image';
 import { paperToPages, paperToScans } from '../utils/paper';
-import useTeacherTheme from '../components/useTeacherTheme';
+import useTheme from '../components/useTheme';
 
 const MAX_UPLOAD_BYTES = 4.2 * 1024 * 1024; // السيرفر بيرفض أي طلب أكبر من 4.5 ميجا
 
@@ -34,7 +34,7 @@ const listOf = (numbers) => numbers.join('، ');
 const DOUBT_OF = { text: 'text', options: 'options', correctAnswer: 'answer', steps: 'answer', image: 'figure' };
 
 export default function NewExamPage() {
-  useTeacherTheme();
+  useTheme();
   const navigate = useNavigate();
 
   // الخطوة الحالية: 1 = الإعدادات والورقة | 2 = محرر الأسئلة ومفتاح الحل | 3 = تم النشر

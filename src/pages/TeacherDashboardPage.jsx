@@ -9,7 +9,7 @@ import TeacherSubscriptionView from '../components/TeacherSubscriptionView';
 import StudentProfile from '../components/StudentProfile';
 import StudentFees from '../components/StudentFees';
 import RenewalNotice from '../components/RenewalNotice';
-import useTeacherTheme from '../components/useTeacherTheme';
+import useTheme from '../components/useTheme';
 import { confirmAction } from '../components/Feedback';
 import { examsAPI, groupsAPI, studentFeesAPI } from '../services/api';
 
@@ -17,7 +17,7 @@ import { examsAPI, groupsAPI, studentFeesAPI } from '../services/api';
 const AIEssayGraderModal = lazy(() => import('../components/AIEssayGraderModal'));
 
 export default function TeacherDashboardPage() {
-  useTeacherTheme();
+  useTheme();
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState('exams'); // 'exams' | 'groups' | 'fees' | 'subscription'
   const [teacher, setTeacher] = useState(null);

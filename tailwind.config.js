@@ -9,7 +9,7 @@
 // paper / rule : خلفية الورقة وخطوط الكراسة — الخلفية والحدود
 const fontStack = ['"IBM Plex Sans Arabic"', 'system-ui', '-apple-system', '"Segoe UI"', 'Tahoma', 'sans-serif'];
 
-// قيم ink وbrand وpaper وrule في index.css، علشان صفحات المدرس تغيّرها (teacher.css)
+// قيم ink وbrand وpaper وrule في index.css، علشان صفحات المدرس والطالب تغيّرها (components/theme.css)
 const tone = (name) => `rgb(var(--${name}) / <alpha-value>)`;
 
 export default {

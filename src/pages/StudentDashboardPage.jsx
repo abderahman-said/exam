@@ -2,19 +2,22 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Bot, BookOpen, Award, AlertCircle, CreditCard } from 'lucide-react';
 import AppShell from '../components/AppShell';
-import StudentDashboard from '../components/StudentDashboard';
+import StudentDashboard, { StudentHero } from '../components/StudentDashboard';
+import useTheme from '../components/useTheme';
 import { hasDueFees } from '../components/StudentPayments';
 import StudentAIChatModal from '../components/StudentAIChatModal';
 import { studentAPI } from '../services/api';
 import { paymentsNotReady } from '../utils/payments';
 
 export default function StudentDashboardPage() {
+  useTheme();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const [studentUser, setStudentUser] = useState(null);
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [chatContextQuestion, setChatContextQuestion] = useState(null);
   const [activeTab, setActiveTab] = useState(params.has('result') ? 'completed' : 'available');
+  const [dashboard, setDashboard] = useState(null); // null: بيتحمّل، false: ماتحمّلش
   const [fees, setFees] = useState(null); // مصاريف الشهر عند كل معلم
 
   useEffect(() => {
@@ -78,8 +81,13 @@ export default function StudentDashboardPage() {
       user={{ name: studentUser?.name || 'الطالب', subtitle: 'حساب طالب' }}
       onLogout={handleLogout}
       onBrandClick={() => goTo('available')}
+      hero={activeTab === 'available' && !params.has('result') && (
+        <StudentHero data={dashboard} name={studentUser?.name} onStartExam={handleStartExam} />
+      )}
     >
       <StudentDashboard
+        data={dashboard}
+        onData={setDashboard}
         activeTab={activeTab}
         onTabChange={setActiveTab}
         fees={fees}

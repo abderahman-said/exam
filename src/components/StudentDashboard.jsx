@@ -32,8 +32,62 @@ const TAB_HINTS = {
   payments: 'حوّل للمعلم مباشرة وارفع الإيصال، وهتلاقي الرد هنا.',
 };
 
-export default function StudentDashboard({ onStartExam, onLogout, onOpenChatWithQuestion, activeTab: controlledTab, onTabChange, fees, onFeesReload }) {
-  const [data, setData] = useState(null);
+/** الترحيب وكود الامتحان والأرقام. data = null: لسه بتتحمّل، وfalse: ماتحمّلتش */
+export function StudentHero({ data, name, onStartExam }) {
+  const [code, setCode] = useState('');
+  const fullName = data?.student?.name || name;
+  const firstName = fullName ? fullName.trim().split(/\s+/)[0] : 'بطل';
+  const { stats, availableExams = [], completedExams = [] } = data || {};
+  const value = (read) => (data ? read() : data === false ? '-' : null);
+  const items = [
+    { label: 'امتحانات خلصت', value: value(() => stats.totalExamsTaken) },
+    { label: 'متوسط درجاتك', value: value(() => (stats.gradedExams === 0 ? '-' : `${stats.averagePercentage}%`)) },
+    { label: 'أسئلة للمراجعة', value: value(() => stats.totalErrorsToRevise) },
+    { label: 'شهادات التفوق', value: value(() => completedExams.filter((e) => e.isHonorRoll).length), wide: true },
+  ];
+
+  const submit = (e) => {
+    e.preventDefault();
+    if (code.trim()) onStartExam(code.trim().toUpperCase());
+  };
+
+  return (
+    <header className="lg:grid lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end lg:gap-x-10 lg:gap-y-6">
+      <div className="min-w-0">
+        <h1 className="font-bold text-xl lg:text-2xl">أهلاً يا {firstName}</h1>
+        <p className="mt-1 text-sm text-ink-200 lg:text-ink-600">
+          {!data ? '\u00a0' : availableExams.length ? `عندك ${examsLabel(availableExams.length)} مستنيك.` : 'مفيش امتحانات مفتوحة دلوقتي. لو معاك كود اكتبه هنا.'}
+        </p>
+      </div>
+      <form onSubmit={submit} className="t-code mt-3 lg:mt-0 lg:row-start-2 flex gap-2 max-w-lg">
+        <label htmlFor="sd-code" className="sr-only">كود الامتحان</label>
+        <input
+          id="sd-code"
+          type="text"
+          placeholder="كود الامتحان"
+          value={code}
+          onChange={(e) => setCode(e.target.value)}
+          className="field flex-1 min-w-0 uppercase tracking-[0.12em] placeholder:tracking-normal"
+          autoComplete="off"
+        />
+        <button type="submit" disabled={!code.trim()} className="btn-primary">ادخل الامتحان</button>
+      </form>
+      <dl className="t-stats mt-4 lg:mt-0 lg:col-start-2 lg:row-start-1">
+        {items.map((s) => (
+          <div key={s.label} className={s.wide ? 'hidden lg:block' : ''}>
+            <dd className="font-bold text-xl lg:text-2xl tabular">
+              {s.value === null ? <span className="skeleton inline-block h-5 w-10 opacity-40 lg:opacity-100" aria-hidden="true" /> : s.value}
+            </dd>
+            <dt className="text-xs text-ink-200 lg:text-ink-600">{s.label}</dt>
+          </div>
+        ))}
+      </dl>
+    </header>
+  );
+}
+
+/** data وonData من الصفحة الأم، علشان الترحيب فوق بيعرض أرقام منها */
+export default function StudentDashboard({ data, onData: setData, onStartExam, onLogout, onOpenChatWithQuestion, activeTab: controlledTab, onTabChange, fees, onFeesReload }) {
   const [loading, setLoading] = useState(true);
   // التبويب يتحكم فيه شريط التنقل في الصفحة الأم، مع حالة داخلية احتياطية
   const [innerTab, setInnerTab] = useState('available'); // 'available' | 'completed' | 'errors' | 'payments'
@@ -48,7 +102,6 @@ export default function StudentDashboard({ onStartExam, onLogout, onOpenChatWith
     setParams({ result: attemptId });
     window.scrollTo({ top: 0 });
   };
-  const [directCode, setDirectCode] = useState('');
   const [errorSubjectFilter, setErrorSubjectFilter] = useState('ALL');
   
   // Modals state
@@ -80,6 +133,7 @@ export default function StudentDashboard({ onStartExam, onLogout, onOpenChatWith
       // الجلسة خلصت: صفحة الدخول أنفع من «حاول تاني» اللي مش هتنفع
       if (err.response?.status === 401) onLogout?.();
       console.error(err);
+      setData((old) => old || false);
     } finally {
       setLoading(false);
     }
@@ -134,12 +188,6 @@ export default function StudentDashboard({ onStartExam, onLogout, onOpenChatWith
     }
   };
 
-  const handleDirectCodeSubmit = (e) => {
-    e.preventDefault();
-    if (!directCode.trim()) return;
-    onStartExam(directCode.trim().toUpperCase(), data?.student?.name || '');
-  };
-
   const openAppeal = (item) => setAppealModal({ open: true, item, note: '', submitting: false });
   const askTutor = (item) => onOpenChatWithQuestion?.({
     questionIndex: item.questionIndex || 1,
@@ -163,9 +211,7 @@ export default function StudentDashboard({ onStartExam, onLogout, onOpenChatWith
     );
   }
 
-  const { student, availableExams = [], completedExams = [], errorBank = [], stats } = data;
-  const honorExamsCount = completedExams.filter(e => e.isHonorRoll).length;
-  const firstName = student.name ? student.name.trim().split(/\s+/)[0] : 'يا بطل';
+  const { student, availableExams = [], completedExams = [], errorBank = [] } = data;
   const availableSubjects = ['ALL', ...new Set(errorBank.map(e => e.subject).filter(Boolean))];
   const openExam = completedExams.find((e) => e.attemptId === openAttemptId);
   const withSubject = (q) => ({ ...q, subject: openExam?.subject });
@@ -176,7 +222,6 @@ export default function StudentDashboard({ onStartExam, onLogout, onOpenChatWith
   return (
     <div className="space-y-6 text-right">
 
-      {/* الترحيب + كود الامتحان + الأرقام: في الصفحة الأولى بس، علشان باقي التبويبات تبدأ بمحتواها */}
       {openAttemptId ? (
         <StudentResult
           attemptId={openAttemptId}
@@ -189,38 +234,7 @@ export default function StudentDashboard({ onStartExam, onLogout, onOpenChatWith
           onChat={(q) => askTutor(withSubject(q))}
           onAppeal={openAppeal}
         />
-      ) : activeTab === 'available' ? (
-        <PageHeader
-          title={`أهلاً يا ${firstName}`}
-          description={
-            availableExams.length
-              ? `عندك ${examsLabel(availableExams.length)} مستنيك.`
-              : 'مفيش امتحانات مفتوحة دلوقتي. لو معاك كود اكتبه هنا.'
-          }
-          stats={[
-            { label: 'امتحانات خلّصتها', value: stats.totalExamsTaken },
-            { label: 'متوسط درجاتك', value: stats.gradedExams === 0 ? '-' : `${stats.averagePercentage}%`, tone: stats.gradedExams === 0 ? 'text-ink' : stats.averagePercentage >= 50 ? 'text-grade' : 'text-pen' },
-            { label: 'أسئلة للمراجعة', value: stats.totalErrorsToRevise },
-            { label: 'شهادات التفوق', value: honorExamsCount },
-          ]}
-        >
-          <form onSubmit={handleDirectCodeSubmit} className="mt-5 flex gap-2 max-w-lg">
-            <label htmlFor="sd-code" className="sr-only">كود الامتحان</label>
-            <input
-              id="sd-code"
-              type="text"
-              placeholder="كود الامتحان"
-              value={directCode}
-              onChange={(e) => setDirectCode(e.target.value)}
-              className="field flex-1 min-w-0 uppercase tracking-[0.12em] placeholder:tracking-normal"
-              autoComplete="off"
-            />
-            <button type="submit" disabled={!directCode.trim()} className="btn-primary">
-              ادخل الامتحان
-            </button>
-          </form>
-        </PageHeader>
-      ) : (
+      ) : activeTab !== 'available' && (
         <PageHeader title={TAB_TITLES[activeTab]} description={TAB_HINTS[activeTab]} />
       )}
 
@@ -233,8 +247,8 @@ export default function StudentDashboard({ onStartExam, onLogout, onOpenChatWith
               لما المدرس ينزّل امتحان جديد هتلاقيه هنا.{errorBank.length > 0 && ' لحد وقتها راجع الأسئلة اللي في بنك أخطائك.'}
             </EmptyState>
           ) : (
-            availableExams.map((exam) => (
-              <article key={exam.id} className="sheet p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            availableExams.map((exam, i) => (
+              <article key={exam.id} style={{ '--n': Math.min(i, 8) }} className="t-row sheet p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="min-w-0">
                   <h3 className="text-base font-bold text-ink">{exam.title}</h3>
                   <p className="mt-0.5 text-sm text-ink-600">
@@ -268,7 +282,7 @@ export default function StudentDashboard({ onStartExam, onLogout, onOpenChatWith
             {completedExams.length > 3 && <button type="button" onClick={() => setActiveTab('completed')} className="btn-ghost btn-sm">كل النتايج</button>}
           </div>
           <ul className="sheet divide-y divide-rule">
-            {completedExams.slice(0, 3).map((att) => <ResultRow key={att.attemptId} att={att} onOpen={() => openResult(att.attemptId)} />)}
+            {completedExams.slice(0, 3).map((att, i) => <ResultRow key={att.attemptId} index={i} att={att} onOpen={() => openResult(att.attemptId)} />)}
           </ul>
         </section>
       )}
@@ -279,8 +293,9 @@ export default function StudentDashboard({ onStartExam, onLogout, onOpenChatWith
           <EmptyState title="لسه مسلّمتش أي امتحان">أول ما تسلّم امتحان هتلاقي درجتك هنا.</EmptyState>
         ) : (
           <ul className="sheet divide-y divide-rule">
-            {completedExams.map((att) => (
+            {completedExams.map((att, i) => (
               <ResultRow
+                index={i}
                 key={att.attemptId}
                 att={att}
                 onOpen={() => openResult(att.attemptId)}
@@ -478,10 +493,6 @@ export default function StudentDashboard({ onStartExam, onLogout, onOpenChatWith
 function DashboardSkeleton() {
   return (
     <div role="status" aria-label="جارٍ تحميل حسابك" className="space-y-6">
-      <div className="space-y-3">
-        <div className="skeleton h-8 w-48" />
-        <div className="skeleton h-4 w-64" />
-      </div>
       <div className="skeleton h-24 w-full rounded-sheet" />
       <div className="skeleton h-28 w-full rounded-sheet" />
       <div className="skeleton h-28 w-full rounded-sheet" />
@@ -500,10 +511,15 @@ function EmptyState({ title, children }) {
 }
 
 /** امتحان مسلّم: الدرجة أو حالتها، والدخول لتفاصيله */
-function ResultRow({ att, onOpen, onCertificate }) {
+function ResultRow({ att, index, onOpen, onCertificate }) {
+  const waiting = att.ungraded > 0;
+  const tone = waiting ? 'border-ink-300 text-ink-500' : att.percentage >= 85 ? 'bg-grade-100 border-grade text-grade-700' : att.percentage >= 50 ? 'bg-warn-100 border-warn-400 text-warn-700' : 'bg-pen-100 border-pen text-pen-700';
   return (
-    <li className="p-4 sm:px-5 flex flex-wrap items-center gap-x-5 gap-y-3">
-      <div className="min-w-0 flex-1 basis-48">
+    <li style={{ '--n': Math.min(index, 8) }} className="t-row p-4 sm:px-5 grid grid-cols-[auto_minmax(0,1fr)] sm:grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3">
+      <span className={`t-score tabular ${tone}`}>
+        {waiting ? <Clock className="w-5 h-5" aria-hidden="true" /> : `${att.percentage}%`}
+      </span>
+      <div className="min-w-0">
         <h3 className="text-sm font-semibold text-ink break-words">{att.examTitle}</h3>
         <p className="text-xs text-ink-500">
           {[att.subject, new Date(att.submittedAt).toLocaleString('ar-EG-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short' })].filter(Boolean).join('، ')}
@@ -511,19 +527,10 @@ function ResultRow({ att, onOpen, onCertificate }) {
         {att.answersHidden && <p className="mt-1 text-xs text-ink-600">{answersNote(att.answersAt)}</p>}
         {att.pendingReview > 0 && !att.ungraded && <p className="mt-1 text-xs text-warn-700">درجة مبدئية، المدرس لسه هيراجع {answersLabel(att.pendingReview)}.</p>}
       </div>
-      {att.ungraded > 0 ? (
-        <span className="chip-ink"><Clock className="w-3.5 h-3.5" />{gradingLabel(att)}</span>
-      ) : (
-        <div className="flex items-center gap-4">
-          <p className="tabular text-sm text-ink-500">
-            <span className="text-lg font-bold text-ink">{att.score}</span> من {att.totalDegree}
-          </p>
-          <span className={`w-14 justify-center tabular ${att.percentage >= 85 ? 'chip-grade' : att.percentage >= 50 ? 'chip-warn' : 'chip-pen'}`}>
-            {att.percentage}%
-          </span>
-        </div>
-      )}
-      <div className="flex gap-2">
+      <div className="col-span-2 sm:col-span-1 flex items-center justify-end flex-wrap gap-2">
+        <p className="ml-auto sm:ml-3 tabular text-sm text-ink-500">
+          {waiting ? gradingLabel(att) : <><span className="text-lg font-bold text-ink">{att.score}</span> من {att.totalDegree}</>}
+        </p>
         {att.isHonorRoll && onCertificate && (
           <button type="button" onClick={onCertificate} className="btn-ghost btn-sm">
             <Trophy className="w-4 h-4" />

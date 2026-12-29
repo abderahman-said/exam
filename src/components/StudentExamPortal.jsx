@@ -649,7 +649,7 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
               <>
                 <span className="font-bold text-4xl leading-none tabular">{result.score}</span>
                 <span className="mt-1 text-base tabular">من {result.totalDegree}</span>
-                <span className="mt-2 text-sm font-semibold tabular">{level} {pct}%</span>
+                <span className="mt-2 text-xs font-semibold tabular">{level} {pct}%</span>
               </>
             )}
           </div>
@@ -747,7 +747,7 @@ export default function StudentExamPortal({ initialCode = '', onExit }) {
         </div>
         <div className="h-1 bg-white/10" aria-hidden="true">
           <div
-            className="h-full bg-grade-400 origin-right transition-transform duration-300"
+            className="h-full bg-brand-300 origin-right transition-transform duration-300"
             style={{ transform: `scaleX(${totalQuestions ? answeredCount / totalQuestions : 0})` }}
           />
         </div>
