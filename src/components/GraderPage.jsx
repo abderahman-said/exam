@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, CirclePlay } from 'lucide-react';
 import { PageHeader } from './AppShell';
 import ClassGrader from './ClassGrader';
 import EssayGrader from './EssayGrader';
+import { GuideVideoModal } from './GuideVideo';
 import PaperGrader from './PaperGrader';
 
 const MODES = [['class', 'ورق الفصل'], ['paper', 'ورقة واحدة'], ['question', 'سؤال مقالي']];
@@ -18,6 +19,7 @@ const ABOUT = {
  */
 export default function GraderPage({ examSubject, fromExam, onBack }) {
   const [mode, setMode] = useState(fromExam ? 'question' : 'class');
+  const [watching, setWatching] = useState(false);
   useEffect(() => {
     if (fromExam) setMode('question');
   }, [fromExam]);
@@ -31,12 +33,19 @@ export default function GraderPage({ examSubject, fromExam, onBack }) {
       <PageHeader
         title="مصحح الورق"
         description={ABOUT[mode]}
+        actions={(
+          <button type="button" onClick={() => setWatching(true)} className="btn-outline">
+            <CirclePlay className="w-4 h-4" />
+            شوف الشرح
+          </button>
+        )}
       />
       <div className="segmented mb-5" role="group" aria-label="هتصحّح إيه">
         {MODES.map(([id, label]) => (
           <button key={id} type="button" aria-pressed={mode === id} onClick={() => setMode(id)}>{label}</button>
         ))}
       </div>
+      {watching && <GuideVideoModal start="paper-grader" onClose={() => setWatching(false)} />}
       {/* كلهم بيفضلوا مكانهم، فاللي اتكتب مايضيعش لو بدّل بينهم */}
       <div hidden={mode !== 'class'}><ClassGrader /></div>
       <div hidden={mode !== 'paper'}><PaperGrader /></div>

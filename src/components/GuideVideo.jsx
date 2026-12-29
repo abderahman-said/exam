@@ -1,48 +1,73 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Modal, { ModalHeader } from './Modal';
 
-// فيديو الشرح في public/videos. لو الفيديو اتغيّر، غيّر الملفين هناك وأوقات الخطوات والمدة هنا
-const VIDEO = '/videos/teacher-guide.mp4';
-const POSTER = '/videos/teacher-guide.jpg';
-export const GUIDE_LENGTH = 'دقيقتين ونص';
-const CHAPTERS = [
-  [5, 'افتح حسابك واشترك'],
-  [56, 'ضيف طلابك'],
-  [105, 'اعمل امتحان جديد'],
+// الفيديوهات في public/videos، كل واحد mp4 وصورته jpg بنفس الاسم.
+// لو فيديو اتغيّر، غيّر الملفين هناك وأوقات خطواته بالثواني هنا
+const VIDEOS = [
+  {
+    id: 'teacher-guide',
+    title: 'البداية',
+    chapters: [[5, 'افتح حسابك واشترك'], [56, 'ضيف طلابك'], [105, 'اعمل امتحان جديد']],
+  },
+  {
+    id: 'paper-grader',
+    title: 'مصحح الورق',
+    chapters: [[5, 'اختار مرجع الإجابات'], [23, 'ارفع ورق الطلبة'], [38, 'راجع وسجّل الدرجات']],
+  },
+  {
+    id: 'assistant',
+    title: 'المساعد',
+    chapters: [[5, 'اسأل عن الفصل كله'], [35, 'اسأل عن طالب باسمه'], [52, 'انسخ الرد وابعته']],
+  },
 ];
+export const GUIDE_LENGTH = 'دقيقتين ونص'; // أول فيديو
 
 const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
-/** المشغّل وتحته الخطوات، وكل خطوة بتودّي لمكانها في الفيديو. الفيديو مابيتحمّلش غير لما يتشغّل */
-export default function GuideVideo({ autoPlay = false }) {
+/** اختيار الفيديو، والمشغّل، وتحته الخطوات. الفيديو مابيتحمّلش غير لما يتشغّل */
+export default function GuideVideo({ start = VIDEOS[0].id, autoPlay = false }) {
+  const [id, setId] = useState(start);
+  const [playing, setPlaying] = useState(autoPlay);
   const video = useRef(null);
+  const { title, chapters } = VIDEOS.find((v) => v.id === id);
+
+  // بيتفتح بضغطة، فالمتصفح بيسمح بالصوت. ولو منعه، زرار التشغيل قدامه
+  useEffect(() => { if (playing) video.current.play().catch(() => {}); }, [id, playing]);
+
+  const pick = (next) => {
+    setId(next);
+    setPlaying(true);
+  };
   const playFrom = (seconds) => {
     video.current.currentTime = seconds;
     video.current.play().catch(() => {});
   };
 
-  // بيتفتح بضغطة، فالمتصفح بيسمح بالصوت. ولو منعه، زرار التشغيل قدامه
-  useEffect(() => { if (autoPlay) video.current.play().catch(() => {}); }, [autoPlay]);
-
   return (
     <div className="guide-video">
+      <div className="guide-tabs" role="group" aria-label="اختار الفيديو">
+        {VIDEOS.map((v) => (
+          <button key={v.id} type="button" aria-pressed={v.id === id} onClick={() => pick(v.id)}>{v.title}</button>
+        ))}
+      </div>
       <video
+        key={id}
         ref={video}
-        src={VIDEO}
-        poster={POSTER}
+        src={`/videos/${id}.mp4`}
+        poster={`/videos/${id}.jpg`}
         width="1920"
         height="1080"
         controls
         playsInline
         preload="none"
-        aria-label="فيديو شرح كنترول للمدرس، من غير كلام، والشرح مكتوب على الشاشة"
+        aria-label={`فيديو «${title}»، من غير كلام، والشرح مكتوب على الشاشة`}
       />
       <ol role="list" aria-label="خطوات الفيديو">
-        {CHAPTERS.map(([at, title], i) => (
-          <li key={title}>
+        {chapters.map(([at, step], i) => (
+          <li key={step}>
             <button type="button" onClick={() => playFrom(at)}>
               <b aria-hidden="true">{i + 1}</b>
-              <span>{title}</span>
+              <span>{step}</span>
               <time>{clock(at)}</time>
             </button>
           </li>
@@ -52,11 +77,11 @@ export default function GuideVideo({ autoPlay = false }) {
   );
 }
 
-export function GuideVideoModal({ onClose }) {
+export function GuideVideoModal({ start, onClose }) {
   return (
     <Modal label="فيديو الشرح" onClose={onClose} className="sm:max-w-4xl space-y-4">
-      <ModalHeader title="كنترول في 3 خطوات" description="من غير كلام، والشرح مكتوب على الشاشة." onClose={onClose} />
-      <GuideVideo autoPlay />
+      <ModalHeader title="فيديو الشرح" description="من غير كلام، والشرح مكتوب على الشاشة." onClose={onClose} />
+      <GuideVideo start={start} autoPlay />
     </Modal>
   );
 }
