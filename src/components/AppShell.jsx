@@ -8,8 +8,7 @@ import Logo from './Logo';
  * - شاشات كبيرة: قائمة جانبية كحلية ثابتة على اليمين
  * - موبايل: شريط علوي كحلي + شريط تنقل سفلي فيه الإجراء الأساسي في النص
  *
- * nav   : [{ id, label, shortLabel?, icon, count?, active, onClick, dot? }]
- * tools : [{ id, label, shortLabel?, icon, onClick }]  أدوات إضافية
+ * nav   : [{ id, label, shortLabel?, icon, count?, active, onClick, dot?, sideOnly? }]  sideOnly: مش في شريط الموبايل
  * primaryAction : { label, shortLabel?, icon, onClick }
  * hero : رأس الصفحة، على الموبايل جوه الشريط الكحلي وفوق التنبيهات
  * view : اسم الصفحة المفتوحة. لما يتغيّر المحتوى بيظهر بهدوء بدل ما ينط
@@ -17,7 +16,6 @@ import Logo from './Logo';
  */
 export default function AppShell({
   nav = [],
-  tools = [],
   primaryAction = null,
   user = null,
   context = null,
@@ -38,7 +36,7 @@ export default function AppShell({
       <KeyRound className="w-[18px] h-[18px]" />
     </button>
   );
-  const tabItems = [...nav, ...tools].slice(0, 4);
+  const tabItems = nav.filter((item) => !item.sideOnly).slice(0, 4);
   const hasTabBar = tabItems.length > 1 || (primaryAction && tabItems.length > 0);
   const half = Math.ceil(tabItems.length / 2);
 
@@ -95,11 +93,6 @@ export default function AppShell({
           <ul className="shell-nav space-y-0.5" style={{ '--at': nav.findIndex((item) => item.active) }}>
             {nav.map((item) => <li key={item.id}><SideItem item={item} /></li>)}
           </ul>
-          {tools.length > 0 && (
-            <ul className="mt-4 pt-4 space-y-0.5 border-t border-white/10">
-              {tools.map((t) => <li key={t.id}><SideItem item={t} /></li>)}
-            </ul>
-          )}
         </nav>
 
         {user && (
