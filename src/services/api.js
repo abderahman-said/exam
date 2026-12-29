@@ -91,9 +91,9 @@ export const examsAPI = {
   aiGradeEssay: (data) => api.post('/exams/ai-grade-essay', data),
   // صفحات ورقة طالب واحد. { images, modelAnswer, questionDegree }
   aiGradePaper: (data) => api.post('/exams/ai-grade-paper', data),
-  // ورق فصل على مرجع محفوظ: المرجع وطلبة الامتحان، تصحيح ورقة، وتسجيلها بعد المراجعة
+  // ورق فصل على مرجع محفوظ: المرجع وطلبة الامتحان، تصحيح كذا ورقة في طلب واحد، وتسجيل الورقة بعد المراجعة
   getPaperKey: (id) => api.get(`/exams/${id}/paper-key`),
-  gradeKeyedPaper: (id, images) => api.post(`/exams/${id}/grade-paper`, { images }),
+  gradeKeyedPapers: (id, papers) => api.post(`/exams/${id}/grade-paper`, { papers }),
   saveKeyedPaper: (id, data) => api.post(`/exams/${id}/papers`, data),
   // صفحة واحدة في الطلب
   aiExtractQuestions: (page) => {

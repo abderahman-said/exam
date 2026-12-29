@@ -27,6 +27,7 @@ const toForm = (q, page) => ({
   image: q.diagramBase64 || null,
   figureSpot: { page, box: q.diagramBox || null },
   doubts: q.doubts,
+  known: Boolean(q.known), // إجابته من امتحان قديم للمدرس
 });
 
 // سؤال بدأ في صفحة وكمل في اللي بعدها. الإجابة اتحلت على نص السؤال بس، فالمدرس يأكدها
@@ -36,6 +37,7 @@ function join(first, rest, page) {
   const steps = [first.steps, rest.steps].filter(Boolean).join('\n');
   return {
     ...first,
+    known: false,
     type,
     text: [first.text, rest.text].filter(Boolean).join('\n'),
     options: hasOptions(first) ? first.options : rest.options,
