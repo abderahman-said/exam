@@ -1,8 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { authAPI } from '../services/api';
-import AuthLayout, { AuthField, FormError, RoleSwitch } from '../components/AuthLayout';
-import { ScanArt } from '../components/landing/guideArt';
+import AuthLayout, { AuthField, FormError, SubmitButton } from '../components/AuthLayout';
 import PasswordInput from '../components/PasswordInput';
 import PrivacyNote from '../components/PrivacyNote';
 import SupportLink from '../components/SupportLink';
@@ -69,10 +68,10 @@ export default function TeacherLoginPage() {
     <AuthLayout
       title={isRegister ? 'أنشئ حسابك مجاناً' : 'دخول المعلم'}
       description={isRegister ? offer : 'ادخل برقم موبايلك لامتحاناتك ونتايج طلابك.'}
-      art={ScanArt}
+      tab="teacher"
+      showTabs={!isRegister}
       caption="صوّر ورق الإجابة بموبايلك، والدرجات تطلع لوحدها"
     >
-      {!isRegister && <RoleSwitch role="teacher" />}
       <FormError>{error}</FormError>
 
       <form onSubmit={handleSubmit}>
@@ -135,9 +134,9 @@ export default function TeacherLoginPage() {
           />
         </AuthField>
 
-        <button type="submit" disabled={loading} className="btn-primary btn-lg w-full">
-          {loading ? (isRegister ? 'بننشئ حسابك…' : 'بندخّلك…') : isRegister ? 'أنشئ الحساب' : 'ادخل حسابي'}
-        </button>
+        <SubmitButton loading={loading} busy={isRegister ? 'بننشئ حسابك' : 'بندخّلك'}>
+          {isRegister ? 'أنشئ الحساب' : 'ادخل حسابي'}
+        </SubmitButton>
         {isRegister && <PrivacyNote>اعرف بنحفظ إيه عنك وعن طلابك:</PrivacyNote>}
       </form>
 

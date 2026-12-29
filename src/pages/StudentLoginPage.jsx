@@ -1,13 +1,14 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { authAPI } from '../services/api';
 import { ChangePasswordForm } from '../components/ChangePassword';
-import AuthLayout, { AuthField, FormError, RoleSwitch } from '../components/AuthLayout';
-import { AnswerArt } from '../components/landing/guideArt';
+import AuthLayout, { AuthField, FormError, SubmitButton } from '../components/AuthLayout';
 import PasswordInput from '../components/PasswordInput';
 
 export default function StudentLoginPage() {
   const navigate = useNavigate();
+  // معاه كود ومش محتاج حساب: ‎/student/login?code
+  const [searchParams] = useSearchParams();
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [examCode, setExamCode] = useState('');
@@ -52,35 +53,44 @@ export default function StudentLoginPage() {
     );
   }
 
+  if (searchParams.has('code')) {
+    return (
+      <AuthLayout
+        title="دخول بكود الامتحان"
+        description="من غير حساب ولا كلمة مرور."
+        tab="code"
+        caption="اكتب الكود، أكّد اسمك، وابدأ. الوقت مابيبدأش قبل كده"
+      >
+        <form onSubmit={startExam}>
+          <AuthField id="s-code" letter="أ" label="كود الامتحان" done={examCode.trim().length >= 4} hint="هتلاقيه في رسالة مدرسك أو السنتر.">
+            <input
+              id="s-code"
+              type="text"
+              placeholder="K7M2XP"
+              value={examCode}
+              onChange={(e) => setExamCode(e.target.value)}
+              className="field lp-field-code"
+              dir="ltr"
+              autoComplete="off"
+              autoCapitalize="characters"
+              spellCheck={false}
+              aria-describedby="s-code-note"
+              required
+            />
+          </AuthField>
+          <SubmitButton>كمّل للامتحان</SubmitButton>
+        </form>
+      </AuthLayout>
+    );
+  }
+
   return (
     <AuthLayout
       title="دخول الطالب"
-      description="امتحاناتك ودرجاتك عند كل مدرسينك في مكان واحد."
-      art={AnswerArt}
+      description="امتحاناتك ودرجاتك عند كل مدرسينك."
+      tab="student"
       caption="حل الامتحان من موبايلك، وراجع أخطاءك خطوة بخطوة"
     >
-      <RoleSwitch role="student" />
-
-      <form onSubmit={startExam} className="lp-auth-code">
-        <label htmlFor="s-code" className="field-label">معاك كود امتحان؟ ادخل من غير حساب</label>
-        <div>
-          <input
-            id="s-code"
-            type="text"
-            placeholder="K7M2XP"
-            value={examCode}
-            onChange={(e) => setExamCode(e.target.value)}
-            className="field"
-            dir="ltr"
-            autoComplete="off"
-            autoCapitalize="characters"
-            spellCheck={false}
-          />
-          <button type="submit" disabled={!examCode.trim()} className="lp-btn lp-btn-navy">ابدأ</button>
-        </div>
-      </form>
-
-      <h2>ادخل حسابك</h2>
       <FormError>{error}</FormError>
 
       <form onSubmit={handleLogin}>
@@ -111,9 +121,7 @@ export default function StudentLoginPage() {
           />
         </AuthField>
 
-        <button type="submit" disabled={loading} className="btn-primary btn-lg w-full">
-          {loading ? 'بندخّلك…' : 'ادخل حسابي'}
-        </button>
+        <SubmitButton loading={loading} busy="بندخّلك">ادخل حسابي</SubmitButton>
       </form>
     </AuthLayout>
   );

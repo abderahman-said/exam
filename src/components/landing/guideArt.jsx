@@ -89,16 +89,6 @@ export function ExamArt() {
   );
 }
 
-/** الطالب جاوب السؤال وشاف درجته */
-export function AnswerArt() {
-  return (
-    <div className="lp-art lp-art-exam" aria-hidden="true">
-      <AskedQuestion note={null} />
-      <div className="lp-result"><span>درجتك</span><b>17 من 20</b></div>
-    </div>
-  );
-}
-
 /** رسالة النتيجة على موبايل ولي الأمر */
 export function ReportArt() {
   return (
