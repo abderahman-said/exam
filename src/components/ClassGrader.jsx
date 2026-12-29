@@ -1,0 +1,305 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { ChevronDown, Plus, X } from 'lucide-react';
+import { examsAPI } from '../services/api';
+import { marksLabel, papersLabel, questionsLabel } from '../utils/arabicCount';
+import { fileToSheetImage, fitInRequest } from '../utils/image';
+import { notify } from './Feedback';
+import KeyMaker from './KeyMaker';
+import MathText from './MathText';
+import PaperItems from './PaperItems';
+import PhotoButtons from './PhotoButtons';
+
+const MAX_PAPERS = 60;
+const AT_ONCE = 2; // ورقتين مع بعض: أكتر من كده بيعدّي حد طلبات الدقيقة
+const round = (n) => Math.round(n * 100) / 100;
+const scoreOf = (paper) => round(paper.items.reduce((sum, item) => sum + item.awarded, 0));
+const waitingOf = (paper) => paper.items.filter((item) => item.needsReview).length;
+let nextId = 1;
+
+/** ورق كل طلبة الامتحان على مرجع إجابات واحد محفوظ */
+export default function ClassGrader() {
+  const [exams, setExams] = useState(null); // null: لسه بتتحمّل
+  const [examId, setExamId] = useState('');
+  const [reference, setReference] = useState(null); // { exam, questions, students }
+  const [making, setMaking] = useState(false);
+  const [error, setError] = useState('');
+  const [perPaper, setPerPaper] = useState(1);
+  // status: waiting | grading | done | failed | saving | saved
+  const [papers, setPapers] = useState([]);
+  const [running, setRunning] = useState(false);
+  const [adding, setAdding] = useState(null); // { done, total } صور بتتجهّز
+  const [openId, setOpenId] = useState(null);
+  const papersRef = useRef(papers);
+  useEffect(() => {
+    papersRef.current = papers;
+  });
+
+  const loadExams = () => examsAPI.getAll()
+    .then(({ data }) => setExams(data.exams.filter((exam) => exam._count.questions > 0)))
+    .catch(() => { setExams([]); setError('الامتحانات مااتحمّلتش. حدّث الصفحة وجرّب تاني.'); });
+  useEffect(() => { loadExams(); }, []);
+
+  const unsaved = papers.some((p) => p.status === 'done' || p.status === 'grading');
+  useEffect(() => {
+    if (!unsaved) return undefined;
+    const warn = (e) => e.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [unsaved]);
+
+  const chooseExam = async (id) => {
+    setExamId(id);
+    setReference(null);
+    setError('');
+    if (!id) return;
+    try {
+      const { data } = await examsAPI.getPaperKey(id);
+      setReference(data);
+    } catch (err) {
+      setError(err.response?.data?.error || 'المرجع مااتفتحش. جرّب تاني.');
+      setExamId('');
+    }
+  };
+
+  const patch = (id, change) => setPapers((old) => old.map((p) => (p.id === id ? { ...p, ...change } : p)));
+
+  const addPhotos = async (files) => {
+    const room = (MAX_PAPERS - papers.length) * perPaper;
+    if (files.length > room) notify(`لحد ${MAX_PAPERS} ورقة في المرة.`, 'error');
+    const picked = files.slice(0, room);
+    const images = [];
+    for (const file of picked) {
+      setAdding({ done: images.length, total: picked.length });
+      try {
+        images.push(await fileToSheetImage(file));
+      } catch {
+        setAdding(null);
+        // صفحة ناقصة كانت هتلخبط صفحات كل الطلبة اللي بعدها
+        notify('فيه صورة مااتفتحتش، فمااتضافش حاجة. شيلها وجرّب تاني.', 'error');
+        return;
+      }
+    }
+    setAdding(null);
+    // آخر ورقة لسه ناقصها صفحات: بتكمل الأول
+    const last = papers.at(-1);
+    const missing = last?.status === 'waiting' ? perPaper - last.images.length : 0;
+    const rest = images.slice(missing);
+    const added = Array.from({ length: Math.ceil(rest.length / perPaper) }, (_, i) => ({
+      id: nextId++, images: rest.slice(i * perPaper, (i + 1) * perPaper), status: 'waiting', items: [], name: '', phone: '', error: ''
+    }));
+    setPapers((old) => [
+      ...old.map((p) => (missing > 0 && p.id === last.id ? { ...p, images: [...p.images, ...images.slice(0, missing)] } : p)),
+      ...added
+    ]);
+  };
+
+  const short = papers.filter((p) => p.status === 'waiting' && p.images.length < perPaper).length;
+  const toGrade = papers.filter((p) => ['waiting', 'failed'].includes(p.status));
+  const gradeAll = async () => {
+    setRunning(true);
+    setError('');
+    const queue = toGrade.map((p) => p.id);
+    let stopped = false;
+    const worker = async () => {
+      while (queue.length > 0 && !stopped) {
+        const id = queue.shift();
+        const paper = papersRef.current.find((p) => p.id === id);
+        if (!paper) continue;
+        patch(id, { status: 'grading', error: '' });
+        try {
+          const { data } = await examsAPI.gradeKeyedPaper(examId, await fitInRequest(paper.images));
+          const { studentName, match, items, weakRead } = data.paper;
+          patch(id, { status: 'done', items, weakRead, name: match?.name || studentName, phone: match?.parentPhone || '', known: Boolean(match) });
+        } catch (err) {
+          const message = err.response?.data?.error || 'الورقة مااتصحّحتش. راجع النت وجرّب تاني.';
+          patch(id, { status: 'failed', error: message });
+          // الرصيد أو الباقة أو الدخول: باقي الورق هيرجع بنفس الرد
+          if ([401, 403].includes(err.response?.status)) {
+            stopped = true;
+            setError(message);
+          }
+        }
+      }
+    };
+    await Promise.all(Array.from({ length: AT_ONCE }, worker));
+    setRunning(false);
+  };
+
+  const rename = (id, name) => {
+    const student = reference.students.find((s) => s.name === name.trim());
+    patch(id, { name, phone: student?.parentPhone || '', known: Boolean(student), duplicate: false, error: '' });
+  };
+  const decide = (id, itemId, awarded) => setPapers((old) => old.map((p) => (p.id === id
+    ? { ...p, items: p.items.map((item) => (item.id === itemId ? { ...item, awarded, needsReview: false } : item)) } : p)));
+
+  const save = async (paper, replace = false) => {
+    patch(paper.id, { status: 'saving', error: '' });
+    try {
+      await examsAPI.saveKeyedPaper(examId, {
+        studentName: paper.name, parentPhone: paper.phone, replace,
+        answers: paper.items.map(({ questionId, answer, awarded, needsReview, reviewReason, note }) => ({ questionId, answer, awarded, needsReview, reviewReason, note }))
+      });
+      patch(paper.id, { status: 'saved', duplicate: false });
+      return true;
+    } catch (err) {
+      patch(paper.id, { status: 'done', duplicate: Boolean(err.response?.data?.duplicate), error: err.response?.data?.error || 'الدرجة مااتسجلتش. جرّب تاني.' });
+      return false;
+    }
+  };
+
+  const ready = papers.filter((p) => p.status === 'done' && p.name.trim() && !p.duplicate);
+  const nameless = papers.filter((p) => p.status === 'done' && !p.name.trim()).length;
+  const saveAll = async () => {
+    let count = 0;
+    for (const paper of ready) if (await save(paper)) count += 1;
+    if (count > 0) notify(`اتسجلت درجات ${papersLabel(count)} في «${reference.exam.title}».`);
+  };
+
+  if (making) {
+    return (
+      <KeyMaker
+        onCancel={() => setMaking(false)}
+        onSaved={(exam) => {
+          setMaking(false);
+          loadExams();
+          chooseExam(exam.id);
+        }}
+      />
+    );
+  }
+
+  const graded = papers.filter((p) => p.items.length > 0);
+  const busy = running || papers.some((p) => p.status === 'saving');
+  return (
+    <div className="space-y-5 max-w-3xl">
+      <section className="sheet sheet-pad space-y-4" aria-labelledby="class-key-title">
+        <h2 id="class-key-title" className="text-base font-bold text-ink">1. مرجع الإجابات</h2>
+        <div className="flex flex-col sm:flex-row sm:items-end gap-3">
+          <div className="min-w-0 flex-1">
+            <label htmlFor="class-exam" className="field-label">الامتحان</label>
+            <select id="class-exam" value={examId} disabled={!exams || papers.length > 0} onChange={(e) => chooseExam(e.target.value)} className="field">
+              <option value="">{!exams ? 'بيتحمّل…' : exams.length > 0 ? 'اختار امتحان محفوظ' : 'لسه مفيش امتحانات محفوظة'}</option>
+              {(exams || []).map((exam) => <option key={exam.id} value={exam.id}>{exam.title} ({questionsLabel(exam._count.questions)})</option>)}
+            </select>
+          </div>
+          <button type="button" disabled={papers.length > 0} onClick={() => setMaking(true)} className="btn-outline">
+            <Plus className="w-4 h-4" />
+            مرجع جديد من صورة
+          </button>
+        </div>
+        {papers.length > 0 && <p className="text-xs text-ink-500">علشان تغيّر الامتحان، شيل الورق اللي تحت الأول.</p>}
+        {examId && !reference && <p role="status" className="text-sm text-ink-600">المرجع بيتفتح…</p>}
+        {reference && (
+          <details className="rounded-lg border border-rule px-4 py-3">
+            <summary className="cursor-pointer text-sm font-semibold text-ink">شوف المرجع: {questionsLabel(reference.questions.length)}، {marksLabel(reference.exam.totalDegree)}</summary>
+            <ol className="mt-3 max-h-80 overflow-auto divide-y divide-rule text-sm">
+              {reference.questions.map((q) => (
+                <li key={q.id} className="py-2">
+                  <p className="text-ink whitespace-pre-line">{q.number}) <MathText>{q.text}</MathText></p>
+                  <p className="text-grade-700 whitespace-pre-line"><MathText>{q.answer}</MathText></p>
+                </li>
+              ))}
+            </ol>
+          </details>
+        )}
+      </section>
+
+      {reference && (
+        <section className="sheet sheet-pad space-y-4" aria-labelledby="class-papers-title">
+          <h2 id="class-papers-title" className="text-base font-bold text-ink">2. ورق الطلبة</h2>
+          <div className="flex flex-wrap items-center gap-3">
+            <label htmlFor="class-pages" className="text-sm text-ink-700">ورقة الطالب كام صورة؟</label>
+            <select id="class-pages" value={perPaper} disabled={papers.length > 0} onChange={(e) => setPerPaper(Number(e.target.value))} className="field !w-20">
+              {[1, 2, 3, 4].map((n) => <option key={n} value={n}>{n}</option>)}
+            </select>
+          </div>
+          {adding && <p role="status" className="note flex items-center gap-2"><span className="spinner" aria-hidden="true" />بنجهّز الصور: {adding.done} من {adding.total}</p>}
+          {!busy && !adding && papers.length < MAX_PAPERS && (
+            <>
+              <PhotoButtons onFiles={addPhotos} multiple primary={papers.length === 0} cameraLabel="صوّر ورقة" uploadLabel="اختار صور" />
+              <p className="text-xs text-ink-500">{perPaper === 1 ? 'اختار صور كل الطلبة مرة واحدة، كل صورة لطالب.' : `رتّب الصور: كل ${perPaper} صور ورا بعض لطالب واحد.`}</p>
+            </>
+          )}
+          {short > 0 && <p role="alert" className="note note-warn">آخر ورقة ناقصها صور. ضيفها أو شيل الورقة.</p>}
+          {error && <p role="alert" className="note note-pen">{error}</p>}
+          {toGrade.length > 0 && (
+            <button type="button" disabled={busy || short > 0 || Boolean(adding)} onClick={gradeAll} className="btn-primary btn-lg w-full">
+              {running ? <><span className="spinner" aria-hidden="true" />بيصحّح…</> : `صحّح ${papersLabel(toGrade.length)}`}
+            </button>
+          )}
+          {running && <p role="status" className="text-xs text-ink-500 text-center">خلص {papers.filter((p) => ['done', 'saved', 'failed'].includes(p.status)).length} من {papers.length}. سيب الصفحة مفتوحة.</p>}
+        </section>
+      )}
+
+      {papers.length > 0 && (
+        <section className="sheet sheet-pad space-y-4" aria-labelledby="class-results-title">
+          <h2 id="class-results-title" className="text-base font-bold text-ink">3. الدرجات</h2>
+          {papers.some((p) => p.weakRead) && <p className="note note-warn">فيه ورق اتقرا بموديل أخف، لأن الأدق مش متاح دلوقتي. راجعه بنفسك.</p>}
+          <datalist id="class-students">{reference?.students.map((s) => <option key={`${s.name}-${s.parentPhone}`} value={s.name} />)}</datalist>
+          <ul className="divide-y divide-rule border-y border-rule">
+            {papers.map((paper, i) => (
+              <PaperRow
+                key={paper.id} number={i + 1} paper={paper} total={reference.exam.totalDegree} busy={busy}
+                open={openId === paper.id} onToggle={() => setOpenId(openId === paper.id ? null : paper.id)}
+                onName={(name) => rename(paper.id, name)} onDecide={(itemId, awarded) => decide(paper.id, itemId, awarded)}
+                onRemove={() => setPapers((old) => old.filter((p) => p.id !== paper.id))} onReplace={() => save(paper, true)}
+              />
+            ))}
+          </ul>
+          {graded.length > 0 && !running && (
+            <div className="space-y-2">
+              {nameless > 0 && <p className="note note-warn">{papersLabel(nameless)} من غير اسم. اكتب الاسم علشان الدرجة تتسجل.</p>}
+              {ready.length > 0 && <button type="button" disabled={busy} onClick={saveAll} className="btn-primary btn-lg w-full">سجّل درجات {papersLabel(ready.length)}</button>}
+              <p className="text-xs text-ink-500 text-center">الدرجات بتتسجل في صفحة الامتحان. اللي لسه محتاج مراجعة بيفضل مستنيك هناك.</p>
+            </div>
+          )}
+        </section>
+      )}
+    </div>
+  );
+}
+
+function PaperRow({ number, paper, total, busy, open, onToggle, onName, onDecide, onRemove, onReplace }) {
+  const { status, items, images } = paper;
+  const waiting = waitingOf(paper);
+  const hasResult = items.length > 0;
+  const saved = status === 'saved';
+  return (
+    <li className="py-3 space-y-3">
+      <div className="flex items-center gap-3">
+        <img src={images[0]} alt={`ورقة ${number}`} className="h-14 w-11 shrink-0 rounded border border-rule object-cover object-top" />
+        <div className="min-w-0 flex-1">
+          {hasResult && !saved ? (
+            <input type="text" list="class-students" value={paper.name} disabled={status === 'saving'} onChange={(e) => onName(e.target.value)} placeholder="اسم الطالب" aria-label={`اسم صاحب ورقة ${number}`} className="field" />
+          ) : <p className="truncate text-sm font-semibold text-ink">{paper.name || `ورقة ${number}`}</p>}
+          <p className="mt-1 text-xs text-ink-600" role="status">
+            {status === 'waiting' && 'مستنية التصحيح'}
+            {status === 'grading' && 'بتتصحّح…'}
+            {status === 'saving' && 'بتتسجل…'}
+            {saved && 'اتسجلت'}
+            {status === 'done' && (waiting > 0 ? `${questionsLabel(waiting)} محتاج مراجعتك` : 'جاهزة للتسجيل')}
+          </p>
+        </div>
+        {hasResult && <p className="shrink-0 text-center tabular"><span className="text-lg font-bold text-ink">{scoreOf(paper)}</span><span className="block text-xs text-ink-500">من {total}</span></p>}
+        {hasResult && (
+          <button type="button" onClick={onToggle} aria-expanded={open} aria-label={`تفاصيل ورقة ${number}`} title="التفاصيل" className="btn-icon"><ChevronDown className={`w-4 h-4 transition-transform ${open ? 'rotate-180' : ''}`} /></button>
+        )}
+        {!busy && !saved && <button type="button" onClick={onRemove} aria-label={`شيل ورقة ${number}`} title="شيل الورقة" className="btn-icon"><X className="w-4 h-4" /></button>}
+      </div>
+      {paper.error && (
+        <div role="alert" className="note note-pen flex flex-wrap items-center justify-between gap-2">
+          <span>{paper.error}</span>
+          {paper.duplicate && <button type="button" onClick={onReplace} className="btn-outline btn-sm">استبدل القديمة</button>}
+        </div>
+      )}
+      {open && hasResult && (
+        <div className="space-y-4 rounded-lg bg-paper p-3 sm:p-4">
+          {images.map((image, i) => (
+            <div key={i} className="max-h-[60vh] overflow-auto rounded-lg border border-rule" tabIndex={0} role="region" aria-label={`صورة صفحة ${i + 1}`}><img src={image} alt={`صفحة ${i + 1} من ورقة ${number}`} className="block w-full" /></div>
+          ))}
+          <fieldset disabled={saved || status === 'saving'}><PaperItems items={items} onDecide={onDecide} /></fieldset>
+        </div>
+      )}
+    </li>
+  );
+}

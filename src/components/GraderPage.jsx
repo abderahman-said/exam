@@ -1,17 +1,23 @@
 import React, { useEffect, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { PageHeader } from './AppShell';
+import ClassGrader from './ClassGrader';
 import EssayGrader from './EssayGrader';
 import PaperGrader from './PaperGrader';
 
-const MODES = [['paper', 'ورقة كاملة'], ['question', 'سؤال مقالي واحد']];
+const MODES = [['class', 'ورق الفصل'], ['paper', 'ورقة واحدة'], ['question', 'سؤال مقالي']];
+const ABOUT = {
+  class: 'اعمل مرجع إجابات للامتحان مرة واحدة، وارفع ورق كل الطلبة. كل ورقة بتتصحّح على نفس المرجع، والقرار الأخير ليك.',
+  paper: 'صوّر ورقة الامتحان المحلولة، وهنقرا أسئلتها وإجابات الطالب ونصحّحها ونحسب المجموع. والقرار الأخير ليك.',
+  question: 'اكتب السؤال مرة واحدة، وصوّر إجابات طلابك واحدة ورا التانية. الذكاء الاصطناعي بيقرا الخط ويقترح الدرجة، والقرار الأخير ليك.'
+};
 
 /**
- * صفحة «مصحح الورق»: ورقة امتحان كاملة من صورتها، أو سؤال مقالي واحد لأوراق كتير.
+ * صفحة «مصحح الورق»: ورق فصل كامل على مرجع واحد، أو ورقة واحدة من صورتها، أو سؤال مقالي.
  * examSubject و fromExam: لو المدرس جه من صفحة امتحان، وساعتها بيصحّح سؤال مقالي منه
  */
 export default function GraderPage({ examSubject, fromExam, onBack }) {
-  const [mode, setMode] = useState(fromExam ? 'question' : 'paper');
+  const [mode, setMode] = useState(fromExam ? 'question' : 'class');
   useEffect(() => {
     if (fromExam) setMode('question');
   }, [fromExam]);
@@ -24,16 +30,15 @@ export default function GraderPage({ examSubject, fromExam, onBack }) {
       </button>
       <PageHeader
         title="مصحح الورق"
-        description={mode === 'paper'
-          ? 'صوّر ورقة الامتحان المحلولة، وهنقرا أسئلتها وإجابات الطالب ونصحّحها ونحسب المجموع. والقرار الأخير ليك.'
-          : 'اكتب السؤال مرة واحدة، وصوّر إجابات طلابك واحدة ورا التانية. الذكاء الاصطناعي بيقرا الخط ويقترح الدرجة، والقرار الأخير ليك.'}
+        description={ABOUT[mode]}
       />
       <div className="segmented mb-5" role="group" aria-label="هتصحّح إيه">
         {MODES.map(([id, label]) => (
           <button key={id} type="button" aria-pressed={mode === id} onClick={() => setMode(id)}>{label}</button>
         ))}
       </div>
-      {/* الاتنين بيفضلوا مكانهم، فاللي اتكتب مايضيعش لو بدّل بينهم */}
+      {/* كلهم بيفضلوا مكانهم، فاللي اتكتب مايضيعش لو بدّل بينهم */}
+      <div hidden={mode !== 'class'}><ClassGrader /></div>
       <div hidden={mode !== 'paper'}><PaperGrader /></div>
       <div hidden={mode !== 'question'}><EssayGrader examSubject={examSubject} /></div>
     </div>
