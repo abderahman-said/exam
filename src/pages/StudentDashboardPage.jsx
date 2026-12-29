@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Bot, BookOpen, Award, AlertCircle, CreditCard } from 'lucide-react';
 import AppShell from '../components/AppShell';
 import StudentDashboard, { StudentHero } from '../components/StudentDashboard';
+import { GuideVideoModal } from '../components/GuideVideo';
 import useTheme from '../components/useTheme';
 import { hasDueFees } from '../components/StudentPayments';
 import StudentAIChatModal from '../components/StudentAIChatModal';
@@ -14,6 +15,7 @@ export default function StudentDashboardPage() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const [studentUser, setStudentUser] = useState(null);
+  const [watchingGuide, setWatchingGuide] = useState(false);
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [chatContextQuestion, setChatContextQuestion] = useState(null);
   const [activeTab, setActiveTab] = useState(params.has('result') ? 'completed' : 'available');
@@ -81,6 +83,7 @@ export default function StudentDashboardPage() {
       badge="طالب"
       primaryAction={{ label: 'اسأل مستر كَنترول', shortLabel: 'اسأل', icon: Bot, onClick: () => openChat() }}
       user={{ name: studentUser?.name || 'الطالب', subtitle: 'حساب طالب' }}
+      onGuide={() => setWatchingGuide(true)}
       onLogout={handleLogout}
       onBrandClick={() => goTo('available')}
       view={`${activeTab} ${params.get('result') || ''}`}
@@ -100,6 +103,7 @@ export default function StudentDashboardPage() {
         onOpenChatWithQuestion={(questionContext) => openChat(questionContext)}
       />
 
+      {watchingGuide && <GuideVideoModal student onClose={() => setWatchingGuide(false)} />}
       <StudentAIChatModal
         isOpen={isChatOpen}
         onClose={() => setIsChatOpen(false)}

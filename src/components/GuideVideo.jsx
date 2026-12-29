@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import Modal, { ModalHeader } from './Modal';
 
 // الفيديوهات في public/videos، كل واحد mp4 وصورته jpg بنفس الاسم.
 // لو فيديو اتغيّر، غيّر الملفين هناك وأوقات خطواته بالثواني هنا
-const VIDEOS = [
+const TEACHER_VIDEOS = [
   {
     id: 'teacher-guide',
     title: 'البداية',
@@ -20,16 +21,26 @@ const VIDEOS = [
     chapters: [[5, 'اسأل عن الفصل كله'], [35, 'اسأل عن طالب باسمه'], [52, 'انسخ الرد وابعته']],
   },
 ];
-export const GUIDE_LENGTH = 'دقيقتين ونص'; // أول فيديو
+// فيديو الطالب بالطول ومتسجّل من موبايل، علشان الطلبة بتتفرج منه
+const STUDENT_VIDEOS = [
+  {
+    id: 'student-guide',
+    title: 'شرح الطالب',
+    portrait: true,
+    chapters: [[5, 'انضم وادخل حسابك'], [62, 'حل الامتحان'], [121, 'لو حصلت مشكلة'], [224, 'النتيجة والمراجعة']],
+  },
+];
+export const GUIDE_LENGTH = 'دقيقتين ونص'; // أول فيديو للمدرس
 
 const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
 /** اختيار الفيديو، والمشغّل، وتحته الخطوات. الفيديو مابيتحمّلش غير لما يتشغّل */
-export default function GuideVideo({ start = VIDEOS[0].id, autoPlay = false }) {
-  const [id, setId] = useState(start);
+export default function GuideVideo({ student = false, start, autoPlay = false }) {
+  const videos = student ? STUDENT_VIDEOS : TEACHER_VIDEOS;
+  const [id, setId] = useState(start || videos[0].id);
   const [playing, setPlaying] = useState(autoPlay);
   const video = useRef(null);
-  const { title, chapters } = VIDEOS.find((v) => v.id === id);
+  const { title, chapters, portrait } = videos.find((v) => v.id === id);
 
   // بيتفتح بضغطة، فالمتصفح بيسمح بالصوت. ولو منعه، زرار التشغيل قدامه
   useEffect(() => { if (playing) video.current.play().catch(() => {}); }, [id, playing]);
@@ -44,19 +55,21 @@ export default function GuideVideo({ start = VIDEOS[0].id, autoPlay = false }) {
   };
 
   return (
-    <div className="guide-video">
-      <div className="guide-tabs" role="group" aria-label="اختار الفيديو">
-        {VIDEOS.map((v) => (
-          <button key={v.id} type="button" aria-pressed={v.id === id} onClick={() => pick(v.id)}>{v.title}</button>
-        ))}
-      </div>
+    <div className="guide-video" data-portrait={portrait}>
+      {videos.length > 1 && (
+        <div className="guide-tabs" role="group" aria-label="اختار الفيديو">
+          {videos.map((v) => (
+            <button key={v.id} type="button" aria-pressed={v.id === id} onClick={() => pick(v.id)}>{v.title}</button>
+          ))}
+        </div>
+      )}
       <video
         key={id}
         ref={video}
         src={`/videos/${id}.mp4`}
         poster={`/videos/${id}.jpg`}
-        width="1920"
-        height="1080"
+        width={portrait ? 1080 : 1920}
+        height={portrait ? 1920 : 1080}
         controls
         playsInline
         preload="none"
@@ -77,11 +90,25 @@ export default function GuideVideo({ start = VIDEOS[0].id, autoPlay = false }) {
   );
 }
 
-export function GuideVideoModal({ start, onClose }) {
+export function GuideVideoModal({ student, start, onClose }) {
   return (
-    <Modal label="فيديو الشرح" onClose={onClose} className="sm:max-w-4xl space-y-4">
+    <Modal label="فيديو الشرح" onClose={onClose} className={`${student ? 'sm:max-w-2xl' : 'sm:max-w-4xl'} space-y-4`}>
       <ModalHeader title="فيديو الشرح" description="من غير كلام، والشرح مكتوب على الشاشة." onClose={onClose} />
-      <GuideVideo start={start} autoPlay />
+      <GuideVideo student={student} start={start} autoPlay />
     </Modal>
+  );
+}
+
+/** سطر «شوف الشرح» تحت فورم الطالب: الدخول، والكود، والانضمام */
+export function StudentGuideLink({ children = 'أول مرة؟' }) {
+  const [watching, setWatching] = useState(false);
+  return (
+    <>
+      <p className="lp-auth-more">
+        {children}{' '}
+        <button type="button" onClick={() => setWatching(true)} className="lp-auth-link lp-auth-tap">شوف الشرح في فيديو</button>
+      </p>
+      {watching && createPortal(<GuideVideoModal student onClose={() => setWatching(false)} />, document.body)}
+    </>
   );
 }
