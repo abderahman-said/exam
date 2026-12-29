@@ -102,6 +102,8 @@ export const examsAPI = {
     return api.post('/exams/ai-extract-questions', data, { timeout: 200 * 1000 });
   },
   aiCheckKey: (data) => api.post('/exams/ai-check-key', data),
+  // { message, history, attemptId }
+  askAssistant: (id, data) => api.post(`/exams/${id}/assistant`, data, { timeout: 90 * 1000 }),
   gradePending: (id, auto = false) => api.post(`/exams/${id}/grade-pending`, { auto }),
   updateQuestion: (id, questionId, data) => api.patch(`/exams/${id}/questions/${questionId}`, data),
   reopenAttempt: (id, attemptId) => api.post(`/exams/${id}/attempts/${attemptId}/reopen`),
