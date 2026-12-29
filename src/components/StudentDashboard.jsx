@@ -87,7 +87,7 @@ export function StudentHero({ data, name, onStartExam }) {
 }
 
 /** data وonData من الصفحة الأم، علشان الترحيب فوق بيعرض أرقام منها */
-export default function StudentDashboard({ data, onData: setData, onStartExam, onLogout, onOpenChatWithQuestion, activeTab: controlledTab, onTabChange, fees, onFeesReload }) {
+export default function StudentDashboard({ data, onData: setData, onStartExam, onExpired, onOpenChatWithQuestion, activeTab: controlledTab, onTabChange, fees, onFeesReload }) {
   const [loading, setLoading] = useState(true);
   // التبويب يتحكم فيه شريط التنقل في الصفحة الأم، مع حالة داخلية احتياطية
   const [innerTab, setInnerTab] = useState('available'); // 'available' | 'completed' | 'errors' | 'payments'
@@ -131,7 +131,7 @@ export default function StudentDashboard({ data, onData: setData, onStartExam, o
       finishGrading(res.data.completedExams);
     } catch (err) {
       // الجلسة خلصت: صفحة الدخول أنفع من «حاول تاني» اللي مش هتنفع
-      if (err.response?.status === 401) onLogout?.();
+      if (err.response?.status === 401) onExpired?.(err.response.data?.error);
       console.error(err);
       setData((old) => old || false);
     } finally {

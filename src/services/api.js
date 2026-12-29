@@ -59,7 +59,8 @@ export const groupsAPI = {
   getPublicInfo: (groupId) => api.get(`/groups/${groupId}/public-info`),
   selfRegister: (groupId, data) => api.post(`/groups/${groupId}/self-register`, data),
   getPendingStudents: (groupId) => api.get(`/groups/${groupId}/pending-students`),
-  approveStudent: (groupId, studentId) => api.post(`/groups/${groupId}/students/${studentId}/approve`),
+  // confirmed: المعلم شاف مين تاني على نفس الرقم وأكّد
+  approveStudent: (groupId, studentId, confirmed = false) => api.post(`/groups/${groupId}/students/${studentId}/approve`, { confirmed }),
   approveAllPending: (groupId) => api.post(`/groups/${groupId}/approve-all`),
   rejectStudent: (groupId, studentId) => api.delete(`/groups/${groupId}/students/${studentId}/reject`),
   updateStudent: (groupId, studentId, data) => api.patch(`/groups/${groupId}/students/${studentId}`, data),

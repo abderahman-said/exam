@@ -4,6 +4,7 @@ import { AlertCircle, CheckCircle2 } from 'lucide-react';
 import Modal, { ModalHeader } from './Modal';
 import { examsAPI, groupsAPI } from '../services/api';
 import { toDateTimeInput } from '../utils/examDates';
+import { forgetRequest, requestIdFor } from '../utils/requestId';
 
 export default function DuplicateExamModal({ exam, onClose, onSuccess }) {
   const [title, setTitle] = useState('');
@@ -86,13 +87,16 @@ export default function DuplicateExamModal({ exam, onClose, onSuccess }) {
     try {
       setSubmitting(true);
       setError('');
-      const res = await examsAPI.duplicate(exam.id, {
+      const copy = {
         title: title.trim(),
         groupIds: selectedGroupIds,
         durationMins: parseInt(durationMins) || 30,
         startsAt: startsAt ? new Date(startsAt).toISOString() : null,
         endsAt: endsAt ? new Date(endsAt).toISOString() : null,
-      });
+      };
+      const copyId = `copy:${exam.id}`;
+      const res = await examsAPI.duplicate(exam.id, { ...copy, requestId: requestIdFor(copyId, JSON.stringify(copy)) });
+      forgetRequest(copyId);
 
       setResultData(res.data);
       if (onSuccess) {

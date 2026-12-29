@@ -311,12 +311,22 @@ export default function GroupsManager({ kept, groups: loadedGroups, onGroupsChan
   };
 
   // إجراءات اعتماد وقبول الطلاب المعلقين (Pending Approvals)
-  const handleApproveStudent = async (studentId, studentName) => {
+  const handleApproveStudent = async (studentId, studentName, confirmed = false) => {
     try {
       setApprovingId(studentId);
-      await groupsAPI.approveStudent(selectedGroup.id, studentId);
+      await groupsAPI.approveStudent(selectedGroup.id, studentId, confirmed);
       await reload();
     } catch (err) {
+      const { needsConfirmation, related, alreadyIn, error } = err.response?.data || {};
+      if (needsConfirmation && !confirmed) {
+        if (await confirmAction(sharedPhoneQuestion(studentName, related))) await handleApproveStudent(studentId, studentName, true);
+        return;
+      }
+      if (alreadyIn) {
+        const remove = await confirmAction({ title: `${studentName} متضاف في المجموعة دي`, body: error, confirmLabel: 'ارفض الطلب', danger: true });
+        if (remove) await removeRequest(studentId);
+        return;
+      }
       notify(err.response?.data?.error || 'فشل قبول الطالب', 'error');
     } finally {
       setApprovingId(null);
@@ -331,7 +341,7 @@ export default function GroupsManager({ kept, groups: loadedGroups, onGroupsChan
       const res = await groupsAPI.approveAllPending(selectedGroup.id);
       notify(res.data.message || 'كل الطلاب اتقبلوا');
       await reload();
-      setActiveTab('approved');
+      if (!res.data.left) setActiveTab('approved'); // اللي محتاجين مراجعة بيفضلوا قدامه
     } catch (err) {
       notify(err.response?.data?.error || 'فشل اعتماد الطلاب', 'error');
     } finally {
@@ -341,7 +351,10 @@ export default function GroupsManager({ kept, groups: loadedGroups, onGroupsChan
 
   const handleRejectStudent = async (studentId) => {
     const ok = await confirmAction({ title: 'ترفض الطلب ده؟', body: 'الطلب هيتحذف، والطالب يقدر يسجل تاني من الرابط.', confirmLabel: 'ارفض الطلب', danger: true });
-    if (!ok) return;
+    if (ok) await removeRequest(studentId);
+  };
+
+  const removeRequest = async (studentId) => {
     try {
       await groupsAPI.rejectStudent(selectedGroup.id, studentId);
       await reload();
@@ -785,6 +798,22 @@ function StudentName({ st, pending, onOpen }) {
       {st.name}
     </button>
   );
+}
+
+/** رقم الطلب متسجل لطالب تاني: المعلم يعرف هيشوف إيه قبل ما يقبله */
+function sharedPhoneQuestion(name, related) {
+  const names = (list) => [...new Set(list.map((r) => r.name))].join(' و');
+  const alike = related.filter((r) => r.same);
+  return {
+    title: `رقم ${name} متسجل لطالب تاني عندك`,
+    body: [
+      related.map((r) => `${r.name} (${r.groupName})`).join('\n'),
+      `لو قبلته هيشوف مصاريف ${names(related)}${alike.length > 0 ? `، ونتايج ${names(alike)} لأن الاسم زيه` : ''}.`,
+      alike.some((r) => r.sameGroup) && 'ولو هو نفس الطالب ومتضاف خلاص في المجموعة دي، ارفض الطلب.',
+      'اقبله لو تعرف إنه هو أو أخوه. لو مش متأكد، كلّم ولي الأمر الأول.',
+    ].filter(Boolean).join('\n\n'),
+    confirmLabel: 'اقبله',
+  };
 }
 
 function StudentActions({ st, pending, busy, onApprove, onReject, onEdit }) {
