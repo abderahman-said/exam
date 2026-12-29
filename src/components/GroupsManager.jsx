@@ -447,12 +447,12 @@ export default function GroupsManager({ groups: loadedGroups, onGroupsChange, on
 
           {selectedGroup && (
             <section className="sheet min-w-0" aria-labelledby="group-title">
-              <div className="p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <div className="p-4 sm:p-5 flex flex-col xl:flex-row xl:items-center justify-between gap-4">
                 <div className="min-w-0">
                   <h2 id="group-title" className="text-lg font-bold text-ink">{selectedGroup.name}</h2>
                   <p className="text-sm text-ink-600">{selectedGroup.subject || 'من غير مادة'}</p>
                 </div>
-                <div className="flex items-center gap-2 flex-wrap">
+                <div className="flex items-center gap-2 flex-wrap xl:flex-nowrap">
                   <button onClick={() => setIsAddStudentOpen(true)} className="btn-primary flex-1 sm:flex-none">
                     <UserPlus className="w-4 h-4" />
                     أضف طلاب
@@ -780,7 +780,7 @@ export default function GroupsManager({ groups: loadedGroups, onGroupsChange, on
 function StudentName({ st, pending, onOpen }) {
   if (pending) return <span className="text-sm font-semibold text-ink">{st.name}</span>;
   return (
-    <button type="button" onClick={() => onOpen(st.id)} title="افتح ملف الطالب" className="min-h-9 text-right text-sm font-semibold text-ink underline decoration-rule-strong underline-offset-4 hover:text-grade-700 hover:decoration-grade">
+    <button type="button" onClick={() => onOpen(st.id)} title="افتح ملف الطالب" className="min-h-9 text-right text-sm font-semibold text-ink underline decoration-rule-strong underline-offset-4 hover:text-brand-700 hover:decoration-brand">
       {st.name}
     </button>
   );

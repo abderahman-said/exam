@@ -20,6 +20,7 @@ import { clearDraft, draftOwner, loadDraft, saveDraft, saveDraftFiles } from '..
 import { LETTERS as letters, countBlanks, findProblem, mergePages, namesQuestionNumber, newQuestion } from '../utils/extraction';
 import { fileToSheetImage, fitFigures } from '../utils/image';
 import { paperToPages, paperToScans } from '../utils/paper';
+import useTeacherTheme from '../components/useTeacherTheme';
 
 const MAX_UPLOAD_BYTES = 4.2 * 1024 * 1024; // السيرفر بيرفض أي طلب أكبر من 4.5 ميجا
 
@@ -33,6 +34,7 @@ const listOf = (numbers) => numbers.join('، ');
 const DOUBT_OF = { text: 'text', options: 'options', correctAnswer: 'answer', steps: 'answer', image: 'figure' };
 
 export default function NewExamPage() {
+  useTeacherTheme();
   const navigate = useNavigate();
 
   // الخطوة الحالية: 1 = الإعدادات والورقة | 2 = محرر الأسئلة ومفتاح الحل | 3 = تم النشر
@@ -948,7 +950,7 @@ export default function NewExamPage() {
                           صفحة
                         </button>
                       ) : (
-                        <label className="btn-outline btn-sm shrink-0 cursor-pointer focus-within:ring-2 focus-within:ring-grade">
+                        <label className="btn-outline btn-sm shrink-0 cursor-pointer focus-within:ring-2 focus-within:ring-brand">
                           <Plus className="w-4 h-4" />
                           صفحة
                           <input ref={fileInputRef} type="file" accept=".pdf,image/*" multiple className="sr-only" onChange={(e) => pickFiles(e, { add: true })} />
@@ -1008,7 +1010,7 @@ export default function NewExamPage() {
                           بدّل الكاميرا
                         </button>
                       )}
-                      <label className="btn-outline cursor-pointer focus-within:ring-2 focus-within:ring-grade">
+                      <label className="btn-outline cursor-pointer focus-within:ring-2 focus-within:ring-brand">
                         كاميرا الموبايل
                         <input ref={mobileCameraInputRef} type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => pickFiles(e, { add: true })} />
                       </label>
@@ -1208,7 +1210,7 @@ export default function NewExamPage() {
                               {q.image ? 'عدّل القص' : 'قص رسمة من الورقة'}
                             </button>
                           )}
-                          <label className="btn-ghost btn-sm cursor-pointer focus-within:ring-2 focus-within:ring-grade">
+                          <label className="btn-ghost btn-sm cursor-pointer focus-within:ring-2 focus-within:ring-brand">
                             <ImageIcon className="w-4 h-4" />
                             {q.image ? 'غيّر الصورة' : hasPaper ? 'ارفع صورة' : 'ضيف رسمة أو صورة'}
                             <input

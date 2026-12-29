@@ -975,7 +975,7 @@ function Question({ q, value, image, uploading, onAnswer, onPickPhoto, onUpload,
               <button type="button" onClick={onRemoveImage} className="btn-ghost btn-sm">شيلها</button>
             </div>
           ) : (
-            <label className={`btn-outline mt-2 cursor-pointer focus-within:ring-2 focus-within:ring-grade ${uploading ? 'opacity-60' : ''}`}>
+            <label className={`btn-outline mt-2 cursor-pointer focus-within:ring-2 focus-within:ring-brand ${uploading ? 'opacity-60' : ''}`}>
               {uploading ? <span className="spinner" aria-hidden="true" /> : <Camera className="w-4 h-4" />}
               {uploading ? 'بنرفع الصورة…' : 'أو صوّر ورقة حلك'}
               <input

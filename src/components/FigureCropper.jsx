@@ -125,7 +125,7 @@ export default function FigureCropper({ pages, spot, questionNumber, onCrop, onC
             tabIndex={0}
             aria-label="مكان القص. حرّكه بالأسهم"
             onKeyDown={(e) => onKey(e)}
-            className="absolute border-2 border-grade cursor-move outline-none focus-visible:ring-2 focus-visible:ring-grade shadow-[0_0_0_2000px_rgb(15_23_42/0.45)]"
+            className="absolute border-2 border-brand cursor-move outline-none focus-visible:ring-2 focus-visible:ring-brand shadow-[0_0_0_2000px_rgb(15_23_42/0.45)]"
             style={{ top: `${top}%`, left: `${left}%`, width: `${right - left}%`, height: `${bottom - top}%` }}
           >
             {CORNERS.map(({ edges, label, spot: cursor }) => (
@@ -138,7 +138,7 @@ export default function FigureCropper({ pages, spot, questionNumber, onCrop, onC
                 className={`absolute w-11 h-11 flex items-center justify-center touch-none ${cursor}`}
                 style={{ [edges[0]]: -22, [edges[1]]: -22 }}
               >
-                <span className="w-4 h-4 rounded-full bg-white border-2 border-grade" aria-hidden="true" />
+                <span className="w-4 h-4 rounded-full bg-white border-2 border-brand" aria-hidden="true" />
               </button>
             ))}
           </div>

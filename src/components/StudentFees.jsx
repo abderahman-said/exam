@@ -213,7 +213,7 @@ export default function StudentFees({ onPendingChange, onOpenStudent }) {
               <li key={s.id} className="px-4 sm:px-6 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="min-w-0">
                   <p className="flex items-center gap-2 flex-wrap text-sm font-semibold text-ink">
-                    <button type="button" onClick={() => onOpenStudent(s.id)} title="افتح ملف الطالب" className="text-right underline decoration-rule-strong underline-offset-4 hover:text-grade-700 hover:decoration-grade">{s.name}</button>
+                    <button type="button" onClick={() => onOpenStudent(s.id)} title="افتح ملف الطالب" className="text-right underline decoration-rule-strong underline-offset-4 hover:text-brand-700 hover:decoration-brand">{s.name}</button>
                     <span className={STATES[s.state].chip}>{STATES[s.state].label}</span>
                   </p>
                   <p className="mt-0.5 text-xs text-ink-500 tabular">

@@ -11,6 +11,7 @@ import Logo from './Logo';
  * nav   : [{ id, label, shortLabel?, icon, count?, active, onClick, dot? }]
  * tools : [{ id, label, shortLabel?, icon, onClick }]  أدوات إضافية
  * primaryAction : { label, shortLabel?, icon, onClick }
+ * hero : رأس الصفحة، على الموبايل جوه الشريط الكحلي وفوق التنبيهات
  * weakPassword : داخل بكلمة مرور سهلة، فبيظهر تنبيه لحد ما يغيّرها
  */
 export default function AppShell({
@@ -24,6 +25,7 @@ export default function AppShell({
   onPasswordChanged,
   onLogout,
   onBrandClick,
+  hero = null,
   children,
   contentClassName = '',
 }) {
@@ -43,7 +45,7 @@ export default function AppShell({
       {changingPassword && <ChangePasswordModal tokenKey={tokenKey} onClose={() => setChangingPassword(false)} onChanged={onPasswordChanged} />}
 
       {/* ================= القائمة الجانبية (lg+) ================= */}
-      <aside className="on-ink hidden lg:flex fixed inset-y-0 right-0 z-40 w-60 flex-col bg-ink text-white">
+      <aside className="shell-side on-ink hidden lg:flex fixed inset-y-0 right-0 z-40 w-60 flex-col bg-ink text-white">
         <div className="h-16 px-5 flex items-center justify-between gap-2">
           <button type="button" onClick={onBrandClick} className="rounded-lg" aria-label="الرئيسية">
             <Logo size="sm" variant="dark" asLink={false} />
@@ -61,7 +63,7 @@ export default function AppShell({
         )}
 
         <nav className="px-3 pt-5 flex-1 overflow-y-auto" aria-label="التنقل الرئيسي">
-          <ul className="space-y-0.5">
+          <ul className="shell-nav space-y-0.5" style={{ '--at': nav.findIndex((item) => item.active) }}>
             {nav.map((item) => <li key={item.id}><SideItem item={item} /></li>)}
           </ul>
           {tools.length > 0 && (
@@ -106,7 +108,9 @@ export default function AppShell({
       </header>
 
       {/* ================= المحتوى ================= */}
-      <main className={`lg:mr-60 px-4 sm:px-6 lg:px-10 py-5 sm:py-8 animate-fade-in ${hasTabBar ? 'pb-28 lg:pb-12' : ''} ${contentClassName}`}>
+      <main className={`shell-main lg:mr-60 animate-fade-in ${contentClassName}`}>
+        {hero && <div className="bg-ink lg:bg-transparent text-white lg:text-ink px-4 sm:px-6 lg:px-10 pt-3 pb-5 lg:pt-10 lg:pb-0"><div className="mx-auto max-w-6xl">{hero}</div></div>}
+        <div className={`shell-body px-4 sm:px-6 lg:px-10 py-5 sm:py-8 ${hasTabBar ? 'pb-28 lg:pb-12' : ''}`}>
         <div className="mx-auto max-w-6xl">
           {weakPassword && (
             <div className="note note-warn mb-6 flex flex-col sm:flex-row sm:items-center gap-3">
@@ -115,6 +119,7 @@ export default function AppShell({
             </div>
           )}
           {children}
+        </div>
         </div>
       </main>
 
@@ -130,7 +135,7 @@ export default function AppShell({
               <li className="w-[72px] shrink-0 flex items-center justify-center">
                 <button
                   onClick={primaryAction.onClick}
-                  className="w-12 h-12 rounded-full bg-grade text-white flex items-center justify-center active:scale-95 transition-transform"
+                  className="w-12 h-12 rounded-full bg-brand text-white flex items-center justify-center active:scale-95 transition-transform"
                   aria-label={primaryAction.label}
                 >
                   {primaryAction.icon && <primaryAction.icon className="w-6 h-6" />}
@@ -154,9 +159,9 @@ function SideItem({ item }) {
         item.active ? 'bg-white/10 text-white font-semibold' : 'text-ink-200 hover:text-white hover:bg-white/5'
       }`}
     >
-      <item.icon className={`w-[18px] h-[18px] shrink-0 ${item.active ? 'text-grade-300' : 'text-ink-300'}`} />
+      <item.icon className={`w-[18px] h-[18px] shrink-0 ${item.active ? 'text-brand-300' : 'text-ink-300'}`} />
       <span className="flex-1 text-right truncate">{item.label}</span>
-      {item.dot && <span className="w-2 h-2 rounded-full bg-grade-300" aria-hidden="true" />}
+      {item.dot && <span className="w-2 h-2 rounded-full bg-brand-300" aria-hidden="true" />}
       {typeof item.count === 'number' && <span className="text-xs tabular text-ink-300">{item.count}</span>}
     </button>
   );
@@ -168,8 +173,8 @@ function TabItem({ item }) {
       <button
         onClick={item.onClick}
         aria-current={item.active ? 'page' : undefined}
-        className={`relative w-full h-full flex flex-col items-center justify-center gap-1 text-xs transition-colors ${
-          item.active ? 'text-grade font-semibold' : 'text-ink-500'
+        className={`shell-tab relative w-full h-full flex flex-col items-center justify-center gap-1 text-xs transition-colors ${
+          item.active ? 'text-brand font-semibold' : 'text-ink-500'
         }`}
       >
         <item.icon className="w-5 h-5" strokeWidth={item.active ? 2.4 : 2} />

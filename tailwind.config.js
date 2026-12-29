@@ -2,11 +2,15 @@
 
 // كَنترول — نظام التصميم
 // ink   : حبر الورقة (كحلي اللوجو)         — النصوص والقائمة الجانبية
-// grade : لون التظليل الصحيح (أخضر اللوجو) — الإجراء الأساسي والإجابة الصح
+// brand : الإجراء الأساسي والاختيار والروابط
+// grade : لون التظليل الصحيح (أخضر اللوجو) — الإجابة الصح والحاجة اللي تمت
 // pen   : قلم التصحيح الأحمر                 — الأخطاء والحذف فقط
 // warn  : قلم التحديد                        — محتاج انتباه أو مراجعة
 // paper / rule : خلفية الورقة وخطوط الكراسة — الخلفية والحدود
 const fontStack = ['"IBM Plex Sans Arabic"', 'system-ui', '-apple-system', '"Segoe UI"', 'Tahoma', 'sans-serif'];
+
+// قيم ink وbrand وpaper وrule في index.css، علشان صفحات المدرس تغيّرها (teacher.css)
+const tone = (name) => `rgb(var(--${name}) / <alpha-value>)`;
 
 export default {
   content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'],
@@ -32,7 +36,7 @@ export default {
       xl: '10px',
       '2xl': '16px',
       '3xl': '16px',
-      sheet: '16px',
+      sheet: 'var(--r-sheet)',
       full: '9999px',
     },
     // الظل للحاجة اللي طايرة فوق الصفحة بس (نافذة، قائمة، ورقة الهيرو)
@@ -48,18 +52,8 @@ export default {
         mono: fontStack,
       },
       colors: {
-        ink: {
-          DEFAULT: '#03243F',
-          900: '#03243F',
-          800: '#0D3557',
-          700: '#1D4468',
-          600: '#3A5C7C',
-          500: '#546F89',
-          400: '#7C94A9',
-          300: '#B4C4D2',
-          200: '#DCE4EB',
-          100: '#EEF2F6',
-        },
+        ink: { DEFAULT: tone('ink-900'), ...Object.fromEntries([900, 800, 700, 600, 500, 400, 300, 200, 100].map((n) => [n, tone(`ink-${n}`)])) },
+        brand: { DEFAULT: tone('brand-500'), 700: tone('brand-700'), 600: tone('brand-600'), 300: tone('brand-300') },
         grade: {
           DEFAULT: '#027F5E',
           700: '#01543E',
@@ -87,11 +81,8 @@ export default {
           100: '#FCF0D0',
           50: '#FFFAEE',
         },
-        paper: '#F4F7F6',
-        rule: {
-          DEFAULT: '#D9E2DF',
-          strong: '#C3D0CC',
-        },
+        paper: tone('paper'),
+        rule: { DEFAULT: tone('rule'), strong: tone('rule-strong') },
       },
       transitionTimingFunction: {
         DEFAULT: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
