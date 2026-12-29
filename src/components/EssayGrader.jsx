@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AlertTriangle, Camera, Minus, Plus, Share2, Upload, ZoomIn, ZoomOut } from 'lucide-react';
+import { AlertTriangle, Camera, Minus, Plus, Share2, ZoomIn, ZoomOut } from 'lucide-react';
 import { examsAPI } from '../services/api';
 import { notify } from './Feedback';
+import PhotoButtons from './PhotoButtons';
 import { fileToSheetImage } from '../utils/image';
 
 /**
@@ -35,10 +36,7 @@ export default function EssayGrader({ examSubject }) {
     if (result) resultRef.current.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }, [result]);
 
-  const pickImage = (e) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
+  const pickImage = ([file]) => {
     fileToSheetImage(file)
       .then((next) => {
         setImage(next);
@@ -150,18 +148,7 @@ export default function EssayGrader({ examSubject }) {
         {!image ? (
           <div className="rounded-lg border border-dashed border-ink-400 p-4 sm:p-6 space-y-4">
             <p className="text-sm text-ink-600 text-center">صوّر الإجابة من فوق في إضاءة كويسة، والخط يكون واضح.</p>
-            <div className="grid grid-cols-2 gap-3">
-              <label className="btn-primary btn-lg cursor-pointer focus-within:ring-2 focus-within:ring-brand">
-                <Camera className="w-5 h-5" />
-                صوّر الورقة
-                <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={pickImage} />
-              </label>
-              <label className="btn-outline btn-lg cursor-pointer focus-within:ring-2 focus-within:ring-brand">
-                <Upload className="w-5 h-5" />
-                اختار صورة
-                <input type="file" accept="image/*" className="sr-only" onChange={pickImage} />
-              </label>
-            </div>
+            <PhotoButtons onFiles={pickImage} />
           </div>
         ) : (
           <div className="relative overflow-hidden rounded-lg border border-rule bg-ink-100">

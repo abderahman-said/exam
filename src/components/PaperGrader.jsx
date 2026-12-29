@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AlertTriangle, Camera, Check, Minus, Share2, Upload, X } from 'lucide-react';
+import { AlertTriangle, Camera, Check, Minus, Share2, X } from 'lucide-react';
 import { examsAPI } from '../services/api';
 import { notify } from './Feedback';
 import MathText from './MathText';
 import NumberInput from './NumberInput';
+import PhotoButtons from './PhotoButtons';
 import { fileToSheetImage, fitInRequest } from '../utils/image';
 import { questionsLabel } from '../utils/arabicCount';
 
@@ -31,10 +32,7 @@ export default function PaperGrader() {
     if (graded) resultRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }, [graded]);
 
-  const addPages = async (e) => {
-    const files = [...(e.target.files || [])];
-    e.target.value = '';
-    if (files.length === 0) return;
+  const addPages = async (files) => {
     const room = MAX_PAGES - pages.length;
     if (files.length > room) notify(`الورقة لحد ${MAX_PAGES} صفحات، فخدنا أول ${room} بس.`, 'error');
     try {
@@ -45,6 +43,25 @@ export default function PaperGrader() {
       notify('مقدرناش نفتح الصورة. جرّب صورة JPG أو PNG.', 'error');
     }
   };
+
+  // سحب الصورة على الصفحة، أو لصقها بـ Ctrl+V
+  const drop = (e) => {
+    e.preventDefault();
+    const files = [...(e.dataTransfer || e.clipboardData).files].filter((file) => file.type.startsWith('image/'));
+    if (files.length > 0 && !paper && !loading && pages.length < MAX_PAGES) addPages(files);
+  };
+  const pasteRef = useRef(null);
+  useEffect(() => {
+    pasteRef.current = drop;
+  });
+  useEffect(() => {
+    const onPaste = (e) => {
+      // الصفحة بتفضل موجودة وهي مقفولة، واللصق في خانة كلام مش صورة
+      if (topRef.current?.offsetParent && e.clipboardData.files.length > 0) pasteRef.current(e);
+    };
+    document.addEventListener('paste', onPaste);
+    return () => document.removeEventListener('paste', onPaste);
+  }, []);
 
   const grade = async () => {
     setLoading(true);
@@ -74,7 +91,7 @@ export default function PaperGrader() {
   };
 
   return (
-    <div ref={topRef} className="grid lg:grid-cols-2 gap-5 items-start scroll-mt-20">
+    <div ref={topRef} onDragOver={(e) => e.preventDefault()} onDrop={drop} className={`scroll-mt-20 ${paper ? 'grid lg:grid-cols-2 gap-5 items-start' : 'max-w-2xl'}`}>
       <section className="sheet sheet-pad space-y-5" aria-labelledby="paper-title">
         <h2 id="paper-title" className="text-base font-bold text-ink">ورقة الطالب</h2>
 
@@ -98,20 +115,9 @@ export default function PaperGrader() {
         {!paper && !loading && pages.length < MAX_PAGES && (
           <div className="rounded-lg border border-dashed border-ink-400 p-4 sm:p-6 space-y-4">
             <p className="text-sm text-ink-600 text-center">
-              {pages.length === 0 ? 'صوّر الورقة المحلولة كاملة من فوق، في إضاءة كويسة.' : 'لو الورقة ليها صفحة تانية، ضيفها هنا.'}
+              {pages.length === 0 ? <>صوّر الورقة المحلولة كاملة من فوق، في إضاءة كويسة.<span className="hidden lg:inline"> أو اسحب صورتها هنا.</span></> : 'لو الورقة ليها صفحة تانية، ضيفها هنا.'}
             </p>
-            <div className="grid grid-cols-2 gap-3">
-              <label className={`${pages.length === 0 ? 'btn-primary' : 'btn-outline'} btn-lg cursor-pointer focus-within:ring-2 focus-within:ring-brand`}>
-                <Camera className="w-5 h-5" />
-                {pages.length === 0 ? 'صوّر الورقة' : 'صوّر صفحة'}
-                <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={addPages} />
-              </label>
-              <label className="btn-outline btn-lg cursor-pointer focus-within:ring-2 focus-within:ring-brand">
-                <Upload className="w-5 h-5" />
-                اختار صورة
-                <input type="file" accept="image/*" multiple className="sr-only" onChange={addPages} />
-              </label>
-            </div>
+            <PhotoButtons onFiles={addPages} multiple primary={pages.length === 0} cameraLabel={pages.length === 0 ? 'صوّر الورقة' : 'صوّر صفحة'} />
           </div>
         )}
 
@@ -135,24 +141,26 @@ export default function PaperGrader() {
             {loading && <p role="status" className="text-xs text-ink-500 text-center">الورقة بتتقري مرتين للتأكد، فممكن تاخد دقيقة أو اتنين.</p>}
           </div>
         )}
+
+        {!paper && (
+          <details className="rounded-lg border border-rule px-4 py-3">
+            <summary className="cursor-pointer text-sm font-semibold text-ink">عندك نموذج إجابة أو درجات؟ (اختياري)</summary>
+            <div className="mt-4 space-y-4">
+              <div>
+                <label htmlFor="paper-key" className="field-label">الإجابات الصح</label>
+                <textarea id="paper-key" rows={4} value={modelAnswer} onChange={(e) => setModelAnswer(e.target.value)} placeholder="مثال: السؤال الأول: 1) أ، 2) ج، 3) ب" className="field" />
+                <span className="field-hint">لو سيبته فاضي، هنصحّح على النموذج المطبوع في الورقة، أو نحل الأسئلة بنفسنا. البابل شيت اللي مش من كنترول لازم تكتب إجاباته.</span>
+              </div>
+              <div>
+                <label htmlFor="paper-degree" className="field-label">درجة السؤال لو مش مكتوبة على الورقة</label>
+                <NumberInput id="paper-degree" value={questionDegree} onChange={setQuestionDegree} min={0.25} max={100} step="0.25" className="field w-28 text-center" />
+              </div>
+            </div>
+          </details>
+        )}
       </section>
 
-      {paper ? (
-        <PaperResult ref={resultRef} paper={paper} studentName={studentName} onName={setStudentName} onDecide={decide} onNext={nextPaper} />
-      ) : (
-        <section className="sheet sheet-pad space-y-5" aria-labelledby="paper-key-title">
-          <h2 id="paper-key-title" className="text-base font-bold text-ink">نموذج الإجابة (اختياري)</h2>
-          <div>
-            <label htmlFor="paper-key" className="field-label">الإجابات الصح</label>
-            <textarea id="paper-key" rows={6} value={modelAnswer} onChange={(e) => setModelAnswer(e.target.value)} placeholder="مثال: السؤال الأول: 1) أ، 2) ج، 3) ب" className="field" />
-            <span className="field-hint">لو سيبته فاضي، هنصحّح على النموذج المطبوع في الورقة، أو نحل الأسئلة بنفسنا.</span>
-          </div>
-          <div>
-            <label htmlFor="paper-degree" className="field-label">درجة السؤال لو مش مكتوبة على الورقة</label>
-            <NumberInput id="paper-degree" value={questionDegree} onChange={setQuestionDegree} min={0.25} max={100} step="0.25" className="field w-28 text-center" />
-          </div>
-        </section>
-      )}
+      {paper && <PaperResult ref={resultRef} paper={paper} studentName={studentName} onName={setStudentName} onDecide={decide} onNext={nextPaper} />}
     </div>
   );
 }
@@ -162,6 +170,13 @@ function PaperResult({ ref, paper, studentName, onName, onDecide, onNext }) {
   const score = sumOf(items, 'awarded');
   const total = sumOf(items, 'degree');
   const waiting = items.filter((item) => item.needsReview).length;
+  // الأسئلة اللي ظهرت وقت الفلترة بتفضل قدامه وهو بيعدّل درجاتها. null: الكل
+  const [filter, setFilter] = useState(null);
+  const filters = [
+    { id: 'review', label: 'محتاج مراجعتك', has: (item) => item.needsReview },
+    { id: 'wrong', label: 'ناقص درجات', has: (item) => item.awarded < item.degree },
+  ].map((f) => ({ ...f, ids: items.filter(f.has).map((item) => item.id) })).filter((f) => f.ids.length > 0 || filter?.id === f.id);
+  const shown = filter ? items.filter((item) => filter.ids.includes(item.id)) : items;
 
   const shareOnWhatsApp = () => {
     const wrong = items.filter((item) => item.awarded < item.degree);
@@ -189,14 +204,29 @@ function PaperResult({ ref, paper, studentName, onName, onDecide, onNext }) {
 
       {paper.readOnce && <p className="note note-warn">الورقة اتقرت مرة واحدة بس، والتأكيد مااشتغلش. راجع كل الدرجات قبل ما تعتمدها.</p>}
 
+      {paper.weakRead && !paper.readOnce && <p className="note note-warn">الموديل الأدق مش متاح دلوقتي، فالورقة اتقرت بموديل أخف. راجع الدرجات بنفسك قبل ما تعتمدها.</p>}
+
+      {paper.countUnsure && <p className="note note-warn">مش متأكدين إن كل أسئلة الورقة اتقرت. قارن العدد بالورقة قبل ما تعتمد الدرجة.</p>}
+
+      {paper.bubbleSheet && <p className="note">بابل شيت امتحان «{paper.title}» نموذج ({paper.bubbleSheet.model})، واتصحّح بمفتاحه. الدرجة دي للعرض بس. علشان تتسجل للطالب، صوّر الورقة من صفحة الامتحان.</p>}
+
       <div>
         <label htmlFor="paper-student" className="field-label">اسم الطالب (اختياري)</label>
         <input id="paper-student" type="text" value={studentName} onChange={(e) => onName(e.target.value)} className="field" />
       </div>
 
+      {filters.length > 0 && (
+        <div className="segmented max-w-full overflow-x-auto scrollbar-none" role="group" aria-label="اعرض">
+          <button type="button" aria-pressed={!filter} onClick={() => setFilter(null)}>الكل ({items.length})</button>
+          {filters.map(({ id, label, ids }) => (
+            <button key={id} type="button" aria-pressed={filter?.id === id} onClick={() => setFilter({ id, ids })}>{label} ({ids.length})</button>
+          ))}
+        </div>
+      )}
+
       <ol className="divide-y divide-rule border-y border-rule">
-        {items.map((item, i) => {
-          const newSection = i === 0 || item.section !== items[i - 1].section;
+        {shown.map((item, i) => {
+          const newSection = i === 0 || item.section !== shown[i - 1].section;
           return (
             <li key={item.id} className="py-4">
               {newSection && item.sectionTitle && <h3 className="mb-3 text-sm font-bold text-ink">{item.sectionTitle}</h3>}
