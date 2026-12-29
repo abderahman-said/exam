@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { marksLabel, minutesLabel, questionsLabel } from '../utils/arabicCount';
 import {
-  Plus, Search, X, Copy, Check, Share2, CopyPlus, ChevronLeft, Sparkles,
+  Plus, Search, X, Copy, Check, Share2, CopyPlus, ChevronLeft, CirclePlay, Sparkles,
 } from 'lucide-react';
 import { createExamShareWhatsAppLink } from '../utils/whatsapp';
 import { formatDeadline } from '../utils/examDates';
@@ -71,6 +71,7 @@ export default function ExamsDashboard({
   failed = false,
   onSelectExam,
   onOpenNewExam,
+  onWatchGuide,
   onRefresh,
 }) {
   const loading = !loadedExams;
@@ -203,10 +204,16 @@ export default function ExamsDashboard({
                 اعرض كل الامتحانات
               </button>
             ) : (
-              <button onClick={onOpenNewExam} className="btn-primary mt-5">
-                <Plus className="w-4 h-4" />
-                أنشئ أول امتحان
-              </button>
+              <div className="mt-5 flex flex-wrap justify-center gap-2">
+                <button onClick={onOpenNewExam} className="btn-primary">
+                  <Plus className="w-4 h-4" />
+                  أنشئ أول امتحان
+                </button>
+                <button type="button" onClick={onWatchGuide} className="btn-outline">
+                  <CirclePlay className="w-4 h-4" />
+                  شوف فيديو الشرح
+                </button>
+              </div>
             )}
           </div>
         ) : (

@@ -9,6 +9,7 @@ import TeacherSubscriptionView from '../components/TeacherSubscriptionView';
 import StudentProfile from '../components/StudentProfile';
 import StudentFees from '../components/StudentFees';
 import RenewalNotice from '../components/RenewalNotice';
+import { GuideVideoModal } from '../components/GuideVideo';
 import useTheme from '../components/useTheme';
 import { confirmAction } from '../components/Feedback';
 import { examsAPI, groupsAPI, studentFeesAPI } from '../services/api';
@@ -26,6 +27,7 @@ export default function TeacherDashboardPage() {
   const [exams, setExams] = useState(null);
   const [groups, setGroups] = useState(null);
   const [failed, setFailed] = useState(false);
+  const [watchingGuide, setWatchingGuide] = useState(false);
   const [selectedExamId, setSelectedExamId] = useState(null);
   // «مصحح الورق» صفحة ليها رابط. بعد أول فتحة بيفضل مكانه، فالسؤال المكتوب مايضيعش لو راح لصفحة تانية
   const location = useLocation();
@@ -125,6 +127,7 @@ export default function TeacherDashboardPage() {
       primaryAction={{ label: 'امتحان جديد', shortLabel: 'جديد', icon: Plus, onClick: () => navigate('/teacher/exams/new') }}
       context={{ label: teacher?.centerName ? 'السنتر' : 'الحساب', value: teacher?.centerName || teacher?.name || 'حساب المعلم' }}
       user={{ name: teacher?.name || 'المعلم', subtitle: teacher?.phone || 'حساب معلم' }}
+      onGuide={() => setWatchingGuide(true)}
       weakPassword={teacher?.weakPassword}
       onPasswordChanged={forgetWeakPassword}
       onLogout={handleLogout}
@@ -141,6 +144,7 @@ export default function TeacherDashboardPage() {
         />
       )}
     >
+      {watchingGuide && <GuideVideoModal onClose={() => setWatchingGuide(false)} />}
       {openStudentId && (
         <StudentProfile
           studentId={openStudentId}
@@ -176,6 +180,7 @@ export default function TeacherDashboardPage() {
               setSelectedExamId(id);
               window.scrollTo({ top: 0, behavior: 'instant' });
             }}
+            onWatchGuide={() => setWatchingGuide(true)}
             onOpenNewExam={() => navigate('/teacher/exams/new')}
             onRefresh={loadData}
           />

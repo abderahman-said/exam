@@ -160,6 +160,15 @@
     padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
   }
 
+  /* فيديو الشرح: في الصفحة الرئيسية وفي حساب المدرس */
+  .guide-video video { @apply block w-full h-auto rounded-2xl; aspect-ratio: 16 / 9; background: #111C4E; }
+  .guide-video ol { @apply mt-3 grid gap-1 sm:grid-cols-3 sm:gap-3; }
+  .guide-video button { @apply w-full min-h-[48px] px-3 flex items-center gap-3 rounded-xl text-right text-sm font-semibold transition-colors; }
+  .guide-video button:hover { background: #E3EBFB; }
+  .guide-video b { @apply inline-flex items-center justify-center w-7 h-7 shrink-0 rounded-full; background: #8FE3C4; color: #111C4E; }
+  .guide-video span { @apply flex-1; }
+  .guide-video time { @apply font-normal tabular; color: #434D75; }
+
   /* تنبيهات داخل الصفحة */
   .note { @apply rounded-lg px-4 py-3 text-sm bg-ink-100 text-ink-700; }
   .note-warn { @apply bg-warn-100 text-warn-700; }

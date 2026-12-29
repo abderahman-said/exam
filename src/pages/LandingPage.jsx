@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import Header from '../components/landing/Header';
 import Hero from '../components/landing/Hero';
 import PaperJourney from '../components/landing/PaperJourney';
+import VideoGuide from '../components/landing/VideoGuide';
 import Features from '../components/landing/Features';
 import Pricing from '../components/landing/Pricing';
 import Faq from '../components/landing/Faq';
@@ -56,6 +57,7 @@ export default function LandingPage() {
       <main>
         <Hero />
         <PaperJourney motion={motion} />
+        <VideoGuide />
         <Features motion={motion} />
         <Pricing motion={motion} />
         <Faq />

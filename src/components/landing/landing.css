@@ -152,6 +152,10 @@
 .lp-code .lp-btn { padding-inline: 24px; }
 .lp-code-close { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 60px; border-radius: 99px; }
 
+.lp-watch { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 12px; padding-inline: 12px; font-weight: 600; text-decoration: underline; text-underline-offset: 6px; }
+.lp-watch svg { flex: none; width: 24px; height: 24px; color: var(--lp-blue); }
+.lp-watch:hover { color: var(--lp-blue); }
+
 /* الزرارين وخانة الكود بيتبدلوا */
 .lp-swap { animation: lp-swap 300ms var(--lp-ease); }
 @keyframes lp-swap { from { opacity: 0; transform: scaleX(0.86); } }
@@ -200,6 +204,11 @@
 .lp-msg { padding: 14px 16px; background: var(--lp-white); border-radius: 16px 4px 16px 16px; font-size: 15px; line-height: 1.7; }
 .lp-msg div { margin-top: 10px; padding: 10px 12px; background: var(--lp-card); border-radius: 8px; }
 .lp-msg-reply { align-self: flex-end; padding: 9px 16px; background: var(--lp-navy); color: var(--lp-white); border-radius: 4px 16px 16px 16px; }
+
+/* ---------- فيديو الشرح ---------- */
+.lp-video { padding-top: 72px; }
+.lp-video .lp-h2 { text-align: center; }
+.lp-video .guide-video { max-width: 960px; margin-inline: auto; }
 
 /* ---------- المميزات ---------- */
 .lp-features { padding-block: 72px; }
@@ -488,6 +497,7 @@
   .lp #how-it-works { scroll-margin-top: max(0px, calc(50vh - 20rem)); }
   .lp-scenes { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .lp-features, .lp-pricing, .lp-faq { padding-block: 104px; }
+  .lp-video { padding-top: 104px; }
   .lp-cards { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 24px; }
   .lp-card { grid-column: span 2; }
   .lp-card-wide { grid-column: span 3; }
@@ -634,6 +644,7 @@
   .lp-unit, .lp-per, .lp-essays { font-size: 0.8125rem; }
   .lp-hero p { min-height: 6.8em; }
   .lp-hero-actions .lp-btn { padding-inline: 14px; font-size: 1rem; }
+  .lp-watch { padding-inline: 0; font-size: 0.9375rem; }
 }
 /* أصغر شاشات: السطر كله رابط، فالسهم مش ضروري */
 @media (max-width: 340px) {
