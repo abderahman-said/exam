@@ -23,8 +23,8 @@ const FILTERS = [
 ];
 
 /** مصاريف الطلاب عند المعلم: مراجعة الإيصالات، ومين دفع ومين لأ في كل شهر */
-export default function StudentFees({ onPendingChange, onOpenStudent }) {
-  const [data, setData] = useState(null);
+export default function StudentFees({ kept, onPendingChange, onOpenStudent }) {
+  const [data, setData] = useState(kept.fees || null);
   const [failed, setFailed] = useState(false);
   const [reviewing, setReviewing] = useState(null);
   const [filter, setFilter] = useState('ALL');
@@ -39,6 +39,8 @@ export default function StudentFees({ onPendingChange, onOpenStudent }) {
     try {
       const res = await studentFeesAPI.get(month);
       setData(res.data);
+      // الشهر الحالي بس، علشان الصفحة تفتح عليه كل مرة
+      if (!kept.fees || kept.fees.month === res.data.month) kept.fees = res.data;
       onPendingChange(res.data.pending.length);
     } catch (err) {
       if (!paymentsNotReady(err)) {

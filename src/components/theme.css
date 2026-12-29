@@ -46,6 +46,8 @@
 }
 
 /* ---------- الهيكل ---------- */
+/* مكان شريط التمرير محجوز، فالصفحة مابتتزقّش بين صفحة طويلة وصفحة قصيرة. للشاشة بس، علشان الورق المطبوع */
+@media screen { :root[data-theme='blue'] { scrollbar-gutter: stable; } }
 /* العلامة البيضا بتتزحلق للصفحة اللي اتفتحت، زي اختيارات الدخول */
 :root[data-theme='blue'] .shell-nav { position: relative; }
 :root[data-theme='blue'] .shell-nav::before { content: ''; position: absolute; inset: 0 0 auto; height: 44px; border-radius: 99px; background: #fff; transform: translateY(calc(var(--at) * 46px)); transition: transform 340ms var(--t-ease); }
@@ -58,7 +60,7 @@
 @media (max-width: 1023px) {
   /* كحلي فوق، والمحتوى ورقة طالعة من تحته */
   :root[data-theme='blue'] .shell-main { display: flex; flex-direction: column; min-height: calc(100dvh - 56px - env(safe-area-inset-top)); background: rgb(var(--ink-900)); animation: none; }
-  :root[data-theme='blue'] .shell-body { flex: 1; margin-top: 4px; background: rgb(var(--paper)); border-radius: 28px 28px 0 0; animation: t-rise 420ms var(--t-ease); }
+  :root[data-theme='blue'] .shell-body { flex: 1; margin-top: 4px; background: rgb(var(--paper)); border-radius: 28px 28px 0 0; box-shadow: 0 320px 0 rgb(var(--paper)); animation: t-rise 420ms var(--t-ease); }
   :root[data-theme='blue'] .shell-tab[aria-current] svg { box-sizing: content-box; padding: 4px 14px; margin-block: -4px; border-radius: 99px; background: rgb(var(--ink-200)); animation: t-tab 300ms var(--t-ease); }
 }
 @media (min-width: 1024px) {
@@ -89,6 +91,8 @@
 .t-tabs button span { font-weight: 400; opacity: 0.8; }
 
 .t-row { animation: t-row 360ms calc(var(--n) * 45ms) var(--t-ease) backwards; }
+/* بعد أول تنقّل الصفحة كلها بتظهر مرة واحدة، والصفوف مابتتحركش لوحدها تاني */
+[data-moved] .t-row { animation: none; }
 @keyframes t-row { from { opacity: 0; transform: translateY(14px); } }
 
 .t-count { display: inline-flex; align-items: center; justify-content: center; min-width: 40px; height: 32px; padding-inline: 10px; border-radius: 99px; background: #8FE3C4; color: rgb(var(--ink-900)); font-weight: 700; }

@@ -100,7 +100,7 @@ export default function StudentDashboard({ data, onData: setData, onStartExam, o
   const openResult = (attemptId) => {
     setActiveTab('completed');
     setParams({ result: attemptId });
-    window.scrollTo({ top: 0 });
+    window.scrollTo({ top: 0, behavior: 'instant' });
   };
   const [errorSubjectFilter, setErrorSubjectFilter] = useState('ALL');
   

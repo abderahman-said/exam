@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import { KeyRound, LogOut } from 'lucide-react';
 import ChangePasswordModal from './ChangePassword';
 import Logo from './Logo';
@@ -12,6 +12,7 @@ import Logo from './Logo';
  * tools : [{ id, label, shortLabel?, icon, onClick }]  أدوات إضافية
  * primaryAction : { label, shortLabel?, icon, onClick }
  * hero : رأس الصفحة، على الموبايل جوه الشريط الكحلي وفوق التنبيهات
+ * view : اسم الصفحة المفتوحة. لما يتغيّر المحتوى بيظهر بهدوء بدل ما ينط
  * weakPassword : داخل بكلمة مرور سهلة، فبيظهر تنبيه لحد ما يغيّرها
  */
 export default function AppShell({
@@ -26,6 +27,7 @@ export default function AppShell({
   onLogout,
   onBrandClick,
   hero = null,
+  view,
   children,
   contentClassName = '',
 }) {
@@ -40,8 +42,35 @@ export default function AppShell({
   const hasTabBar = tabItems.length > 1 || (primaryAction && tabItems.length > 0);
   const half = Math.ceil(tabItems.length / 2);
 
+  const sheetRef = useRef(null);
+  const contentRef = useRef(null);
+  const heroRef = useRef(null);
+  const shownView = useRef(view);
+  const sheetTop = useRef(null); // مكان الورقة قبل الضغطة، علشان تتحرك منه
+
+  useLayoutEffect(() => {
+    if (shownView.current === view) return;
+    shownView.current = view;
+    const from = sheetTop.current;
+    sheetTop.current = null;
+    const sheet = sheetRef.current;
+    sheet.parentElement.dataset.moved = '';
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    const appear = [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }];
+    contentRef.current.animate(appear, { duration: 220, easing: 'ease-out' });
+    heroRef.current?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' });
+
+    // الموبايل: الورقة بتطلع أو تنزل لمكانها الجديد تحت الشريط الكحلي
+    if (from === null || window.matchMedia('(min-width: 1024px)').matches) return;
+    const headerBottom = sheet.parentElement.previousElementSibling.getBoundingClientRect().bottom;
+    const distance = Math.max(from, headerBottom) - Math.max(sheet.getBoundingClientRect().top, headerBottom);
+    if (Math.abs(distance) < 8) return;
+    sheet.animate([{ transform: `translateY(${distance}px)` }, { transform: 'none' }], { duration: 320, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' });
+  }, [view]);
+
   return (
-    <div className="min-h-screen bg-paper text-ink">
+    <div className="min-h-screen bg-paper text-ink" onClickCapture={() => { sheetTop.current = sheetRef.current.getBoundingClientRect().top; }}>
       {changingPassword && <ChangePasswordModal tokenKey={tokenKey} onClose={() => setChangingPassword(false)} onChanged={onPasswordChanged} />}
 
       {/* ================= القائمة الجانبية (lg+) ================= */}
@@ -109,9 +138,9 @@ export default function AppShell({
 
       {/* ================= المحتوى ================= */}
       <main className={`shell-main lg:mr-60 animate-fade-in ${contentClassName}`}>
-        {hero && <div className="bg-ink lg:bg-transparent text-white lg:text-ink px-4 sm:px-6 lg:px-10 pt-3 pb-5 lg:pt-10 lg:pb-0"><div className="mx-auto max-w-6xl">{hero}</div></div>}
-        <div className={`shell-body px-4 sm:px-6 lg:px-10 py-5 sm:py-8 ${hasTabBar ? 'pb-28 lg:pb-12' : ''}`}>
-        <div className="mx-auto max-w-6xl">
+        {hero && <div className="bg-ink lg:bg-transparent text-white lg:text-ink px-4 sm:px-6 lg:px-10 pt-3 pb-5 lg:pt-10 lg:pb-0"><div ref={heroRef} className="mx-auto max-w-6xl">{hero}</div></div>}
+        <div ref={sheetRef} className={`shell-body px-4 sm:px-6 lg:px-10 py-5 sm:py-8 ${hasTabBar ? 'pb-28 lg:pb-12' : ''}`}>
+        <div ref={contentRef} className="mx-auto max-w-6xl">
           {weakPassword && (
             <div className="note note-warn mb-6 flex flex-col sm:flex-row sm:items-center gap-3">
               <p className="flex-1">كلمة المرور بتاعتك سهلة وأي حد يخمّنها. غيّرها علشان تحمي درجات طلابك.</p>
