@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, CheckCircle2 } from 'lucide-react';
 import { studentAPI } from '../services/api';
 import { answersLabel } from '../utils/arabicCount';
 import { answersNote } from '../utils/examDates';
@@ -62,6 +62,7 @@ export default function StudentResult({ attemptId, version, onBack, onExplain, o
   const count = (state) => questions.filter((q) => q.state === state).length;
   const blank = questions.filter((q) => !q.studentAnswer && !q.hasAnswerPhoto).length;
   const passed = result.percentage >= 50;
+  const allGraded = ungraded === 0 && pendingReview === 0;
   const degree = ungraded > 0
     ? { label: 'درجتك', value: gradingLabel(result) }
     : { label: pendingReview > 0 ? 'درجتك المبدئية' : 'درجتك', value: result.score, unit: `من ${result.totalDegree}`, tone: pendingReview > 0 ? 'text-ink' : passed ? 'text-grade' : 'text-pen' };
@@ -85,14 +86,22 @@ export default function StudentResult({ attemptId, version, onBack, onExplain, o
       </div>
 
       <div className="space-y-3 mb-5">
-        {answersHidden && (
-          <p className="note">{answersNote(result.answersAt)} وقتها هتشوف هنا الصح والغلط في كل سؤال. دلوقتي دي إجاباتك زي ما سلّمتها.</p>
-        )}
         {ungraded > 0 && (
           <p className="note" role="status">{answersLabel(ungraded)} {result.autoGrading > 0 ? 'لسه بتتصحّح. الدرجة هتظهر هنا لوحدها.' : 'مستنية مدرسك يصحّحها.'}</p>
         )}
         {pendingReview > 0 && ungraded === 0 && (
           <p className="note">{answersLabel(pendingReview)} مدرسك لسه هيراجعها، والدرجة ممكن تتغيّر.</p>
+        )}
+        {answersHidden && (
+          <div className="note">
+            {allGraded && (
+              <p className="mb-1 flex items-center gap-2 text-base font-bold text-ink">
+                <CheckCircle2 className="w-5 h-5 shrink-0 text-grade" aria-hidden="true" />
+                امتحانك اتصحّح، ودرجتك {result.score} من {result.totalDegree}
+              </p>
+            )}
+            <p>{answersNote(result.answersAt)} وقتها هتعرف هنا أنهي سؤال صح وأنهي غلط. اللي تحت دي إجاباتك زي ما سلّمتها.</p>
+          </div>
         )}
       </div>
 
