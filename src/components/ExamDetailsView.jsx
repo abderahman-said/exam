@@ -2,12 +2,13 @@ import React, { useState, useEffect, useRef } from 'react';
 import { answersLabel, marksLabel, minutesLabel, questionsLabel, studentsLabel, timesLabel } from '../utils/arabicCount';
 import {
   AlertTriangle, ArrowRight, Camera, Check, Copy, CopyPlus, Download, Image as ImageIcon,
-  MessageSquare, Pencil, Printer, Share2, Shuffle, Sparkles, Trash2,
+  MessageCircleQuestion, MessageSquare, Pencil, Printer, Share2, Shuffle, Sparkles, Trash2,
 } from 'lucide-react';
 import { examsAPI, BACKEND_URL } from '../services/api';
 import { createParentResultWhatsAppLink, createExamShareWhatsAppLink } from '../utils/whatsapp';
 import DuplicateExamModal from './DuplicateExamModal';
 import AnswerSheet from './AnswerSheet';
+import ExamAssistant from './ExamAssistant';
 import ExamSchedule from './ExamSchedule';
 import MathText, { MathBlock } from './MathText';
 import QuestionsEditor from './QuestionsEditor';
@@ -31,6 +32,9 @@ export default function ExamDetailsView({ examId, onBack, onOpenStudent, onOpenE
   const [showSendResults, setShowSendResults] = useState(false);
   const [sentResults, markSent] = useSentResults(examId);
   const [selectedAttemptForDetails, setSelectedAttemptForDetails] = useState(null);
+  // مساعد المدرس: { attempt } لطالب معيّن، أو {} للامتحان كله. لكل واحد محادثته
+  const [assistant, setAssistant] = useState(null);
+  const [chats, setChats] = useState({});
 
   // حالات النماذج والموديلات الأربعة
   const [showModels, setShowModels] = useState(false);
@@ -548,6 +552,12 @@ export default function ExamDetailsView({ examId, onBack, onOpenStudent, onOpenE
             <Sparkles className="w-4 h-4" />
             صحّح مقالي
           </button>
+          {attempts.length > 0 && (
+            <button type="button" onClick={() => setAssistant({})} className="btn-outline">
+              <MessageCircleQuestion className="w-4 h-4" />
+              اسأل عن النتايج
+            </button>
+          )}
 
           <div className="flex items-center gap-1 h-11 rounded-lg border border-rule bg-white pr-4 pl-1">
             <span className="text-xs text-ink-500">كود الطلاب</span>
@@ -1130,6 +1140,17 @@ export default function ExamDetailsView({ examId, onBack, onOpenStudent, onOpenE
             description={`${selectedAttemptForDetails.score} من ${exam.totalDegree}${selectedAttemptForDetails.tabSwitchCount ? `، خرج من الشاشة ${selectedAttemptForDetails.tabSwitchCount} مرات` : ''}`}
             onClose={() => setSelectedAttemptForDetails(null)}
           />
+          <button
+            type="button"
+            onClick={() => {
+              setAssistant({ attempt: selectedAttemptForDetails });
+              setSelectedAttemptForDetails(null);
+            }}
+            className="btn-outline btn-sm mt-4"
+          >
+            <MessageCircleQuestion className="w-4 h-4" />
+            اسأل عن تصحيحه
+          </button>
           <ol className="mt-5 border-t border-rule divide-y divide-rule">
             {exam.questions.map((q) => {
               const ans = selectedAttemptForDetails.answers?.find(a => a.questionId === q.id);
@@ -1256,6 +1277,23 @@ export default function ExamDetailsView({ examId, onBack, onOpenStudent, onOpenE
             })}
           </ol>
         </Modal>
+      )}
+
+      {assistant && (
+        <ExamAssistant
+          exam={exam}
+          attempt={assistant.attempt}
+          messages={chats[assistant.attempt?.id || 'exam'] || []}
+          onMessages={(update) => setChats((prev) => {
+            const key = assistant.attempt?.id || 'exam';
+            return { ...prev, [key]: update(prev[key] || []) };
+          })}
+          onClose={() => {
+            // يرجع لإجابات الطالب اللي كان فاتحها
+            if (assistant.attempt) setSelectedAttemptForDetails(assistant.attempt);
+            setAssistant(null);
+          }}
+        />
       )}
 
       {showDuplicateModal && (
