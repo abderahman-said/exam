@@ -10,7 +10,8 @@ import PaperItems from './PaperItems';
 import PhotoButtons from './PhotoButtons';
 
 const MAX_PAPERS = 60;
-const AT_ONCE = 2; // ورقتين مع بعض: أكتر من كده بيعدّي حد طلبات الدقيقة
+const AT_ONCE = 2; // طلبين مع بعض: أكتر من كده بيعدّي حد طلبات الدقيقة
+const IMAGES_TOGETHER = 4; // كذا ورقة في الطلب الواحد، علشان حصة Gemini بالطلب
 const round = (n) => Math.round(n * 100) / 100;
 const scoreOf = (paper) => round(paper.items.reduce((sum, item) => sum + item.awarded, 0));
 const waitingOf = (paper) => paper.items.filter((item) => item.needsReview).length;
@@ -99,25 +100,34 @@ export default function ClassGrader() {
     setRunning(true);
     setError('');
     const queue = toGrade.map((p) => p.id);
+    const together = Math.max(1, Math.floor(IMAGES_TOGETHER / perPaper));
     let stopped = false;
     const worker = async () => {
       while (queue.length > 0 && !stopped) {
-        const id = queue.shift();
-        const paper = papersRef.current.find((p) => p.id === id);
-        if (!paper) continue;
-        patch(id, { status: 'grading', error: '' });
-        try {
-          const { data } = await examsAPI.gradeKeyedPaper(examId, await fitInRequest(paper.images));
-          const { studentName, match, items, weakRead } = data.paper;
-          patch(id, { status: 'done', items, weakRead, name: match?.name || studentName, phone: match?.parentPhone || '', known: Boolean(match) });
-        } catch (err) {
-          const message = err.response?.data?.error || 'الورقة مااتصحّحتش. راجع النت وجرّب تاني.';
+        const batch = queue.splice(0, together).map((id) => papersRef.current.find((p) => p.id === id)).filter(Boolean);
+        if (batch.length === 0) continue;
+        const fail = (id, message, status) => {
           patch(id, { status: 'failed', error: message });
           // الرصيد أو الباقة أو الدخول: باقي الورق هيرجع بنفس الرد
-          if ([401, 403].includes(err.response?.status)) {
+          if ([401, 403].includes(status)) {
             stopped = true;
             setError(message);
           }
+        };
+        batch.forEach(({ id }) => patch(id, { status: 'grading', error: '' }));
+        try {
+          const images = await fitInRequest(batch.flatMap((p) => p.images));
+          let from = 0;
+          const pages = batch.map((p) => images.slice(from, from += p.images.length));
+          const { data } = await examsAPI.gradeKeyedPapers(examId, pages);
+          batch.forEach(({ id }, i) => {
+            const { error: message, status, studentName, match, items, weakRead } = data.papers[i];
+            if (message) fail(id, message, status);
+            else patch(id, { status: 'done', items, weakRead, name: match?.name || studentName, phone: match?.parentPhone || '', known: Boolean(match) });
+          });
+        } catch (err) {
+          const message = err.response?.data?.error || 'الورقة مااتصحّحتش. راجع النت وجرّب تاني.';
+          batch.forEach(({ id }) => fail(id, message, err.response?.status));
         }
       }
     };

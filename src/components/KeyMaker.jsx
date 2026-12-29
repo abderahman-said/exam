@@ -57,7 +57,7 @@ export default function KeyMaker({ onSaved, onCancel }) {
     return undefined;
   };
 
-  const change = (index, patch) => setQuestions((old) => old.map((q, i) => (i === index ? { ...q, ...patch, doubts: [] } : q)));
+  const change = (index, patch) => setQuestions((old) => old.map((q, i) => (i === index ? { ...q, ...patch, doubts: [], known: q.known && Object.keys(patch).every((field) => field === 'degree') } : q)));
 
   const save = async () => {
     if (!title.trim()) return setError('اكتب اسم الامتحان');
@@ -87,6 +87,7 @@ export default function KeyMaker({ onSaved, onCancel }) {
   };
 
   const doubts = questions.filter((q) => q.doubts.length > 0).length;
+  const known = questions.filter((q) => q.known).length;
   return (
     <section className="sheet sheet-pad space-y-5 max-w-3xl" aria-labelledby="key-title">
       <div className="flex items-start justify-between gap-3">
@@ -108,6 +109,7 @@ export default function KeyMaker({ onSaved, onCancel }) {
           <p className={doubts > 0 ? 'note note-warn' : 'note'}>
             راجع إجابات {questionsLabel(questions.length)}{doubts > 0 && `، وابدأ بالمتعلّم بالأصفر (${doubts})`}. أي غلطة هنا هتتكرر في ورق كل الطلبة. {notes.join(' ')}
           </p>
+          {known > 0 && <p className="note">{questionsLabel(known)} عندك من امتحان قديم، فحطّينا إجابتك المحفوظة.</p>}
           <div>
             <label htmlFor="key-name" className="field-label">اسم الامتحان</label>
             <input id="key-name" type="text" value={title} onChange={(e) => setTitle(e.target.value)} className="field" />
