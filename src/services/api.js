@@ -89,6 +89,8 @@ export const examsAPI = {
   exportExcel: (id) => api.get(`/exams/${id}/export-excel`, { responseType: 'blob' }),
   omrScanSubmit: (id, data) => api.post(`/exams/${id}/omr-scan`, data),
   aiGradeEssay: (data) => api.post('/exams/ai-grade-essay', data),
+  // صفحات ورقة طالب واحد. { images, modelAnswer, questionDegree }
+  aiGradePaper: (data) => api.post('/exams/ai-grade-paper', data),
   // صفحة واحدة في الطلب
   aiExtractQuestions: (page) => {
     const data = new FormData();
