@@ -71,7 +71,7 @@ export default function TeacherDashboardPage() {
       setFailed(true);
       if (err.response?.status === 401 || err.response?.status === 403) {
         localStorage.removeItem('teacher_token');
-        navigate('/teacher/login');
+        navigate('/teacher/login', { state: { reason: err.response.data?.error } });
       }
     }
   };

@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { authAPI } from '../services/api';
 import AuthLayout, { AuthField, FormError, SubmitButton } from '../components/AuthLayout';
 import PasswordInput from '../components/PasswordInput';
@@ -22,7 +22,7 @@ export default function TeacherLoginPage() {
   const [password, setPassword] = useState('');
   const [phoneError, setPhoneError] = useState('');
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(useLocation().state?.reason || ''); // خرج من حسابه لوحده: ليه
   const phoneRef = useRef(null);
 
   const checkPhone = () => {

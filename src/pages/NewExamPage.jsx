@@ -16,6 +16,7 @@ import NumberInput from '../components/NumberInput';
 import { examsAPI, groupsAPI, subscriptionAPI } from '../services/api';
 import { createExamShareWhatsAppLink } from '../utils/whatsapp';
 import { daysFromNow, endOfDayISO, formatDeadline, toDateTimeInput, toDayInput } from '../utils/examDates';
+import { forgetRequest, requestIdFor } from '../utils/requestId';
 import { clearDraft, draftOwner, loadDraft, saveDraft, saveDraftFiles } from '../utils/examDraft';
 import { LETTERS as letters, countBlanks, findProblem, mergePages, namesQuestionNumber, newQuestion } from '../utils/extraction';
 import { fileToSheetImage, fitFigures } from '../utils/image';
@@ -721,8 +722,11 @@ export default function NewExamPage() {
         return;
       }
 
+      const publishId = `publish:${owner || ''}`;
+      formData.append('requestId', requestIdFor(publishId, formData));
       const res = await examsAPI.create(formData);
       const newExam = res.data.exam;
+      forgetRequest(publishId);
       pendingDraftRef.current = null;
       setDraftReady(false);
       if (owner) clearDraft(owner).catch(() => {});

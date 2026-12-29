@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { authAPI } from '../services/api';
 import { ChangePasswordForm } from '../components/ChangePassword';
 import AuthLayout, { AuthField, FormError, SubmitButton } from '../components/AuthLayout';
@@ -13,7 +13,7 @@ export default function StudentLoginPage() {
   const [password, setPassword] = useState('');
   const [examCode, setExamCode] = useState('');
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(useLocation().state?.reason || ''); // خرج من حسابه لوحده: ليه
   const [pending, setPending] = useState(null); // دخل بكلمة مرور افتراضية
 
   const enter = (token, user) => {

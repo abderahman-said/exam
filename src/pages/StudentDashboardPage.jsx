@@ -49,11 +49,13 @@ export default function StudentDashboardPage() {
     navigate(`/student/exam/${code}`);
   };
 
-  const handleLogout = () => {
+  // reason: السيرفر قفل الجلسة، وصفحة الدخول بتقول ليه
+  const leave = (reason) => {
     localStorage.removeItem('student_token');
     localStorage.removeItem('student_user');
-    navigate('/student/login');
+    navigate('/student/login', reason ? { state: { reason } } : undefined);
   };
+  const handleLogout = () => leave();
 
   const openChat = (question = null) => {
     setChatContextQuestion(question);
@@ -94,7 +96,7 @@ export default function StudentDashboardPage() {
         fees={fees}
         onFeesReload={loadFees}
         onStartExam={handleStartExam}
-        onLogout={handleLogout}
+        onExpired={leave}
         onOpenChatWithQuestion={(questionContext) => openChat(questionContext)}
       />
 

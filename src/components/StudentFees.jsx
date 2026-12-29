@@ -89,6 +89,7 @@ export default function StudentFees({ kept, onPendingChange, onOpenStudent }) {
 
   const { month, months, pending, students, summary, collection } = data;
   const hasAccounts = Boolean(collection.instapayHandle || collection.vodafoneCash);
+  const hasFee = data.fee > 0;
   const groups = [...new Map(students.map((s) => [s.groupId, s.groupName]))];
   const shown = students.filter((s) => FILTERS.find((f) => f.id === filter).match(s)
     && (group === 'ALL' || s.groupId === group)
@@ -138,16 +139,19 @@ export default function StudentFees({ kept, onPendingChange, onOpenStudent }) {
         stats={[
           { label: 'اتحصّل', value: summary.collected.toLocaleString(), unit: 'ج.م', tone: 'text-grade-700', hint: monthLabel(month) },
           { label: 'دفعوا', value: summary.paid, unit: `من ${students.length}`, hint: summary.exempt ? `و${studentsLabel(summary.exempt)} معفي` : undefined },
-          { label: 'مادفعوش', value: summary.unpaid, tone: summary.unpaid ? 'text-pen' : undefined },
+          { label: 'مادفعوش', value: hasFee ? summary.unpaid : 'لسه', hint: hasFee ? undefined : 'حدّد الاشتراك الأول', tone: summary.unpaid ? 'text-pen' : undefined },
           { label: 'إيصالات منتظرة', value: pending.length, hint: 'في كل الشهور' },
         ]}
       />
 
-      {!hasAccounts && (
+      {!(hasFee && hasAccounts) && (
         <>
           <p className="note note-warn flex items-start gap-2">
             <AlertTriangle className="w-4 h-4 shrink-0 mt-1" aria-hidden="true" />
-            ضيف حساب انستاباي أو رقم فودافون كاش، علشان طلابك يقدروا يدفعوا ويبعتوا الإيصال.
+            <span>
+              {!hasFee && 'حدّد اشتراك الطالب في الشهر، علشان يظهر لطلابك وتعرف مين دفع ومين لأ. '}
+              {!hasAccounts && 'ضيف حساب انستاباي أو رقم فودافون كاش، علشان طلابك يقدروا يدفعوا ويبعتوا الإيصال.'}
+            </span>
           </p>
           {settings}
         </>
@@ -184,13 +188,15 @@ export default function StudentFees({ kept, onPendingChange, onOpenStudent }) {
           <h2 id="fees-title" className="text-base font-bold text-ink">طلابك في {monthLabel(month)}</h2>
           {students.length > 0 && (
             <div className="flex flex-col sm:flex-row sm:flex-wrap gap-2">
-              <div className="flex gap-2" role="group" aria-label="حالة الدفع">
-                {FILTERS.map((f) => (
-                  <button key={f.id} type="button" onClick={() => setFilter(f.id)} aria-pressed={filter === f.id} className={`${filter === f.id ? 'btn-ink' : 'btn-outline'} btn-sm flex-1 sm:flex-none`}>
-                    {f.label}
-                  </button>
-                ))}
-              </div>
+              {hasFee && (
+                <div className="flex gap-2" role="group" aria-label="حالة الدفع">
+                  {FILTERS.map((f) => (
+                    <button key={f.id} type="button" onClick={() => setFilter(f.id)} aria-pressed={filter === f.id} className={`${filter === f.id ? 'btn-ink' : 'btn-outline'} btn-sm flex-1 sm:flex-none`}>
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+              )}
               {groups.length > 1 && (
                 <select value={group} onChange={(e) => setGroup(e.target.value)} aria-label="المجموعة" className="field sm:w-56">
                   <option value="ALL">كل المجموعات</option>
@@ -216,7 +222,7 @@ export default function StudentFees({ kept, onPendingChange, onOpenStudent }) {
                 <div className="min-w-0">
                   <p className="flex items-center gap-2 flex-wrap text-sm font-semibold text-ink">
                     <button type="button" onClick={() => onOpenStudent(s.id)} title="افتح ملف الطالب" className="text-right underline decoration-rule-strong underline-offset-4 hover:text-brand-700 hover:decoration-brand">{s.name}</button>
-                    <span className={STATES[s.state].chip}>{STATES[s.state].label}</span>
+                    {(hasFee || s.state !== 'DUE') && <span className={STATES[s.state].chip}>{STATES[s.state].label}</span>}
                   </p>
                   <p className="mt-0.5 text-xs text-ink-500 tabular">
                     {s.groupName}
@@ -227,9 +233,9 @@ export default function StudentFees({ kept, onPendingChange, onOpenStudent }) {
                 <div className="flex items-center flex-wrap gap-2 shrink-0">
                   {(s.state === 'DUE' || s.state === 'REJECTED') && (
                     <>
-                      <button type="button" disabled={saving === s.id} onClick={() => mark(s, 'CASH')} className="btn-outline btn-sm">دفع كاش</button>
+                      {hasFee && <button type="button" disabled={saving === s.id} onClick={() => mark(s, 'CASH')} className="btn-outline btn-sm">دفع كاش</button>}
                       <button type="button" disabled={saving === s.id} onClick={() => mark(s, 'EXEMPT')} className="btn-ghost btn-sm">معفي</button>
-                      {s.parentPhone && (
+                      {hasFee && s.parentPhone && (
                         <a href={createFeeReminderLink(s, data)} target="_blank" rel="noreferrer" className="btn-ghost btn-sm">
                           <MessageCircle className="w-4 h-4" />
                           فكّره
@@ -252,7 +258,7 @@ export default function StudentFees({ kept, onPendingChange, onOpenStudent }) {
         )}
       </section>
 
-      {hasAccounts && settings}
+      {hasFee && hasAccounts && settings}
 
       {reviewing && (
         <ReceiptModal

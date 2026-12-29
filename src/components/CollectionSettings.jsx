@@ -2,11 +2,14 @@ import React, { useState } from 'react';
 import { subscriptionAPI } from '../services/api';
 import { notify } from './Feedback';
 
-const PRESETS = [30, 45, 50, 75, 100, 150];
+const PRESETS = [50, 100, 150, 200, 300, 400];
+const MIN_FEE = 10;
+const MAX_FEE = 2000; // نفس حد السيرفر
 
-/** سعر الشهر، والحسابات اللي الطلاب بيحوّلوا عليها للمعلم */
+/** سعر الشهر، والحسابات اللي الطلاب بيحوّلوا عليها للمعلم. fee صفر: لسه ماحددش */
 export default function CollectionSettings({ fee, collection, onSaved }) {
-  const [price, setPrice] = useState(String(fee));
+  const saved = fee > 0 ? String(fee) : '';
+  const [price, setPrice] = useState(saved);
   const [priceError, setPriceError] = useState('');
   const [savingPrice, setSavingPrice] = useState(false);
   const [accounts, setAccounts] = useState(collection);
@@ -21,8 +24,8 @@ export default function CollectionSettings({ fee, collection, onSaved }) {
   const savePrice = async (e) => {
     e.preventDefault();
     const value = Number(price);
-    if (!(value >= 10 && value <= 200)) {
-      setPriceError('اكتب مبلغ من 10 لـ 200 جنيه');
+    if (!(value >= MIN_FEE && value <= MAX_FEE)) {
+      setPriceError(`اكتب مبلغ من ${MIN_FEE} لـ ${MAX_FEE} جنيه`);
       return;
     }
     setSavingPrice(true);
@@ -78,15 +81,15 @@ export default function CollectionSettings({ fee, collection, onSaved }) {
         </button>
       </form>
 
-      <form onSubmit={savePrice} className="sheet-pad space-y-3">
-        <label htmlFor="student-fee" className="field-label mb-0">اشتراك الطالب في الشهر (من 10 لـ 200 ج.م)</label>
+      <form onSubmit={savePrice} noValidate className="sheet-pad space-y-3">
+        <label htmlFor="student-fee" className="field-label mb-0">اشتراك الطالب في الشهر</label>
         <div className="flex flex-col sm:flex-row gap-2">
           <div className="relative sm:w-56">
             <input
               id="student-fee"
               type="number"
-              min="10"
-              max="200"
+              min={MIN_FEE}
+              max={MAX_FEE}
               step="1"
               value={price}
               onChange={(e) => changePrice(e.target.value)}
@@ -96,7 +99,7 @@ export default function CollectionSettings({ fee, collection, onSaved }) {
             />
             <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs text-ink-500 pointer-events-none">ج.م</span>
           </div>
-          <button type="submit" disabled={savingPrice || price === String(fee)} className="btn-primary">
+          <button type="submit" disabled={savingPrice || price === saved} className="btn-primary">
             {savingPrice ? 'بنحفظ…' : 'احفظ السعر'}
           </button>
         </div>

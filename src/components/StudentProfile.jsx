@@ -72,7 +72,7 @@ export default function StudentProfile({ studentId, onBack, onOpenExam, onFeesCh
   const { student, summary, exams, missed, types, mistakes, fees } = data;
   const graded = exams.filter((e) => e.percentage !== null);
   const shownExams = allExams ? exams : exams.slice(0, PER_PAGE);
-  const owed = fees.months.filter((m) => m.state === 'DUE' || m.state === 'REJECTED');
+  const owed = fees.months.filter((m) => fees.fee > 0 && (m.state === 'DUE' || m.state === 'REJECTED'));
 
   const payCash = async (month) => {
     if (!(await confirmAction({
@@ -102,7 +102,7 @@ export default function StudentProfile({ studentId, onBack, onOpenExam, onFeesCh
     },
     { label: 'امتحانات حلّها', value: summary.taken },
     { label: 'امتحانات فاتته', value: summary.missed, tone: summary.missed ? 'text-pen' : undefined },
-    { label: 'شهور عليه', value: owed.length, tone: owed.length ? 'text-pen' : undefined, hint: owed.length ? `${(owed.length * fees.fee).toLocaleString()} ج.م` : 'مفيش متأخرات' },
+    { label: 'شهور عليه', value: owed.length, tone: owed.length ? 'text-pen' : undefined, hint: owed.length ? `${(owed.length * fees.fee).toLocaleString()} ج.م` : fees.fee > 0 ? 'مفيش متأخرات' : 'الاشتراك لسه ماتحددش' },
   ];
 
   return (
@@ -199,6 +199,7 @@ export default function StudentProfile({ studentId, onBack, onOpenExam, onFeesCh
           <section className="sheet" aria-labelledby="profile-fees">
             <h2 id="profile-fees" className="px-4 sm:px-5 py-4 border-b border-rule text-base font-bold text-ink">المصاريف</h2>
             <ul className="divide-y divide-rule">
+              {fees.months.length === 0 && <li className="px-4 sm:px-5 py-4 text-sm text-ink-600">حدّد اشتراك الطالب في الشهر من صفحة «مصاريف الطلاب»، والشهور هتظهر هنا.</li>}
               {fees.months.map((m) => (
                 <li key={m.month} className="px-4 sm:px-5 py-3 flex items-center justify-between gap-3">
                   <div className="min-w-0">
@@ -207,7 +208,7 @@ export default function StudentProfile({ studentId, onBack, onOpenExam, onFeesCh
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
                     <span className={FEES[m.state].chip}>{FEES[m.state].label}</span>
-                    {(m.state === 'DUE' || m.state === 'REJECTED') && (
+                    {fees.fee > 0 && (m.state === 'DUE' || m.state === 'REJECTED') && (
                       <button type="button" disabled={saving === m.month} onClick={() => payCash(m.month)} className="btn-outline btn-sm" aria-label={`سجّل دفع كاش عن ${monthLabel(m.month)}`}>
                         <Banknote className="w-4 h-4" />
                         كاش

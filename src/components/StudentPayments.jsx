@@ -15,7 +15,7 @@ const STATES = {
 const needsPayment = (m) => m.state === 'DUE' || m.state === 'REJECTED';
 
 /** هل الشهر الحالي لسه مادفعش عند أي معلم بيستقبل تحويلات؟ */
-export const hasDueFees = (fees) => Boolean(fees?.memberships?.some((m) => teacherAccounts(m.teacher).length > 0 && needsPayment(m.months[0])));
+export const hasDueFees = (fees) => Boolean(fees?.memberships?.some((m) => m.fee > 0 && teacherAccounts(m.teacher).length > 0 && needsPayment(m.months[0])));
 
 /** مصاريف الطالب: بطاقة لكل مجموعة، يحوّل للمعلم ويرفع الإيصال ويتابع الرد */
 export default function StudentPayments({ fees, onReload }) {
@@ -65,6 +65,8 @@ function FeeCard({ membership, showName, onView, onReload }) {
   const { studentId, studentName, groupName, subject, teacher, fee, months, history } = membership;
   const [paying, setPaying] = useState('');
   const accounts = teacherAccounts(teacher);
+  const hasFee = fee > 0; // صفر: المعلم لسه ماحددش
+  const shown = months.filter((m) => hasFee || m.payment);
   const older = history.filter((p) => !months.some((m) => m.month === p.month));
 
   const send = async (form) => {
@@ -81,14 +83,22 @@ function FeeCard({ membership, showName, onView, onReload }) {
           <h2 className="text-base font-bold text-ink">{teacher.name}</h2>
           <p className="text-xs text-ink-500">{[showName && studentName, subject, groupName].filter(Boolean).join('، ')}</p>
         </div>
-        <p className="shrink-0 text-left">
-          <span className="block text-xs text-ink-500">اشتراك الشهر</span>
-          <span className="text-base font-bold text-ink tabular">{fee.toLocaleString()} ج.م</span>
-        </p>
+        {hasFee && (
+          <p className="shrink-0 text-left">
+            <span className="block text-xs text-ink-500">اشتراك الشهر</span>
+            <span className="text-base font-bold text-ink tabular">{fee.toLocaleString()} ج.م</span>
+          </p>
+        )}
       </div>
 
+      {!hasFee && (
+        <p className="px-4 sm:px-6 py-4 text-sm text-ink-600">
+          المعلم لسه ماحددش مبلغ الاشتراك هنا، فمفيش حاجة مطلوبة منك في الصفحة دي.
+        </p>
+      )}
+
       <ul className="divide-y divide-rule">
-        {months.map((m) => (
+        {shown.map((m) => (
           <li key={m.month} className="px-4 sm:px-6 py-4 space-y-3">
             <div className="flex items-center justify-between gap-3">
               <h3 className="text-sm font-semibold text-ink">{monthLabel(m.month)}</h3>
@@ -100,7 +110,7 @@ function FeeCard({ membership, showName, onView, onReload }) {
             {(m.state === 'PENDING' || (m.state === 'PAID' && m.payment.method !== 'CASH')) && (
               <button type="button" onClick={() => onView(m.payment)} className="btn-outline btn-sm">شوف الإيصال</button>
             )}
-            {needsPayment(m) && accounts.length > 0 && (paying === m.month ? (
+            {hasFee && needsPayment(m) && accounts.length > 0 && (paying === m.month ? (
               <div className="animate-fade-in space-y-4">
                 {teacher.paymentInstructions && (
                   <p className="note whitespace-pre-line"><strong className="font-semibold">من المعلم:</strong> {teacher.paymentInstructions}</p>
@@ -117,7 +127,7 @@ function FeeCard({ membership, showName, onView, onReload }) {
         ))}
       </ul>
 
-      {accounts.length === 0 && (
+      {hasFee && accounts.length === 0 && (
         <p className="px-4 sm:px-6 pb-5 text-sm text-ink-600">
           المعلم لسه مضافش حساب للتحويل. كلّمه {teacher.phone && <bdi dir="ltr">{teacher.phone}</bdi>} علشان تعرف طريقة الدفع.
         </p>
