@@ -26,5 +26,11 @@ export const formatDeadline = (date) =>
   new Date(date).toLocaleString('ar-EG-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' });
 
 /** at = null يعني المدرس هو اللي بيظهرها بنفسه */
-export const answersNote = (at) =>
+export const answersWhen = (at) =>
   at ? `الإجابات الصح هتظهر ${formatDeadline(at)}.` : 'الإجابات الصح هتظهر لما المدرس يفتحها.';
+
+/** ومعاها السبب، علشان محدش يفتكر إن الامتحان لسه ماتصحّحش */
+export const answersNote = (at) =>
+  at
+    ? `الإجابات الصح مخفية لأن الامتحان لسه مفتوح لباقي الطلبة. هتظهر لوحدها ${formatDeadline(at)}.`
+    : 'الإجابات الصح مخفية لحد ما المدرس يفتحها.';

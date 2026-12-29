@@ -15,7 +15,7 @@ import { notify } from './Feedback';
 import PrintDocument from './PrintDocument';
 import StudentPayments from './StudentPayments';
 import { PrintableCertificate } from './PrintableResults';
-import { answersNote, formatDeadline } from '../utils/examDates';
+import { answersWhen, formatDeadline } from '../utils/examDates';
 import { answerText } from '../utils/answerText';
 import { gradingLabel } from '../utils/useAutoGrading';
 
@@ -524,7 +524,7 @@ function ResultRow({ att, index, onOpen, onCertificate }) {
         <p className="text-xs text-ink-500">
           {[att.subject, new Date(att.submittedAt).toLocaleString('ar-EG-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short' })].filter(Boolean).join('، ')}
         </p>
-        {att.answersHidden && <p className="mt-1 text-xs text-ink-600">{answersNote(att.answersAt)}</p>}
+        {att.answersHidden && <p className="mt-1 text-xs text-ink-600">{!waiting && !att.pendingReview && 'امتحانك اتصحّح. '}{answersWhen(att.answersAt)}</p>}
         {att.pendingReview > 0 && !att.ungraded && <p className="mt-1 text-xs text-warn-700">درجة مبدئية، المدرس لسه هيراجع {answersLabel(att.pendingReview)}.</p>}
       </div>
       <div className="col-span-2 sm:col-span-1 flex items-center justify-end flex-wrap gap-2">
