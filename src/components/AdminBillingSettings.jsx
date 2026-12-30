@@ -3,7 +3,7 @@ import { Plus, Save, Trash2 } from 'lucide-react';
 import { adminAPI } from '../services/api';
 
 const FIELDS = [
-  'paymentChannel', 'whatsappNumber', 'supportWhatsapp', 'plans', 'trialDays', 'trialStudents', 'trialEssays', 'freeStudents', 'freePapers', 'freeEssays', 'aiMonthlyLimit', 'pilotMode',
+  'paymentChannel', 'whatsappNumber', 'supportWhatsapp', 'plans', 'paperPack', 'trialDays', 'trialStudents', 'trialEssays', 'freeStudents', 'freePapers', 'freeEssays', 'aiMonthlyLimit', 'pilotMode',
   'aiInputUsdPerM', 'aiOutputUsdPerM', 'usdToEgp', 'instapayAccount', 'vodafoneCashAccount',
 ];
 
@@ -150,6 +150,19 @@ export default function AdminBillingSettings({ settings, onSaved }) {
         )}
         <span className="field-hint">إجابة المقالي: كل إجابة طالب بيصحّحها الذكاء الاصطناعي في الشهر. الزيادة بيصحّحها المدرس بنفسه. صفر يقفلها.</span>
       </fieldset>
+
+      {form.paperPack && (
+        <fieldset>
+          <legend className="field-label">باقة ورق زيادة</legend>
+          <div className="flex items-center gap-2 text-sm text-ink-600">
+            <input type="number" min="1" max="10000" required value={form.paperPack.papers} onChange={(e) => set('paperPack', { ...form.paperPack, papers: e.target.value })} aria-label="عدد ورق الباقة" className="field w-24 px-2 text-center tabular" />
+            <span className="shrink-0">ورقة بـ</span>
+            <input type="number" min="0" step="any" required value={form.paperPack.price} onChange={(e) => set('paperPack', { ...form.paperPack, price: e.target.value })} aria-label="سعر باقة الورق" className="field w-24 px-2 text-center tabular" />
+            <span className="shrink-0">ج.م</span>
+          </div>
+          <span className="field-hint">المدرس يشتريها من صفحة «مصحح الورق» لما رصيد الشهر مايكفيش، ومابتنتهيش بآخر الشهر. سعر صفر يخفيها.</span>
+        </fieldset>
+      )}
 
       <div>
         <h3 className="field-label">التجربة المجانية</h3>

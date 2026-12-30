@@ -4,6 +4,7 @@ import { PageHeader } from './AppShell';
 import ClassGrader from './ClassGrader';
 import EssayGrader from './EssayGrader';
 import { GuideVideoModal } from './GuideVideo';
+import PaperBalance, { MorePapersButton, PaperPackModal, usePaperBalance } from './PaperBalance';
 import PaperGrader from './PaperGrader';
 
 const MODES = [['class', 'ورق الفصل'], ['paper', 'ورقة واحدة'], ['question', 'سؤال مقالي']];
@@ -17,9 +18,12 @@ const ABOUT = {
  * صفحة «مصحح الورق»: ورق فصل كامل على مرجع واحد، أو ورقة واحدة من صورتها، أو سؤال مقالي.
  * examSubject و fromExam: لو المدرس جه من صفحة امتحان، وساعتها بيصحّح سؤال مقالي منه
  */
-export default function GraderPage({ examSubject, fromExam, onBack }) {
+export default function GraderPage({ examSubject, fromExam, onBack, onSubscribe }) {
   const [mode, setMode] = useState(fromExam ? 'question' : 'class');
   const [watching, setWatching] = useState(false);
+  const [balance, refreshBalance] = usePaperBalance();
+  const [buying, setBuying] = useState(false);
+  const morePapers = balance && <MorePapersButton balance={balance} onBuy={() => setBuying(true)} onSubscribe={onSubscribe} />;
   useEffect(() => {
     if (fromExam) setMode('question');
   }, [fromExam]);
@@ -46,9 +50,11 @@ export default function GraderPage({ examSubject, fromExam, onBack }) {
         ))}
       </div>
       {watching && <GuideVideoModal start="paper-grader" onClose={() => setWatching(false)} />}
+      {mode !== 'question' && <PaperBalance balance={balance} onBuy={() => setBuying(true)} onSubscribe={onSubscribe} />}
+      {buying && <PaperPackModal onClose={() => setBuying(false)} onPaid={refreshBalance} />}
       {/* كلهم بيفضلوا مكانهم، فاللي اتكتب مايضيعش لو بدّل بينهم */}
-      <div hidden={mode !== 'class'}><ClassGrader /></div>
-      <div hidden={mode !== 'paper'}><PaperGrader /></div>
+      <div hidden={mode !== 'class'}><ClassGrader balance={balance} refreshBalance={refreshBalance} morePapers={morePapers} /></div>
+      <div hidden={mode !== 'paper'}><PaperGrader refreshBalance={refreshBalance} morePapers={morePapers} /></div>
       <div hidden={mode !== 'question'}><EssayGrader examSubject={examSubject} /></div>
     </div>
   );

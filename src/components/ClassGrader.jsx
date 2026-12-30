@@ -19,7 +19,7 @@ const waitingOf = (paper) => paper.items.filter((item) => item.needsReview).leng
 let nextId = 1;
 
 /** ورق كل طلبة الامتحان على مرجع إجابات واحد محفوظ */
-export default function ClassGrader() {
+export default function ClassGrader({ balance, refreshBalance, morePapers }) {
   const [exams, setExams] = useState(null); // null: لسه بتتحمّل
   const [examId, setExamId] = useState('');
   const [reference, setReference] = useState(null); // { exam, questions, students }
@@ -111,12 +111,16 @@ export default function ClassGrader() {
 
   const short = papers.filter((p) => p.status === 'waiting' && p.images.length < perPaper).length;
   const toGrade = papers.filter((p) => ['waiting', 'failed'].includes(p.status));
-  const gradeAll = async () => {
+  // الرصيد مش مكفي: المدرس يعرف قبل ما يستنى التصحيح، ويختار
+  const left = balance?.left ?? Infinity;
+  const notEnough = toGrade.length > left && !balance.overLimit;
+  const gradeAll = async (count = toGrade.length) => {
     setRunning(true);
     setError('');
-    const queue = toGrade.map((p) => p.id);
+    const queue = toGrade.slice(0, count).map((p) => p.id);
     const together = Math.max(1, Math.floor(IMAGES_TOGETHER / perPaper));
     let stopped = false;
+    let outOfBalance = '';
     const worker = async () => {
       while (queue.length > 0 && !stopped) {
         const batch = queue.splice(0, together).map((id) => papersRef.current.find((p) => p.id === id)).filter(Boolean);
@@ -136,7 +140,14 @@ export default function ClassGrader() {
           const pages = batch.map((p) => images.slice(from, from += p.images.length));
           const { data } = await examsAPI.gradeKeyedPapers(examId, pages);
           batch.forEach(({ id }, i) => {
-            const { error: message, status, studentName, match, items: graded, weakRead, printed } = data.papers[i];
+            const { error: message, status, balanceEmpty, studentName, match, items: graded, weakRead, printed } = data.papers[i];
+            // مااتصحّحتش ومااتخصمتش: بترجع تستنى، من غير رسالة خطأ على كل ورقة
+            if (balanceEmpty) {
+              stopped = true;
+              outOfBalance = message;
+              patch(id, { status: 'waiting' });
+              return;
+            }
             if (message) { fail(id, message, status); return; }
             // الاقتراح الأصلي بيفضل محفوظ، علشان عدّاد الدقة. البابل شيت المطبوع مش خط إيد
             const items = printed ? graded : graded.map((item) => ({ ...item, suggested: item.awarded, flagged: item.needsReview }));
@@ -149,6 +160,8 @@ export default function ClassGrader() {
       }
     };
     await Promise.all(Array.from({ length: AT_ONCE }, worker));
+    const now = await refreshBalance();
+    if (outOfBalance && !now) setError(outOfBalance);
     setRunning(false);
   };
 
@@ -200,6 +213,7 @@ export default function ClassGrader() {
 
   const graded = papers.filter((p) => p.items.length > 0);
   const busy = running || papers.some((p) => p.status === 'saving');
+  const stuck = busy || short > 0 || Boolean(adding);
   return (
     <div className="space-y-5 max-w-3xl">
       <section className="sheet sheet-pad space-y-4" aria-labelledby="class-key-title">
@@ -263,8 +277,21 @@ export default function ClassGrader() {
           )}
           {short > 0 && <p role="alert" className="note note-warn">آخر ورقة ناقصها صور. ضيفها أو شيل الورقة.</p>}
           {error && <p role="alert" className="note note-pen">{error}</p>}
-          {toGrade.length > 0 && (
-            <button type="button" disabled={busy || short > 0 || Boolean(adding)} onClick={gradeAll} className="btn-primary btn-lg w-full">
+          {notEnough && !running && (
+            <div role="status" className="note note-warn space-y-3">
+              <p>
+                <strong className="font-semibold">{left === 0 ? `رصيدك خلص، ولسه ${papersLabel(toGrade.length)} مستنية.` : `معاك ${papersLabel(toGrade.length)}، ورصيدك بيكفي ${papersLabel(left)}.`}</strong>{' '}
+                الصور هتفضل هنا طول ما الصفحة مفتوحة.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {left > 0 && <button type="button" disabled={stuck} onClick={() => gradeAll(left)} className="btn-primary btn-sm">{left === 1 ? 'صحّح أول ورقة دلوقتي' : `صحّح أول ${papersLabel(left)} دلوقتي`}</button>}
+                {morePapers}
+              </div>
+              <button type="button" disabled={stuck} onClick={() => gradeAll()} className="text-xs underline text-right">الورق بابل شيت مطبوع من هنا؟ صحّحه كله، مش بيتخصم من رصيدك</button>
+            </div>
+          )}
+          {toGrade.length > 0 && (!notEnough || running) && (
+            <button type="button" disabled={stuck || Boolean(balance?.overLimit)} onClick={() => gradeAll()} className="btn-primary btn-lg w-full">
               {running ? <><span className="spinner" aria-hidden="true" />بيصحّح…</> : `صحّح ${papersLabel(toGrade.length)}`}
             </button>
           )}

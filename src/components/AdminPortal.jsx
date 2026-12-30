@@ -10,7 +10,7 @@ import ReceiptModal from './ReceiptModal';
 import AdminBillingSettings from './AdminBillingSettings';
 import AdminPilotMetrics from './AdminPilotMetrics';
 import { createRenewalReminderLink } from '../utils/whatsapp';
-import { PAYMENT_METHODS, formatDate } from '../utils/payments';
+import { PAYMENT_METHODS, formatDate, subscriptionPaymentText } from '../utils/payments';
 
 const PLAN_STATES = {
   PAID: { label: 'مشترك', chip: 'chip-grade' },
@@ -259,7 +259,7 @@ export default function AdminPortal() {
                     <PaymentStatus status={p.status} />
                   </div>
                   <p className="text-sm text-ink-700 tabular">
-                    <strong className="font-bold text-ink">{p.amount} ج.م</strong>، {planText(p)}
+                    <strong className="font-bold text-ink">{p.amount} ج.م</strong>، {subscriptionPaymentText(p)}
                   </p>
                   <p className="text-xs text-ink-500 tabular">
                     {PAYMENT_METHODS[p.paymentMethod] || p.paymentMethod}، {formatDate(p.createdAt)}
@@ -297,7 +297,7 @@ export default function AdminPortal() {
                       </td>
                       <td className="tabular">
                         <span className="font-semibold text-ink">{p.amount} ج.م</span>
-                        <span className="block text-xs text-ink-500">{planText(p)}</span>
+                        <span className="block text-xs text-ink-500">{subscriptionPaymentText(p)}</span>
                       </td>
                       <td>{PAYMENT_METHODS[p.paymentMethod] || p.paymentMethod}</td>
                       <td className="tabular">
@@ -366,15 +366,15 @@ export default function AdminPortal() {
       )}
 
       {activating && (
-        <ActivatePlanModal teacher={activating} onClose={() => setActivating(null)} onActivated={handleActivated} />
+        <ActivatePlanModal teacher={activating} paperPack={settings?.paperPack} onClose={() => setActivating(null)} onActivated={handleActivated} />
       )}
       {reviewing && (
         <ReceiptModal
           payment={reviewing}
           title={reviewing.teacher?.name}
-          description={`${planText(reviewing)}، ${reviewing.teacher?.phone}`}
+          description={`${subscriptionPaymentText(reviewing)}، ${reviewing.teacher?.phone}`}
           load={adminAPI.getReceipt}
-          approveLabel="وصل، فعّل الباقة"
+          approveLabel={reviewing.periodMonths === -1 ? 'وصل، ضيف الورق' : 'وصل، فعّل الباقة'}
           onApprove={reviewing.status === 'PENDING' ? () => reviewPayment('APPROVED') : undefined}
           onReject={reviewing.status === 'PENDING' ? (reason) => reviewPayment('REJECTED', reason) : undefined}
           onClose={() => setReviewing(null)}
@@ -383,8 +383,6 @@ export default function AdminPortal() {
     </div>
   );
 }
-
-const planText = (p) => (p.periodMonths === 0 ? `ترقية بـ ${studentsLabel(p.studentCount)}` : `شهر، ${studentsLabel(p.studentCount)}`);
 
 function PaymentStatus({ status }) {
   if (status === 'APPROVED') return <span className="chip-grade">اتفعّل</span>;

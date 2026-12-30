@@ -13,7 +13,8 @@ const round = (n) => Math.round(n * 100) / 100;
 const sumOf = (items, field) => round(items.reduce((sum, item) => sum + item[field], 0));
 
 /** ورقة امتحان محلولة: بتتصوّر كاملة، والأسئلة وإجابات الطالب بتتقري منها وتتصحّح */
-export default function PaperGrader() {
+export default function PaperGrader({ refreshBalance, morePapers }) {
+  const [needsPapers, setNeedsPapers] = useState(false);
   // بيفضلوا للورقة اللي بعدها، علشان نفس الامتحان
   const [modelAnswer, setModelAnswer] = useState('');
   const [questionDegree, setQuestionDegree] = useState(1);
@@ -66,6 +67,7 @@ export default function PaperGrader() {
   const grade = async () => {
     setLoading(true);
     setError('');
+    setNeedsPapers(false);
     try {
       const res = await examsAPI.aiGradePaper({ images: await fitInRequest(pages), modelAnswer, questionDegree });
       setPaper(res.data.paper);
@@ -73,8 +75,10 @@ export default function PaperGrader() {
     } catch (err) {
       console.error(err);
       setError(err.response?.data?.error || 'الورقة مااتصحّحتش. راجع النت وجرّب تاني، الصورة لسه موجودة.');
+      setNeedsPapers(Boolean(err.response?.data?.balanceEmpty));
     } finally {
       setLoading(false);
+      refreshBalance();
     }
   };
 
@@ -122,10 +126,10 @@ export default function PaperGrader() {
         )}
 
         {error && (
-          <p role="alert" className="note note-pen flex items-start gap-2">
+          <div role="alert" className="note note-pen flex items-start gap-2">
             <AlertTriangle className="w-4 h-4 shrink-0 mt-1" aria-hidden="true" />
-            {error}
-          </p>
+            <div className="space-y-2"><p>{error}</p>{needsPapers && morePapers}</div>
+          </div>
         )}
 
         {pages.length > 0 && !paper && (
