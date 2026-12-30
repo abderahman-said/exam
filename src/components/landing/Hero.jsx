@@ -1,26 +1,16 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { CirclePlay, X } from 'lucide-react';
-import { GUIDE_LENGTH, GuideVideoModal } from '../GuideVideo';
+import { X } from 'lucide-react';
 
 export default function Hero() {
-  const [watching, setWatching] = useState(false);
-
   return (
-    <>
     <section className="lp-sky lp-hero">
       <div className="lp-wrap">
         <h1>صوّر الامتحان، والباقي علينا</h1>
         <p>منصة امتحانات للمدرسين والسناتر. الأسئلة تتكتب لوحدها بإجاباتها، والتصحيح أوتوماتيك، وتقرير كل طالب جاهز لولي أمره على واتساب.</p>
         <HeroActions />
-        <button type="button" onClick={() => setWatching(true)} className="lp-watch">
-          <CirclePlay aria-hidden="true" />
-          شوف الشرح في {GUIDE_LENGTH}
-        </button>
       </div>
     </section>
-    {watching && <GuideVideoModal onClose={() => setWatching(false)} />}
-    </>
   );
 }
 
