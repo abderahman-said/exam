@@ -112,6 +112,19 @@ export function createSubscriptionWhatsAppLink(sub, plan) {
   return `https://wa.me/${sub.whatsappNumber}?text=${encodeURIComponent(lines.join('\n'))}`;
 }
 
+/** طلب باقة ورق زيادة من المعلم لإدارة المنصة */
+export function createPaperPackWhatsAppLink(sub, pack) {
+  const { name, phone, centerName } = sub.teacher;
+  const lines = [
+    'السلام عليكم، أنا بستخدم كَنترول.',
+    `عايز أزوّد باقة ورق للتصحيح: ${pack.studentCount} ورقة`,
+    `المبلغ: ${pack.amount} ج.م`,
+    `الاسم: ${name}${centerName ? ` (${centerName})` : ''}`,
+    `موبايل الحساب: ${phone}`,
+  ];
+  return `https://wa.me/${sub.whatsappNumber}?text=${encodeURIComponent(lines.join('\n'))}`;
+}
+
 /**
  * تنبيه من المعلم لإدارة المنصة إن إيصال الاشتراك مستني المراجعة
  */

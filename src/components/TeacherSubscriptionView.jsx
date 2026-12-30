@@ -3,8 +3,8 @@ import { AlertTriangle } from 'lucide-react';
 import { subscriptionAPI } from '../services/api';
 import { PageHeader } from './AppShell';
 import PlanPicker from './PlanPicker';
-import { answersLabel, daysLabel, studentsLabel } from '../utils/arabicCount';
-import { PAYMENT_METHODS } from '../utils/payments';
+import { answersLabel, daysLabel, papersLabel, studentsLabel } from '../utils/arabicCount';
+import { PAYMENT_METHODS, subscriptionPaymentText } from '../utils/payments';
 import { notify } from './Feedback';
 
 function Meter({ percent, label }) {
@@ -188,6 +188,7 @@ export default function TeacherSubscriptionView({ kept }) {
                 ? 'الحد خلص. إجابات المقالي الجديدة هتستنى تصحيحك في صفحة الامتحان' + (sub.isTrial ? '. الباقات المدفوعة فيها عدد أكبر.' : '، والحد بيتجدد أول كل شهر.')
                 : 'كل إجابة مقالي بتتصحّح تلقائي بتتحسب واحدة، والورقة الكاملة في «مصحح الورق» بتتحسب واحدة. ' + (sub.isTrial ? 'ا' : 'الحد بيتجدد أول كل شهر، وا') + 'لاختياري و«أكمل» مش محسوبين.'}
           </p>
+          {sub.packLeft > 0 && <p className="text-sm text-ink-600">وعندك {papersLabel(sub.packLeft)} من باقة الورق، لـ«مصحح الورق» بس، ومابتنتهيش بآخر الشهر.</p>}
         </section>
       )}
 
@@ -202,7 +203,7 @@ export default function TeacherSubscriptionView({ kept }) {
               <li key={inv.id} className="px-4 sm:px-6 py-3 flex flex-wrap items-center gap-x-4 gap-y-1">
                 <div className="flex-1 min-w-[200px]">
                   <p className="text-sm font-medium text-ink tabular">
-                    {inv.amount} ج.م، {inv.periodMonths === 0 ? 'ترقية' : 'اشتراك شهر'} ({inv.periodMonths === 0 ? '+' : ''}{inv.studentCount || 30} طالب)
+                    {inv.amount} ج.م، {subscriptionPaymentText(inv)}
                   </p>
                   <p className="text-xs text-ink-500 tabular break-all">
                     {new Date(inv.createdAt).toLocaleDateString('ar-EG-u-nu-latn')}، {PAYMENT_METHODS[inv.paymentMethod] || inv.paymentMethod}

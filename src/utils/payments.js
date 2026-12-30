@@ -1,3 +1,5 @@
+import { papersLabel, studentsLabel } from './arabicCount';
+
 export const PAYMENT_METHODS = {
   WHATSAPP: 'واتساب',
   INSTAPAY: 'انستاباي',
@@ -22,3 +24,9 @@ export const teacherAccounts = (teacher) => [
 
 /** الموقع نزل قبل السيرفر، أو جداول الدفع لسه ماتعملتش */
 export const paymentsNotReady = (err) => err.response?.status === 404 || Boolean(err.response?.data?.notReady);
+
+/** نوع دفعة المعلم للمنصة: باقة ورق (periodMonths = -1)، أو ترقية (0)، أو اشتراك شهر */
+export function subscriptionPaymentText({ periodMonths, studentCount }) {
+  if (periodMonths === -1) return `باقة ورق، ${papersLabel(studentCount)}`;
+  return periodMonths === 0 ? `ترقية بـ ${studentsLabel(studentCount)}` : `اشتراك شهر، ${studentsLabel(studentCount || 30)}`;
+}

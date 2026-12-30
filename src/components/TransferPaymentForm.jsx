@@ -20,7 +20,7 @@ export function PendingReceipt({ sub, payment }) {
         <Clock className="w-4 h-4 shrink-0 mt-1" aria-hidden="true" />
         <span>
           <strong className="font-semibold">إيصالك وصل ({payment.amount.toLocaleString()} ج.م) ومستني المراجعة.</strong>{' '}
-          الباقة هتتفعّل لوحدها أول ما نوافق عليه.
+          {payment.periodMonths === -1 ? 'الورق هيتضاف لرصيدك' : 'الباقة هتتفعّل لوحدها'} أول ما نوافق عليه.
         </span>
       </p>
       <div className="flex flex-wrap gap-2">
@@ -47,7 +47,7 @@ export default function TransferPaymentForm({ sub, plan, onPaid }) {
 
   const send = async ({ method, receipt, transactionRef }) => {
     const res = await subscriptionAPI.pay({
-      planStudents: plan.students, amount: plan.amount, paymentMethod: method, receipt, transactionRef,
+      ...(plan.kind === 'PAPERS' ? { paperPack: true } : { planStudents: plan.students }), amount: plan.amount, paymentMethod: method, receipt, transactionRef,
     });
     notify(res.data.message);
     await onPaid();
@@ -63,7 +63,7 @@ export default function TransferPaymentForm({ sub, plan, onPaid }) {
       <ReceiptForm
         accounts={sub.paymentOptions.map((o) => ({ method: o.method, label: LABELS[o.method] || o.label, account: o.account }))}
         amount={plan.amount}
-        hint="الباقة بتتفعّل بعد ما نراجع الإيصال."
+        hint={plan.kind === 'PAPERS' ? 'الورق بيتضاف لرصيدك بعد ما نراجع الإيصال.' : 'الباقة بتتفعّل بعد ما نراجع الإيصال.'}
         onSubmit={send}
       />
     </div>

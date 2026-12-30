@@ -1,10 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { studentsLabel } from '../utils/arabicCount';
+import { papersLabel, studentsLabel } from '../utils/arabicCount';
 import { X } from 'lucide-react';
 import { adminAPI } from '../services/api';
 
 /** تفعيل باقة لمعلم دفع على واتساب */
-export default function ActivatePlanModal({ teacher, onClose, onActivated }) {
+export default function ActivatePlanModal({ teacher, paperPack, onClose, onActivated }) {
   const [choice, setChoice] = useState(teacher.suggestedPlan ? String(teacher.suggestedPlan.students) : 'custom');
   const [customStudents, setCustomStudents] = useState(teacher.studentCount || '');
   const [customAmount, setCustomAmount] = useState('');
@@ -17,6 +17,7 @@ export default function ActivatePlanModal({ teacher, onClose, onActivated }) {
   useEffect(() => { dialogRef.current?.showModal(); }, []);
 
   const plan = teacher.plans.find((p) => String(p.students) === choice);
+  const pack = choice === 'papers' ? paperPack : null;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -25,7 +26,7 @@ export default function ActivatePlanModal({ teacher, onClose, onActivated }) {
     try {
       const res = await adminAPI.activatePlan(teacher.id, {
         note,
-        ...(plan
+        ...(pack ? { paperPack: true, amount: pack.price } : plan
           ? { planStudents: plan.students, amount: plan.amount }
           : { customStudents: Number(customStudents), amount: Number(customAmount) }),
       });
@@ -61,11 +62,12 @@ export default function ActivatePlanModal({ teacher, onClose, onActivated }) {
                 لحد {p.students} طالب، {p.kind === 'TOPUP' ? `ترقية بفرق ${p.amount}` : `شهر بـ ${p.amount}`} ج.م
               </option>
             ))}
+            {paperPack?.price > 0 && <option value="papers">باقة ورق زيادة، {papersLabel(paperPack.papers)} بـ {paperPack.price} ج.م</option>}
             <option value="custom">سعر خاص</option>
           </select>
         </div>
 
-        {!plan && (
+        {!plan && !pack && (
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label htmlFor="activate-students" className="field-label">عدد الطلاب</label>
@@ -84,7 +86,9 @@ export default function ActivatePlanModal({ teacher, onClose, onActivated }) {
         </div>
 
         <p className="note">
-          {plan
+          {pack
+            ? 'الورق هيتضاف لرصيد التصحيح. الاشتراك والسعة زي ما هم.'
+            : plan
             ? `الباقة هتبقى شغالة لحد ${new Date(plan.until).toLocaleDateString('ar-EG-u-nu-latn')}${plan.kind === 'TOPUP' ? '، نفس ميعاده الحالي' : ''}.`
             : 'هيتضاف شهر، والسعة هتبقى عدد الطلاب اللي كتبته.'}
         </p>
@@ -92,7 +96,7 @@ export default function ActivatePlanModal({ teacher, onClose, onActivated }) {
         {error && <p role="alert" className="note note-pen">{error}</p>}
 
         <button type="submit" disabled={saving} className="btn-primary btn-lg w-full">
-          {saving ? 'بنفعّل…' : `استلمت ${plan ? plan.amount : customAmount || 0} ج.م، فعّل الباقة`}
+          {saving ? 'بنفعّل…' : `استلمت ${pack ? pack.price : plan ? plan.amount : customAmount || 0} ج.م، ${pack ? 'ضيف الورق' : 'فعّل الباقة'}`}
         </button>
       </form>
     </dialog>

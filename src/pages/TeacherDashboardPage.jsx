@@ -202,6 +202,7 @@ export default function TeacherDashboardPage() {
             <GraderPage
               examSubject={essayOpen ? location.state?.subject : undefined}
               fromExam={essayFromExam}
+              onSubscribe={() => goTo('subscription')}
               onBack={() => (essayFromExam ? navigate(-1) : goTo('exams'))}
             />
           </Suspense>
