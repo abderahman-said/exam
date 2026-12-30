@@ -30,6 +30,13 @@ export default function AdminPilotMetrics() {
         : `إجابات اتقرت صح في ${t.reviewedPapers} ورقة راجعها المعلمين${data.pilotMode ? '' : ' (المشكوك فيها بس)'}`,
     },
     {
+      label: 'دقة ورق خط الإيد',
+      value: data.paperCheck?.answers > 0 ? percent(1 - data.paperCheck.changed / data.paperCheck.answers) : '-',
+      hint: data.paperCheck?.answers > 0
+        ? `درجات المدرسين اعتمدوها من غير تعديل، من ${answersLabel(data.paperCheck.answers)}. عدّلوا ${data.paperCheck.missed} من غير تنبيه`
+        : 'هتظهر أول ما مدرس يسجّل ورق من «ورق الفصل»',
+    },
+    {
       label: 'ورق اتقرا من غير شك',
       value: percent(t.clearRate),
       hint: `من ${t.papers} ورقة، منهم ${t.failed} مااتقروش${t.serviceErrors ? `، و${t.serviceErrors} عطل في الخدمة` : ''}`,
@@ -72,7 +79,7 @@ export default function AdminPilotMetrics() {
 
       {data && (
         <>
-          <dl className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-5 gap-x-8 gap-y-5">
+          <dl className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-5">
             {cards.map((c) => (
               <div key={c.label} className="">
                 <dt className="text-xs text-ink-500">{c.label}</dt>

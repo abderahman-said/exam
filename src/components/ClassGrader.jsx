@@ -2,10 +2,11 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ChevronDown, Plus, X } from 'lucide-react';
 import { examsAPI } from '../services/api';
 import { marksLabel, papersLabel, questionsLabel } from '../utils/arabicCount';
-import { fileToSheetImage, fitInRequest } from '../utils/image';
+import { fileToSheetImage, fitInRequest, fitPhotos } from '../utils/image';
 import { notify } from './Feedback';
 import KeyMaker from './KeyMaker';
 import MathText from './MathText';
+import PaperAccuracy from './PaperAccuracy';
 import PaperItems from './PaperItems';
 import PhotoButtons from './PhotoButtons';
 
@@ -24,6 +25,8 @@ export default function ClassGrader() {
   const [reference, setReference] = useState(null); // { exam, questions, students }
   const [making, setMaking] = useState(false);
   const [error, setError] = useState('');
+  const [savingRule, setSavingRule] = useState(false);
+  const [accuracyKey, setAccuracyKey] = useState(0); // بيزيد بعد كل تسجيل، علشان العدّاد يتحدّث
   const [perPaper, setPerPaper] = useState(1);
   // status: waiting | grading | done | failed | saving | saved
   const [papers, setPapers] = useState([]);
@@ -60,6 +63,18 @@ export default function ClassGrader() {
       setError(err.response?.data?.error || 'المرجع مااتفتحش. جرّب تاني.');
       setExamId('');
     }
+  };
+
+  const setRule = async (resultOnly) => {
+    setSavingRule(true);
+    setReference((old) => ({ ...old, resultOnly }));
+    try {
+      await examsAPI.setGradingRule(examId, resultOnly);
+    } catch (err) {
+      setReference((old) => ({ ...old, resultOnly: !resultOnly }));
+      notify(err.response?.data?.error || 'الاختيار مااتحفظش. جرّب تاني.', 'error');
+    }
+    setSavingRule(false);
   };
 
   const patch = (id, change) => setPapers((old) => old.map((p) => (p.id === id ? { ...p, ...change } : p)));
@@ -121,9 +136,11 @@ export default function ClassGrader() {
           const pages = batch.map((p) => images.slice(from, from += p.images.length));
           const { data } = await examsAPI.gradeKeyedPapers(examId, pages);
           batch.forEach(({ id }, i) => {
-            const { error: message, status, studentName, match, items, weakRead } = data.papers[i];
-            if (message) fail(id, message, status);
-            else patch(id, { status: 'done', items, weakRead, name: match?.name || studentName, phone: match?.parentPhone || '', known: Boolean(match) });
+            const { error: message, status, studentName, match, items: graded, weakRead, printed } = data.papers[i];
+            if (message) { fail(id, message, status); return; }
+            // الاقتراح الأصلي بيفضل محفوظ، علشان عدّاد الدقة. البابل شيت المطبوع مش خط إيد
+            const items = printed ? graded : graded.map((item) => ({ ...item, suggested: item.awarded, flagged: item.needsReview }));
+            patch(id, { status: 'done', items, weakRead, printed: Boolean(printed), name: match?.name || studentName, phone: match?.parentPhone || '', known: Boolean(match) });
           });
         } catch (err) {
           const message = err.response?.data?.error || 'الورقة مااتصحّحتش. راجع النت وجرّب تاني.';
@@ -145,11 +162,14 @@ export default function ClassGrader() {
   const save = async (paper, replace = false) => {
     patch(paper.id, { status: 'saving', error: '' });
     try {
-      await examsAPI.saveKeyedPaper(examId, {
+      const { data } = await examsAPI.saveKeyedPaper(examId, {
         studentName: paper.name, parentPhone: paper.phone, replace,
-        answers: paper.items.map(({ questionId, answer, awarded, needsReview, reviewReason, note }) => ({ questionId, answer, awarded, needsReview, reviewReason, note }))
+        images: paper.printed ? [] : await fitPhotos(paper.images), // البابل شيت المطبوع إجاباته بتكفي، وصورته مابتتحفظش
+        answers: paper.items.map(({ questionId, answer, awarded, needsReview, reviewReason, note, suggested, flagged }) => ({ questionId, answer, awarded, needsReview, reviewReason, note, suggested, flagged }))
       });
       patch(paper.id, { status: 'saved', duplicate: false });
+      setAccuracyKey((n) => n + 1);
+      if (!data.photosSaved) notify(`درجة ${paper.name} اتسجلت، بس صور ورقته ماتحفظتش.`, 'error');
       return true;
     } catch (err) {
       patch(paper.id, { status: 'done', duplicate: Boolean(err.response?.data?.duplicate), error: err.response?.data?.error || 'الدرجة مااتسجلتش. جرّب تاني.' });
@@ -212,7 +232,18 @@ export default function ClassGrader() {
             </ol>
           </details>
         )}
+        {reference?.questions.some((q) => q.type === 'ESSAY') && (
+          <label className="flex items-start gap-3 text-sm text-ink-700">
+            <input type="checkbox" checked={Boolean(reference.resultOnly)} disabled={savingRule || papers.length > 0} aria-describedby="rule-hint" onChange={(e) => setRule(e.target.checked)} className="mt-1 h-4 w-4 shrink-0" />
+            <span>
+              في المسائل، الناتج الصح من غير خطوات ياخد الدرجة كاملة
+              <span id="rule-hint" className="block text-xs text-ink-500">لو مش متعلّم عليها، ياخد درجة الناتج بس. الاختيار ده بيمشي على كل طلبة الامتحان.</span>
+            </span>
+          </label>
+        )}
       </section>
+
+      <PaperAccuracy refresh={accuracyKey} />
 
       {reference && (
         <section className="sheet sheet-pad space-y-4" aria-labelledby="class-papers-title">
@@ -260,7 +291,7 @@ export default function ClassGrader() {
             <div className="space-y-2">
               {nameless > 0 && <p className="note note-warn">{papersLabel(nameless)} من غير اسم. اكتب الاسم علشان الدرجة تتسجل.</p>}
               {ready.length > 0 && <button type="button" disabled={busy} onClick={saveAll} className="btn-primary btn-lg w-full">سجّل درجات {papersLabel(ready.length)}</button>}
-              <p className="text-xs text-ink-500 text-center">الدرجات بتتسجل في صفحة الامتحان. اللي لسه محتاج مراجعة بيفضل مستنيك هناك.</p>
+              <p className="text-xs text-ink-500 text-center">الدرجات بتتسجل في صفحة الامتحان. وصور ورق خط الإيد بتتحفظ معاها. واللي لسه محتاج مراجعة بيفضل مستنيك هناك.</p>
             </div>
           )}
         </section>
