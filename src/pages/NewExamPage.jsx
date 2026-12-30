@@ -32,7 +32,7 @@ const PAGES_AT_ONCE = 2; // صفحات بتتقري مع بعض
 const listOf = (numbers) => numbers.join('، ');
 
 // تعديل الجزء ده من السؤال معناه إن المدرس راجع الملاحظة اللي عليه
-const DOUBT_OF = { text: 'text', options: 'options', correctAnswer: 'answer', steps: 'answer', image: 'figure' };
+const DOUBT_OF = { text: 'text', options: 'options', correctAnswer: 'answer', steps: 'answer', image: 'figure', degree: 'degree' };
 
 export default function NewExamPage() {
   useTheme();

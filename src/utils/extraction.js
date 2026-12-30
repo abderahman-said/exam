@@ -27,6 +27,8 @@ const toForm = (q, page) => ({
   image: q.diagramBase64 || null,
   figureSpot: { page, box: q.diagramBox || null },
   doubts: q.doubts,
+  section: q.section || '', // عنوان السؤال الرئيسي
+  sharesDegree: Boolean(q.sharesDegree), // درجته نصيبه من درجة السؤال الرئيسي
   known: Boolean(q.known), // إجابته من امتحان قديم للمدرس
 });
 
@@ -54,6 +56,18 @@ function join(first, rest, page) {
   };
 }
 
+// فروع السؤال الرئيسي كمّلت في صفحة تانية: درجته اتقسمت على اللي في أول صفحة بس
+function markSplitSection(before, after, page) {
+  const last = before[before.length - 1];
+  if (!last?.sharesDegree || !after[0] || after[0].section) return;
+  const cut = after.findIndex((q) => q.section);
+  const rest = cut < 0 ? after : after.slice(0, cut);
+  const first = before.slice(before.findLastIndex((q) => q.section !== last.section) + 1);
+  for (const q of [...first, ...rest]) {
+    q.doubts = [...q.doubts, { about: 'degree', message: `«${last.section}» مكمّل في صفحة ${page + 1}، راجع درجة كل فرع` }];
+  }
+}
+
 const plainNumber = (number) => (/^\d+$/.test(number || '') ? Number(number) : null);
 
 // 1، 2، 4: سؤال 3 ناقص. الترقيم ممكن يبدأ من الأول في كل قسم، فده مش نقص
@@ -75,8 +89,10 @@ export function mergePages(pages) {
   let lastPage = -2;
   let guessedDegrees = false;
   for (const { page, questions: found } of pages) {
+    const forms = found.map((q) => toForm(q, page));
+    if (lastPage === page - 1) markSplitSection(questions, forms, page);
     found.forEach((q, i) => {
-      const form = toForm(q, page);
+      const form = forms[i];
       if (!q.degree) guessedDegrees = true;
       // الصفحة اللي قبلها على طول هي اللي السؤال بدأ فيها
       if (i === 0 && q.continuesPrevious && questions.length > 0 && lastPage === page - 1) {
