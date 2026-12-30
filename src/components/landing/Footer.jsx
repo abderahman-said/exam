@@ -15,23 +15,29 @@ export default function Footer() {
   return (
     <footer className="lp-footer">
       <div className="lp-wrap">
+        {/* آخر سطر في كل ورقة امتحان، وبييجي بعد قسم الأسئلة على طول */}
         <div className="lp-start">
-          <div>
-            <h2>خلّص ورق الأسبوع ده</h2>
-            <p>اعمل حسابك دلوقتي، ومن غير ما تدفع حاجة.</p>
+          <h2>انتهت الأسئلة</h2>
+          <p>مع أطيب التمنيات بأسبوع من غير تصحيح. اعمل حسابك دلوقتي، ومن غير ما تدفع حاجة.</p>
+          <div className="lp-start-go">
+            <Link to="/teacher/login?register" className="lp-btn lp-btn-mint">ابدأ مجاناً</Link>
+            <SupportLink className="lp-foot-support"><MessageCircle aria-hidden="true" />كلّمنا على واتساب</SupportLink>
           </div>
-          <Link to="/teacher/login?register" className="lp-btn lp-btn-white">ابدأ مجاناً</Link>
         </div>
 
         <div className="lp-foot">
           <div className="lp-foot-brand">
             <Brand />
             <p>منصة مصرية للمدرسين والسناتر: الأسئلة من صورة الورقة، والتصحيح أوتوماتيك، والنتيجة لولي الأمر.</p>
-            <SupportLink className="lp-foot-support"><MessageCircle aria-hidden="true" />كلّمنا على واتساب</SupportLink>
           </div>
           {GROUPS.map(([title, paths]) => (
             <Group key={title} title={title}>
-              {title === 'قبل ما تشترك' && <li><a href="/#pricing">الباقات والأسعار</a></li>}
+              {title === 'قبل ما تشترك' && (
+                <>
+                  <li><a href="/#video">فيديوهات الشرح</a></li>
+                  <li><a href="/#pricing">الباقات والأسعار</a></li>
+                </>
+              )}
               {paths.map((path) => <li key={path}><Link to={path}>{pageAt(path).name}</Link></li>)}
             </Group>
           ))}

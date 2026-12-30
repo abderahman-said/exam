@@ -108,6 +108,8 @@
 .lp-btn-navy:hover { background: var(--lp-blue); }
 .lp-btn-white { background: var(--lp-white); color: var(--lp-navy); }
 .lp-btn-white:hover { background: var(--lp-line); }
+.lp-btn-mint { background: var(--lp-mint); color: var(--lp-navy); }
+.lp-btn-mint:hover { background: var(--lp-white); }
 
 /* ---------- الهيدر ---------- */
 .lp-header { display: flex; align-items: center; justify-content: space-between; gap: 12px 32px; padding-block: 16px; font-size: 1rem; }
@@ -207,8 +209,37 @@
 
 /* ---------- فيديو الشرح ---------- */
 .lp-video { padding-top: 72px; }
-.lp-video .lp-h2 { text-align: center; }
-.lp-video .guide-video { max-width: 960px; margin-inline: auto; }
+.lp-video-lead { margin-top: 8px; font-size: 1.125rem; }
+.lp-theatre { display: grid; gap: 16px; margin-top: 28px; }
+.lp-screenbox { position: relative; overflow: hidden; aspect-ratio: 16 / 9; background: var(--lp-navy); border-radius: 20px; }
+.lp-screenbox[data-portrait] { aspect-ratio: 3 / 4; }
+.lp-screenbox video, .lp-play, .lp-play img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.lp-screenbox video, .lp-play img { object-fit: contain; }
+.lp .lp-screenbox :focus-visible { outline-color: var(--lp-mint); outline-offset: -4px; border-radius: 20px; }
+.lp-play-dot { position: absolute; inset: 0; display: grid; place-items: center; width: 76px; height: 76px; margin: auto; background: var(--lp-mint); border-radius: 50%; box-shadow: 0 0 0 10px rgb(17 28 78 / 0.85); transition: transform 240ms var(--lp-ease); }
+.lp-play-dot svg { width: 32px; height: 32px; margin-left: 5px; fill: currentColor; }
+@media (hover: hover) { .lp-play:hover .lp-play-dot { transform: scale(1.08); } }
+.lp-play:active .lp-play-dot { transform: scale(0.95); }
+
+/* التلات فيديوهات: لقطة من كل واحد */
+.lp-reel { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.lp-reel button { display: flex; flex-direction: column; gap: 8px; width: 100%; height: 100%; padding: 6px 6px 10px; border-radius: 16px; line-height: 1.5; text-align: start; transition: background-color 160ms; }
+.lp-reel button:hover { background: var(--lp-card); }
+.lp-reel [aria-pressed='true'], .lp-reel [aria-pressed='true']:hover { background: var(--lp-sky); }
+.lp-reel img { width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; object-position: top; border-radius: 10px; border: 1px solid var(--lp-line); }
+.lp-reel [aria-pressed='true'] img { border-color: var(--lp-blue); box-shadow: 0 0 0 1px var(--lp-blue); }
+.lp-reel button > span, .lp-reel b { display: block; }
+.lp-reel b { font-size: 0.9375rem; font-weight: 600; }
+.lp-reel b + span { display: flex; flex-wrap: wrap; column-gap: 8px; font-size: 0.8125rem; color: var(--lp-soft); }
+.lp-video time { font-variant-numeric: tabular-nums; }
+
+/* الخطوات: شريط كل خطوة بيتملي وهي بتتعرض */
+.lp-chapters button { display: grid; grid-template-columns: 1fr auto; align-items: baseline; align-content: start; gap: 0 12px; width: 100%; min-height: 48px; padding-block: 10px; line-height: 1.5; text-align: start; }
+.lp-chapters button > i { grid-column: 1 / -1; align-self: start; height: 4px; margin-bottom: 10px; border-radius: 2px; background: var(--lp-track); overflow: hidden; }
+.lp-chapters i i { display: block; height: 100%; background: var(--lp-blue); transform-origin: right; }
+.lp-chapters span { font-size: 1rem; font-weight: 500; }
+.lp-chapters time { font-size: 0.875rem; color: var(--lp-soft); }
+.lp-chapters button:hover span, .lp-chapters [aria-current] span { color: var(--lp-blue); }
 
 /* ---------- المميزات ---------- */
 .lp-features { padding-block: 72px; }
@@ -435,22 +466,22 @@
 .lp-tool-sheet { padding: 20px; background: var(--lp-white); border-radius: 12px; }
 
 /* ---------- آخر الصفحة ---------- */
-.lp-footer { padding-block: 20px 16px; background: var(--lp-navy); color: var(--lp-white); }
-/* الدعوة: فقاعات اللوجو كبيرة ومقصوصة في الركن */
-.lp-start { position: relative; isolation: isolate; overflow: hidden; display: grid; justify-items: start; gap: 24px; padding: 36px 24px 40px; background: var(--lp-blue); border-radius: var(--lp-radius); }
-.lp-start::before { content: ''; position: absolute; z-index: -1; bottom: -36px; left: -110px; width: 260px; height: 260px; opacity: 0.2;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='none'%3E%3Cg stroke='%23fff' stroke-width='4.5'%3E%3Ccircle cx='36' cy='12' r='7.5'/%3E%3Ccircle cx='12.5' cy='12' r='7.5'/%3E%3Ccircle cx='36' cy='35.5' r='7.5'/%3E%3C/g%3E%3Ccircle cx='12.5' cy='35.5' r='11' fill='%23fff'/%3E%3Cpath d='M7.5 35.8l3.7 3.7 6.6-7.5' stroke='%232340A8' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat; }
-.lp-start h2 { font-size: clamp(2rem, 4.4vw, 3.25rem); line-height: 1.4; font-weight: 700; }
-.lp-start p { margin-top: 4px; font-size: 1.0625rem; }
-.lp-foot { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px 24px; padding-block: 40px 28px; font-size: 1rem; }
+.lp-footer { padding-block: 56px 16px; background: var(--lp-navy); color: var(--lp-white); }
+.lp-start h2 { font-size: clamp(2.875rem, 9.6vw, 7.5rem); line-height: 1.3; font-weight: 700; }
+.lp-start p { max-width: 520px; margin-top: 8px; font-size: 1.125rem; color: var(--lp-line); text-wrap: pretty; }
+.lp-start-go { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
+.lp-foot { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px 24px; margin-top: 48px; padding-block: 40px 28px; border-top: 1px solid var(--lp-navy-2); font-size: 1rem; }
 .lp-foot-brand, .lp-foot-brand + nav { grid-column: 1 / -1; }
 .lp-footer .lp-brand { --lp-navy: #FFFFFF; --lp-blue: #4F6FE0; }
 .lp-foot-brand p { max-width: 340px; margin-top: 8px; color: var(--lp-line); }
 .lp-foot h3 { font-weight: 700; }
 .lp-foot ul { margin-top: 4px; }
-.lp-foot li a { display: inline-flex; align-items: center; min-height: 44px; line-height: 1.5; color: var(--lp-line); }
-.lp-foot li a:hover { color: var(--lp-white); text-decoration: underline; text-underline-offset: 6px; }
-.lp-foot-support { display: inline-flex; align-items: center; gap: 10px; min-height: 46px; margin-top: 16px; padding-inline: 20px; border: 1px solid var(--lp-bubble); border-radius: 99px; font-weight: 500; transition: background-color 160ms; }
+/* كل رابط فقاعة إجابة، بتتظلل لما تقف عليه */
+.lp-foot li a { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; line-height: 1.5; color: var(--lp-line); transition: color 160ms; }
+.lp-foot li a::before { content: ''; flex: none; width: 14px; height: 14px; border: 1.5px solid var(--lp-bubble); border-radius: 50%; transition: background-color 160ms, border-color 160ms; }
+.lp-foot li a:hover, .lp-foot li a:focus-visible { color: var(--lp-white); }
+.lp-foot li a:hover::before, .lp-foot li a:focus-visible::before { background: var(--lp-mint); border-color: var(--lp-mint); }
+.lp-foot-support { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 60px; padding-inline: 28px; border: 1px solid var(--lp-bubble); border-radius: 99px; font-weight: 500; transition: background-color 160ms; }
 .lp-foot-support:hover { background: var(--lp-navy-2); }
 .lp-foot-support svg { width: 20px; height: 20px; }
 .lp-foot-end { display: flex; align-items: center; justify-content: space-between; padding-top: 12px; border-top: 1px solid var(--lp-navy-2); font-size: 0.9375rem; color: var(--lp-line); }
@@ -481,8 +512,7 @@
   .lp-versus thead th:first-child { width: 20%; }
   .lp-versus thead th:nth-child(2) { width: 32%; }
   .lp-toc ol { columns: 2; }
-  .lp-start { padding: 48px 40px; }
-  .lp-start::before { left: 24px; bottom: calc(50% - 130px); }
+  .lp-chapters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 16px; }
 }
 @media (min-width: 768px) {
   .lp-header { padding-block: 24px; }
@@ -507,10 +537,20 @@
   .lp-plans { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .lp-ticks { grid-template-columns: repeat(4, auto); justify-content: space-between; }
   .lp-price-wait { min-height: 700px; }
-  .lp-footer { padding-top: 32px; }
-  .lp-start { padding: 64px 72px; }
-  .lp-start::before { left: 72px; opacity: 0.3; }
-  .lp-foot { grid-template-columns: 1.5fr 1.4fr 1.4fr 0.8fr; gap: 48px; padding-block: 64px 40px; }
+  /* المشغّل وجنبه القايمة بنفس طوله، والخطوات تحتهم بعرض القسم */
+  .lp-theatre { grid-template-columns: minmax(0, 1fr) 356px; gap: 20px 24px; margin-top: 36px; }
+  .lp-screenbox[data-portrait] { aspect-ratio: 5 / 4; }
+  .lp-reel { grid-template-columns: none; align-content: start; gap: 12px; }
+  .lp-reel button { flex-direction: row; align-items: center; gap: 16px; padding: 10px; border-radius: 20px; }
+  .lp-reel img { width: 190px; flex: none; border-radius: 12px; }
+  .lp-reel b { font-size: 1.0625rem; }
+  .lp-reel b + span { font-size: 0.9375rem; }
+  .lp-chapters { grid-column: 1 / -1; grid-template-columns: repeat(var(--count), minmax(0, 1fr)); }
+  .lp-footer { padding-top: 88px; }
+  .lp-start { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; column-gap: 48px; }
+  .lp-start h2 { grid-column: 1 / -1; }
+  .lp-start-go { margin: 0; }
+  .lp-foot { grid-template-columns: 1.3fr 1.4fr 1.5fr 0.7fr; gap: 40px; margin-top: 72px; padding-block: 56px 40px; }
   .lp-foot-brand, .lp-foot-brand + nav { grid-column: auto; }
 
   .lp-guide-head { padding-block: 40px 64px; }
@@ -599,6 +639,13 @@
   .lp-card-line { gap: 0; }
   .lp-card-line p { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--lp-line); }
 
+  .lp-video { padding-top: 52px; }
+  .lp-video-lead { margin-top: 4px; font-size: 1rem; }
+  .lp-theatre { gap: 12px; margin-top: 20px; }
+  .lp-screenbox { border-radius: 16px; }
+  .lp-play-dot { width: 60px; height: 60px; box-shadow: 0 0 0 7px rgb(17 28 78 / 0.85); }
+  .lp-play-dot svg { width: 26px; height: 26px; margin-left: 4px; }
+  .lp-start-go > * { flex: 1 1 auto; }
   .lp-lead { margin-bottom: 24px; font-size: 1rem; }
   .lp-prices { gap: 10px; }
   /* كل باقة سطر واحد يتداس عليه كله، والأسعار تحت بعض فتتقارن بسهولة */

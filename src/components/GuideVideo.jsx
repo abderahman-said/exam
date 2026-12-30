@@ -3,16 +3,19 @@ import { createPortal } from 'react-dom';
 import Modal, { ModalHeader } from './Modal';
 
 // الفيديوهات في public/videos، كل واحد mp4 وصورته webp بنفس الاسم.
-// لو فيديو اتغيّر، غيّر الملفين هناك وأوقات خطواته بالثواني هنا
-const TEACHER_VIDEOS = [
+// لو فيديو اتغيّر، غيّر الملفين هناك وأوقات خطواته وطوله (seconds) بالثواني هنا.
+// والصفحة الرئيسية بتعرض لقطة منه: نفس الاسم وآخره ‎-frame.webp
+export const TEACHER_VIDEOS = [
   {
     id: 'teacher-guide',
     title: 'البداية',
+    seconds: 156,
     chapters: [[5, 'افتح حسابك واشترك'], [56, 'ضيف طلابك'], [105, 'اعمل امتحان جديد']],
   },
   {
     id: 'paper-grader',
     title: 'مصحح الورق',
+    seconds: 317,
     chapters: [
       [5, 'اعمل مرجع الإجابات'], [66, 'صحّح ورق الفصل'], [101, 'راجع وسجّل الدرجات'],
       [161, 'البابل شيت'], [207, 'ورقة واحدة'], [267, 'سؤال مقالي'],
@@ -20,17 +23,18 @@ const TEACHER_VIDEOS = [
   },
 ];
 // فيديو الطالب بالطول ومتسجّل من موبايل، علشان الطلبة بتتفرج منه
-const STUDENT_VIDEOS = [
+export const STUDENT_VIDEOS = [
   {
     id: 'student-guide',
     title: 'شرح الطالب',
+    seconds: 326,
     portrait: true,
     chapters: [[5, 'انضم وادخل حسابك'], [62, 'حل الامتحان'], [121, 'لو حصلت مشكلة'], [224, 'النتيجة والمراجعة']],
   },
 ];
 export const GUIDE_LENGTH = 'دقيقتين ونص'; // أول فيديو للمدرس
 
-const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+export const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
 /** اختيار الفيديو، والمشغّل، وتحته الخطوات.
  * الفيديو مابيتحمّلش غير لما يتشغّل، وصورته وأزراره لما الصفحة توصل قريب منه */
