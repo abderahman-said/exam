@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Modal, { ModalHeader } from './Modal';
 
-// الفيديوهات في public/videos، كل واحد mp4 وصورته jpg بنفس الاسم.
+// الفيديوهات في public/videos، كل واحد mp4 وصورته webp بنفس الاسم.
 // لو فيديو اتغيّر، غيّر الملفين هناك وأوقات خطواته بالثواني هنا
 const TEACHER_VIDEOS = [
   {
@@ -18,11 +18,6 @@ const TEACHER_VIDEOS = [
       [161, 'البابل شيت'], [207, 'ورقة واحدة'], [267, 'سؤال مقالي'],
     ],
   },
-  {
-    id: 'assistant',
-    title: 'المساعد',
-    chapters: [[5, 'اسأل عن الفصل كله'], [35, 'اسأل عن طالب باسمه'], [52, 'انسخ الرد وابعته']],
-  },
 ];
 // فيديو الطالب بالطول ومتسجّل من موبايل، علشان الطلبة بتتفرج منه
 const STUDENT_VIDEOS = [
@@ -37,16 +32,25 @@ export const GUIDE_LENGTH = 'دقيقتين ونص'; // أول فيديو للم
 
 const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
-/** اختيار الفيديو، والمشغّل، وتحته الخطوات. الفيديو مابيتحمّلش غير لما يتشغّل */
+/** اختيار الفيديو، والمشغّل، وتحته الخطوات.
+ * الفيديو مابيتحمّلش غير لما يتشغّل، وصورته وأزراره لما الصفحة توصل قريب منه */
 export default function GuideVideo({ student = false, start, autoPlay = false }) {
   const videos = student ? STUDENT_VIDEOS : TEACHER_VIDEOS;
   const [id, setId] = useState(start || videos[0].id);
   const [playing, setPlaying] = useState(autoPlay);
+  const [near, setNear] = useState(autoPlay);
   const video = useRef(null);
   const { title, chapters, portrait } = videos.find((v) => v.id === id);
 
   // بيتفتح بضغطة، فالمتصفح بيسمح بالصوت. ولو منعه، زرار التشغيل قدامه
   useEffect(() => { if (playing) video.current.play().catch(() => {}); }, [id, playing]);
+
+  useEffect(() => {
+    if (near) return undefined;
+    const seen = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) setNear(true); }, { rootMargin: '300px' });
+    seen.observe(video.current);
+    return () => seen.disconnect();
+  }, [near]);
 
   const pick = (next) => {
     setId(next);
@@ -70,10 +74,10 @@ export default function GuideVideo({ student = false, start, autoPlay = false })
         key={id}
         ref={video}
         src={`/videos/${id}.mp4`}
-        poster={`/videos/${id}.jpg`}
+        poster={near ? `/videos/${id}.webp` : undefined}
         width={portrait ? 1080 : 1920}
         height={portrait ? 1920 : 1080}
-        controls
+        controls={near}
         playsInline
         preload="none"
         aria-label={`فيديو «${title}»، من غير كلام، والشرح مكتوب على الشاشة`}

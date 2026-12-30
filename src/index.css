@@ -162,7 +162,7 @@
 
   /* فيديو الشرح: في الصفحة الرئيسية وفي حساب المدرس والطالب */
   .guide-video video { @apply block w-full h-auto rounded-2xl; aspect-ratio: 16 / 9; background: #111C4E; }
-  .guide-tabs { @apply mx-auto mb-4 grid grid-cols-3 gap-1 p-1 rounded-full; max-width: 560px; background: #E3EBFB; }
+  .guide-tabs { @apply mx-auto mb-4 grid grid-cols-2 gap-1 p-1 rounded-full; max-width: 400px; background: #E3EBFB; }
   .guide-tabs button { @apply min-h-[44px] px-2 rounded-full text-sm font-semibold transition-colors; color: #111C4E; }
   .guide-tabs button[aria-pressed='true'] { background: #111C4E; color: #fff; }
   .guide-video ol { @apply mt-3 grid gap-1 sm:grid-cols-3 sm:gap-3; }
