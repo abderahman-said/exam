@@ -32,7 +32,6 @@ export const STUDENT_VIDEOS = [
     chapters: [[5, 'انضم وادخل حسابك'], [62, 'حل الامتحان'], [121, 'لو حصلت مشكلة'], [224, 'النتيجة والمراجعة']],
   },
 ];
-export const GUIDE_LENGTH = 'دقيقتين ونص'; // أول فيديو للمدرس
 
 export const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 

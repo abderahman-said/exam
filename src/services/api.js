@@ -161,7 +161,6 @@ export const studentAPI = {
   pay: (data) => api.post('/student/payments', data),
   getReceipt: (id) => api.get(`/student/payments/${id}/receipt`),
   aiExplain: (data) => api.post('/student/ai-explain', data),
-  aiChat: (data) => api.post('/student/ai-chat', data),
   submitAppeal: (answerId, appealNote) => api.post(`/student/answers/${answerId}/appeal`, { appealNote }),
   getAIStatus: () => api.get('/student/ai-status'),
   saveAIConfig: (data) => api.post('/student/ai-config', data),
