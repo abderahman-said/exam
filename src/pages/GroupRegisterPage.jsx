@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { groupsAPI } from '../services/api';
 import AuthLayout, { AuthField, FormError, SubmitButton } from '../components/AuthLayout';
 import PasswordInput from '../components/PasswordInput';
+import { StudentGuideLink } from '../components/GuideVideo';
 import PrivacyNote from '../components/PrivacyNote';
 import { whatsappPhone } from '../utils/whatsapp';
 
@@ -130,6 +131,7 @@ export default function GroupRegisterPage() {
           <PasswordInput id="reg-pass" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" minLength={6} aria-describedby="reg-pass-note" required />
         </AuthField>
         <SubmitButton loading={submitting} busy="بنبعت الطلب">ابعت طلب الانضمام</SubmitButton>
+        <StudentGuideLink />
         <PrivacyNote>لو سن الطالب أقل من 15 سنة، ولي أمره لازم يوافق قبل ما تبعت. اعرف بنحفظ إيه ومين بيشوفه:</PrivacyNote>
       </form>
     </AuthLayout>

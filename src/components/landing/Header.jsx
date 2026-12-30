@@ -5,6 +5,7 @@ import Brand from './Brand';
 
 const SECTIONS = [
   ['#how-it-works', 'طريقة العمل'],
+  ['#video', 'فيديو الشرح'],
   ['#features', 'المميزات'],
   ['#pricing', 'الأسعار'],
   ['#faq', 'أسئلة'],

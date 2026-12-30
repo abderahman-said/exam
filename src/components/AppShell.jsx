@@ -1,5 +1,5 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
-import { KeyRound, LogOut } from 'lucide-react';
+import { CirclePlay, KeyRound, LogOut } from 'lucide-react';
 import ChangePasswordModal from './ChangePassword';
 import Logo from './Logo';
 
@@ -12,6 +12,7 @@ import Logo from './Logo';
  * primaryAction : { label, shortLabel?, icon, onClick }
  * hero : رأس الصفحة، على الموبايل جوه الشريط الكحلي وفوق التنبيهات
  * view : اسم الصفحة المفتوحة. لما يتغيّر المحتوى بيظهر بهدوء بدل ما ينط
+ * onGuide : بيفتح فيديو الشرح. تحت القائمة الجانبية، وأيقونة في شريط الموبايل
  * weakPassword : داخل بكلمة مرور سهلة، فبيظهر تنبيه لحد ما يغيّرها
  */
 export default function AppShell({
@@ -20,6 +21,7 @@ export default function AppShell({
   user = null,
   context = null,
   badge = null,
+  onGuide,
   weakPassword = false,
   onPasswordChanged,
   onLogout,
@@ -95,6 +97,15 @@ export default function AppShell({
           </ul>
         </nav>
 
+        {onGuide && (
+          <div className="px-3 pb-3">
+            <button type="button" onClick={onGuide} className="w-full h-11 px-4 rounded-full flex items-center gap-3 text-sm text-ink-200 hover:text-white hover:bg-white/5 transition-colors">
+              <CirclePlay className="w-[18px] h-[18px] shrink-0 text-ink-300" />
+              فيديو الشرح
+            </button>
+          </div>
+        )}
+
         {user && (
           <div className="px-4 py-3 border-t border-white/10 flex items-center gap-3">
             <div className="min-w-0 flex-1">
@@ -119,6 +130,11 @@ export default function AppShell({
           </button>
           <div className="flex items-center gap-1 min-w-0">
             {user && <span className="text-xs text-ink-200 truncate max-w-[160px]">{context?.value || user.name}</span>}
+            {onGuide && (
+              <button type="button" onClick={onGuide} className="btn-icon" aria-label="فيديو الشرح" title="فيديو الشرح">
+                <CirclePlay className="w-[18px] h-[18px]" />
+              </button>
+            )}
             {passwordButton}
             {onLogout && (
               <button onClick={onLogout} className="btn-icon -ml-2" aria-label="تسجيل الخروج" title="تسجيل الخروج">

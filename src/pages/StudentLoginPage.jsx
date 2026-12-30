@@ -3,6 +3,7 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { authAPI } from '../services/api';
 import { ChangePasswordForm } from '../components/ChangePassword';
 import AuthLayout, { AuthField, FormError, SubmitButton } from '../components/AuthLayout';
+import { StudentGuideLink } from '../components/GuideVideo';
 import PasswordInput from '../components/PasswordInput';
 
 export default function StudentLoginPage() {
@@ -80,6 +81,7 @@ export default function StudentLoginPage() {
           </AuthField>
           <SubmitButton>كمّل للامتحان</SubmitButton>
         </form>
+        <StudentGuideLink />
       </AuthLayout>
     );
   }
@@ -123,6 +125,7 @@ export default function StudentLoginPage() {
 
         <SubmitButton loading={loading} busy="بندخّلك">ادخل حسابي</SubmitButton>
       </form>
+      <StudentGuideLink />
     </AuthLayout>
   );
 }
