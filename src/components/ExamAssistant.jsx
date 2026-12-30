@@ -2,9 +2,10 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Check, Copy, RefreshCw, X } from 'lucide-react';
 import { examsAPI } from '../services/api';
 import Modal from './Modal';
-import MathText from './MathText';
+import ChatReply from './ChatReply';
 import { notify } from './Feedback';
 import { questionsLabel } from '../utils/arabicCount';
+import { toPlainText } from '../utils/chatText';
 
 const OFFLINE = 'مقدرناش نوصل للمساعد. اتأكد من النت وجرّب تاني.';
 const FEW_LEFT = 5;
@@ -72,7 +73,7 @@ export default function ExamAssistant({ exam, attempt = null, messages, onMessag
 
   const copy = async (message) => {
     try {
-      await navigator.clipboard.writeText(message.content.replace(/\*\*/g, ''));
+      await navigator.clipboard.writeText(toPlainText(message.content));
       setCopied(message.id);
       setTimeout(() => setCopied(null), 2000);
     } catch {
@@ -113,7 +114,7 @@ export default function ExamAssistant({ exam, attempt = null, messages, onMessag
           return (
             <div key={m.id} className={`w-fit max-w-[92%] sm:max-w-[85%] ${mine ? 'mr-auto' : ''}`}>
               <div className={`px-4 py-3 rounded-sheet text-sm break-words ${mine ? 'bg-ink text-white rounded-bl-sm whitespace-pre-line' : m.failed ? 'note note-warn rounded-br-sm' : 'bg-white border border-rule rounded-br-sm'}`}>
-                {mine || m.failed ? m.content : <Reply text={m.content} />}
+                {mine || m.failed ? m.content : <ChatReply text={m.content} />}
               </div>
               {m.retry && (
                 <button type="button" onClick={() => retry(m)} disabled={loading} className="btn-ghost btn-sm px-2 mt-1 text-ink">
@@ -165,25 +166,4 @@ export default function ExamAssistant({ exam, attempt = null, messages, onMessag
       </form>
     </Modal>
   );
-}
-
-/** سطور عادية، ونقط بتبدأ بـ «- »، وكلام تقيل بين نجمتين */
-function Reply({ text }) {
-  return (
-    <div className="space-y-1.5">
-      {text.split('\n').filter((line) => line.trim()).map((line, i) => {
-        const bullet = /^\s*[-*•]\s+/.exec(line);
-        const body = <Line text={bullet ? line.slice(bullet[0].length) : line} />;
-        return bullet
-          ? <p key={i} className="flex gap-2"><span aria-hidden="true">•</span><span className="min-w-0">{body}</span></p>
-          : <p key={i}>{body}</p>;
-      })}
-    </div>
-  );
-}
-
-function Line({ text }) {
-  return text.split(/\*\*(.+?)\*\*/g).map((part, i) => (i % 2
-    ? <strong key={i} className="font-bold"><MathText>{part}</MathText></strong>
-    : <MathText key={i}>{part}</MathText>));
 }

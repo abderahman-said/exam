@@ -8,6 +8,7 @@ import useTheme from '../components/useTheme';
 import { hasDueFees } from '../components/StudentPayments';
 import StudentAIChatModal from '../components/StudentAIChatModal';
 import { studentAPI } from '../services/api';
+import { forgetTutorChat } from '../services/tutorChat';
 import { paymentsNotReady } from '../utils/payments';
 
 export default function StudentDashboardPage() {
@@ -55,6 +56,7 @@ export default function StudentDashboardPage() {
   const leave = (reason) => {
     localStorage.removeItem('student_token');
     localStorage.removeItem('student_user');
+    forgetTutorChat();
     navigate('/student/login', reason ? { state: { reason } } : undefined);
   };
   const handleLogout = () => leave();
@@ -105,6 +107,8 @@ export default function StudentDashboardPage() {
 
       {watchingGuide && <GuideVideoModal student onClose={() => setWatchingGuide(false)} />}
       <StudentAIChatModal
+        key={studentUser?.id || ''}
+        studentId={studentUser?.id || ''}
         isOpen={isChatOpen}
         onClose={() => setIsChatOpen(false)}
         studentName={studentUser?.name || ''}

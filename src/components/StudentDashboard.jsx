@@ -192,6 +192,7 @@ export default function StudentDashboard({ data, onData: setData, onStartExam, o
   const askTutor = (item) => onOpenChatWithQuestion?.({
     questionIndex: item.questionIndex || 1,
     questionText: item.questionText || 'سؤال في ' + (item.subject || 'المادة'),
+    options: item.options || undefined,
     studentAnswer: answerText(item.studentAnswer, item.hasAnswerPhoto),
     correctAnswer: item.correctAnswer || 'غير محدد',
     explanation: item.explanation || '',
