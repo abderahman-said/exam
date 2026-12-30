@@ -74,6 +74,16 @@ export async function fitFigures(images, maxChars) {
   return fitted;
 }
 
+/** صور ورقة بتتحفظ مع نتيجة الطالب: أصغر من صور التصحيح، والخط لسه بيتقرا */
+export async function fitPhotos(images, maxChars = 3 * 1024 * 1024) {
+  let fitted = [];
+  for (const [side, quality] of [[1500, 0.7], [1300, 0.6], [1000, 0.55]]) {
+    fitted = await Promise.all(images.map(async (image) => (await urlToCanvas(image, side)).toDataURL('image/jpeg', quality)));
+    if (fitted.reduce((sum, image) => sum + image.length, 0) <= maxChars) break;
+  }
+  return fitted;
+}
+
 /** صورة من الجهاز لملف JPEG صغير جاهز للرفع. بترمي خطأ لو الملف مش صورة بيفتحها المتصفح */
 export async function fileToJpeg(file, { maxSide = 1800, maxBytes = 900 * 1024, name } = {}) {
   return canvasToJpeg(await fileToCanvas(file, maxSide), maxBytes, name);

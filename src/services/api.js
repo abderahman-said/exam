@@ -95,6 +95,8 @@ export const examsAPI = {
   getPaperKey: (id) => api.get(`/exams/${id}/paper-key`),
   gradeKeyedPapers: (id, papers) => api.post(`/exams/${id}/grade-paper`, { papers }),
   saveKeyedPaper: (id, data) => api.post(`/exams/${id}/papers`, data),
+  setGradingRule: (id, resultOnly) => api.patch(`/exams/${id}/grading-rule`, { resultOnly }),
+  getPaperAccuracy: () => api.get('/exams/paper-accuracy'),
   // صفحة واحدة في الطلب
   aiExtractQuestions: (page) => {
     const data = new FormData();

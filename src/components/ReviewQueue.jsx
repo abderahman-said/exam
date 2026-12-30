@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { CheckCheck, Sparkles } from 'lucide-react';
 import { BACKEND_URL } from '../services/api';
 import MathText, { MathBlock } from './MathText';
+import PaperPhotos from './PaperPhotos';
 import { answersLabel } from '../utils/arabicCount';
 import { answerText } from '../utils/answerText';
 
@@ -100,6 +101,8 @@ function ReviewItem({ item, saving, typed, onType, onResolve }) {
           <dd className="text-grade-700 whitespace-pre-line break-words"><MathText>{item.correctAnswer || 'مش مكتوبة'}</MathText></dd>
         </div>
       </dl>
+
+      <PaperPhotos photos={item.paperPhotos} studentName={item.studentName} />
 
       {item.aiFeedback && (
         <div className="text-sm">

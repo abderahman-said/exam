@@ -19,6 +19,7 @@ import { answerText } from '../utils/answerText';
 import { useSentResults } from '../utils/useSentResults';
 import { PageHeader } from './AppShell';
 import Modal, { ModalHeader } from './Modal';
+import PaperPhotos from './PaperPhotos';
 import { confirmAction, notify } from './Feedback';
 
 
@@ -1151,6 +1152,7 @@ export default function ExamDetailsView({ examId, onBack, onOpenStudent, onOpenE
             <MessageCircleQuestion className="w-4 h-4" />
             اسأل عن تصحيحه
           </button>
+          <PaperPhotos photos={selectedAttemptForDetails.paperPhotos} studentName={selectedAttemptForDetails.studentName} className="mt-4" />
           <ol className="mt-5 border-t border-rule divide-y divide-rule">
             {exam.questions.map((q) => {
               const ans = selectedAttemptForDetails.answers?.find(a => a.questionId === q.id);
